@@ -1,0 +1,60 @@
+{
+ "shiurId": "yi-simchos-unc-bar-mitzvah-03",
+ "generatedAt": "2026-12-01T01:04:37.443Z",
+ "shiur": {
+  "id": "yi-simchos-unc-bar-mitzvah-03",
+  "lang": "yi",
+  "category": "simcha",
+  "seriesId": null,
+  "seriesOrder": null,
+  "catalog": {
+   "source": "uncatalogued-guide",
+   "sectionId": "simchos",
+   "sectionTitle": "Simchos",
+   "n": "3",
+   "page": null,
+   "titleOriginal": "Bar Mitzva Toldos",
+   "subTitle": null,
+   "heading": "בר מצוה",
+   "derived": "filename",
+   "note": "type of simcha read from the file name, inside the \"Bar Mitzvah\" folder"
+  },
+  "parsha": "תולדות",
+  "zman": null,
+  "perek": null,
+  "hebrewYears": [],
+  "recordingIds": [
+   "y-simchos-bar-mitzvah-03-bar-mitzva-toldos"
+  ],
+  "inScope": true,
+  "outOfScopeReason": null,
+  "pathNotes": []
+ },
+ "series": null,
+ "catalogTopics": [
+  "Bar Mitzva Toldos"
+ ],
+ "totalDurationSec": 606.016875,
+ "recordings": [
+  {
+   "recording": {
+    "id": "y-simchos-bar-mitzvah-03-bar-mitzva-toldos",
+    "audioKey": "01 Harav Moshe Wolfson - Yiddish Shiurim/Simchos/Bar Mitzvah/03 Bar Mitzva Toldos.mp3",
+    "hasTranscript": true,
+    "durationSec": 606.02,
+    "asrModel": "ivrit-ai/yi-whisper-large-v3-ct2",
+    "sizeBytes": 3016464,
+    "duplicateOf": null,
+    "partOf": null
+   },
+   "order": 0,
+   "transcriptLanguage": "yi",
+   "asrModel": "sofer.ai/v1",
+   "durationSec": 606.016875,
+   "segmentCount": 66,
+   "starts": [2.52,10.03,23.43,28.91,33.86,45.99,51.01,65,72.35,80.36,91.27,99.28,110.82,118.84,125.8,131.13,140.08,146.5,151.6,160.63,172.75,182.18,191.62,204.53,210.18,217.74,230.76,239.52,248.94,262.08,271.04,279.23,284.97,293.97,312.04,321.64,328.04,336.4,344.22,359.09,365.93,371.07,381.43,389.04,398.66,407.75,413.51,427.31,436.82,443.01,453.01,461.21,469.03,476.89,500.31,511.71,519.09,533.01,537.14,549.95,558.51,569.24,575.78,581.83,593.73,603.63],
+   "ends": [9.84,23.31,28.81,33.69,45.67,50.86,65,72.35,79.72,90.82,98.97,110.59,117.84,125.52,131.02,139.8,146.42,151.17,160.37,172.68,181.24,191.49,204.45,210.18,216.98,227.42,239.38,248.6,262.08,270.9,277.53,284.78,293.97,307.82,321.47,327.88,336.4,344.15,359.09,365.93,370.53,381.29,388.83,398.52,407.66,413.36,427.15,436.73,442.89,452.88,460.31,468.67,476.86,484.26,511.71,518.05,532.91,537.02,549.95,558.13,569.16,575.7,581.35,593.54,603.53,605.92],
+   "noise": []
+  }
+ ]
+}
