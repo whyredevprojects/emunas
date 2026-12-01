@@ -165,7 +165,7 @@ test("soferGaps: unmatched Whisper runs of >= 5 s and >= 8 words; unreliable seg
   assert.deepEqual(soferGaps(ref(7, 0, 1), Array(7).fill(false)), []);
   // A matched word splits a run.
   const r = ref(20, 0, 0.6);
-  assert.deepEqual(soferGaps(r, r.map((_, i) => i === 10)), [[0, 5.5, 10]]);
+  assert.deepEqual(soferGaps(r, r.map((_, i) => i === 10)), [[0, 5.9, 10], [6.6, 11.9, 9]]);
 });
 
 test("soferRepeats: 3-8 word phrases repeated 3+ times in a row", () => {
@@ -192,7 +192,7 @@ test("alignSofer reports a Sofer gap and a Sofer repeat as warnings, ignoring a 
   const res = alignSofer(raw, whisper);
   const c = res.transcript.alignment!.checks;
   assert.ok(res.ok);
-  assert.deepEqual(c.soferGaps, [[40, 49.8, 20]]);
+  assert.deepEqual(c.soferGaps, [[40, 50, 20]]);
   assert.equal(c.soferRepeats.length, 1);
   assert.deepEqual(c.soferRepeats[0]!.slice(2), ["p q r s", 4]);
   assert.ok(c.soferRepeats[0]![0] >= 82 && c.soferRepeats[0]![1] <= 84, JSON.stringify(c.soferRepeats));
