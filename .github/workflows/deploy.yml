@@ -75,6 +75,11 @@ jobs:
       # "Same idea elsewhere" (W4.4): `auto` uses the real embeddings when the R2 cache can be
       # mirrored, else the lexical fallback; `lexical` skips the mirror. See the ops runbook §4.
       EMUNAS_NEIGHBORS: ${{ vars.EMUNAS_NEIGHBORS || 'auto' }}
+      # Read-along text of approved Sofer.ai recordings (docs/sites/transcript-view-design.md §8):
+      # for the whole chain (corpus build, Live data build, both app builds, guard post-pass), from
+      # the `staging` environment's variable (set it to `on`). Production never gets it from a
+      # variable: going live is a deliberate change of this line.
+      EMUNAS_TRANSCRIPT_VIEW: ${{ (inputs.target || 'production') == 'staging' && vars.EMUNAS_TRANSCRIPT_VIEW || '' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
@@ -141,6 +146,7 @@ jobs:
           EMUNAS_MEDIA_ORIGIN: ""
           EMUNAS_FEEDBACK_EMAIL: ""
           VITE_TURNSTILE_SITE_KEY: ""
+          EMUNAS_TRANSCRIPT_VIEW: ""
         run: npm run site:test
       - name: Check emunas-api resources are provisioned
         # wrangler.jsonc ships placeholder D1 ids (00000000-0000-4000-8000-…) until the resources

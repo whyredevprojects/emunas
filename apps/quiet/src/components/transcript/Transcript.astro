@@ -1,0 +1,60 @@
+---
+/**
+ * The read-along disclosure on the shiur page (docs/sites/transcript-view-design.md §2 "Library
+ * placement"): a closed `<details>` after the notes area, hidden in print. The static HTML holds the
+ * summary, the note on how the transcript was made, the link into Analyze (`?tab=transcript`) and an
+ * empty panel. The transcript itself is never in the page (the guard's verbatim scan would flag it,
+ * and only the gate's files may carry it): the client module
+ * (`scripts/transcript.ts`) fetches each part's `/transcript/<recordingId>.json` on the first open.
+ * Its strings and the part list ride on `data-*` attributes.
+ *
+ * Renders nothing when no recording of the shiur has a file (`view` is null), so with the flag off
+ * every page is as before.
+ */
+import { useT } from "../../i18n/index.ts";
+import type { Ed } from "../../lib/edition.ts";
+import { TRANSCRIPT_FILE_DIR, analyzeTranscriptHref, type TranscriptView } from "./published.ts";
+import { useShiurT } from "../shiur/strings.ts";
+import "./transcript.css";
+
+interface Props {
+  ed: Ed;
+  view: TranscriptView | null;
+  /** The shiur in Analyze (`@emunas/links`), or null when hosts are not configured. */
+  liveHref: string | null;
+}
+
+const { ed, view, liveHref } = Astro.props;
+const t = useShiurT(ed);
+const ui = useT(ed);
+const parts = view ? JSON.stringify(view.parts) : "";
+const analyze = liveHref ? analyzeTranscriptHref(liveHref) : null;
+---
+{view && (
+  <details
+    class="transcript"
+    id="transcript"
+    data-print="hide"
+    data-src={TRANSCRIPT_FILE_DIR}
+    data-parts={parts}
+    data-l-region={t("transcript.summary")}
+    data-l-gap={t("transcript.gap")}
+    data-l-part={t("transcript.part")}
+    data-l-none={t("transcript.partNoText")}
+    data-l-back={t("transcript.backToCurrent")}
+    data-l-loading={t("transcript.loading")}
+    data-l-failed={t("transcript.failed")}
+    data-l-retry={t("transcript.retry")}
+    data-l-play={ui("time.playFrom")}
+    data-l-play-part={ui("time.playFromPart")}
+  >
+    <summary class="transcript-summary">{t("transcript.summary")}</summary>
+    <div class="transcript-body">
+      <p class="transcript-note">{t(view.quality === "high-asr" ? "transcript.note.highAsr" : "transcript.note.reviewed")}</p>
+      {analyze && (
+        <p class="transcript-open"><a class="transcript-analyze" href={analyze} hreflang={ed}>{t("transcript.openInAnalyze")}</a></p>
+      )}
+      <div class="transcript-panel"></div>
+    </div>
+  </details>
+)}

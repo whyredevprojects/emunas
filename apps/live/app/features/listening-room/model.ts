@@ -140,6 +140,26 @@ export function sefariaUrl(source: Pick<PublicSource, "resolution" | "sefariaRef
   return `https://www.sefaria.org/${encodeURI(path).replace(/[?#]/g, encodeURIComponent)}`;
 }
 
+/**
+ * The tab named by `?tab=` when it is one this shiur shows, else null (generic: any tab id; an
+ * unknown value or a tab without content falls back to the default tab).
+ */
+export function tabFromParam<T extends string>(raw: string | null, tabs: readonly T[]): T | null {
+  return raw !== null && (tabs as readonly string[]).includes(raw) ? (raw as T) : null;
+}
+
+/**
+ * The search string with `tab` set (or removed for `null`), keeping every other parameter (`t`, `m`)
+ * in place. Returns `""` or `"?…"`.
+ */
+export function searchWithTab(search: string, tab: string | null): string {
+  const q = new URLSearchParams(search);
+  if (tab === null) q.delete("tab");
+  else q.set("tab", tab);
+  const out = q.toString();
+  return out === "" ? "" : `?${out}`;
+}
+
 /** Whether the shiur has anything the player can play. */
 export function hasPlayableAudio(shiur: Pick<ShiurFile, "recordings">): boolean {
   return shiur.recordings.some((r) => r.playable);

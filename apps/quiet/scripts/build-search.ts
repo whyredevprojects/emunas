@@ -384,7 +384,7 @@ function describeFinding(f: Finding): string {
     case "alias":
       return `alias ${f.rule} ×${f.count}${f.entity ? ` of ${f.entity}` : ""} at ${f.field}`;
     case "meta-comment":
-      return `remark on the audio or transcript "${f.term}" ×${f.count}${f.field ? ` at ${f.field}` : ""}: ${f.context}`;
+      return `judgment of the shiur "${f.term}" ×${f.count}${f.field ? ` at ${f.field}` : ""}: ${f.context}`;
     case "unreadable":
       return `unreadable: ${f.reason}`;
   }

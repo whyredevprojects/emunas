@@ -176,14 +176,15 @@ test("soferGaps: unmatched Whisper runs of >= 5 s and >= 8 words; unreliable seg
   assert.deepEqual(soferGaps(r, r.map((_, i) => i === 10)), [[0, 5.9, 10], [6.6, 11.9, 9]]);
 });
 
-test("soferRepeats: 3-8 word phrases repeated 3+ times in a row", () => {
+test("soferRepeats: 1-8 word phrases repeated 3+ times in a row", () => {
   const timed = (text: string): TimedWord[] => text.split(" ").map((t, i) => ({ text: t, start: i, end: i + 0.8, anchored: false }));
   assert.deepEqual(soferRepeats(timed("x y א מכה נגד א מאמר, א מכה נגד א מאמר א מכּה נגד א מאמר. א מכה נגד א מאמר z")), [
     [2, 21.8, "א מכה נגד א מאמר", 4],
   ]);
   assert.deepEqual(soferRepeats(timed("a b c a b c d")), []); // twice only
-  assert.deepEqual(soferRepeats(timed("a b a b a b a b a b a b")), []); // 2-word phrase
-  assert.deepEqual(soferRepeats(timed("und und und und und und und und und")), []); // 1-word stutter, not a 3-word phrase
+  assert.deepEqual(soferRepeats(timed("a b a b a b a b a b a b")), [[0, 11.8, "a b", 6]]); // 2-word phrase
+  assert.deepEqual(soferRepeats(timed("x und und und y")), [[1, 3.8, "und", 3]]); // 1 word, 3 times
+  assert.deepEqual(soferRepeats(timed("x und und y")), []); // twice only
   assert.deepEqual(soferRepeats(timed("q a b c d a b c d a b c d")), [[1, 12.8, "a b c d", 3]]);
 });
 
@@ -206,6 +207,39 @@ test("alignSofer reports a Sofer gap and a Sofer repeat as warnings, ignoring a 
   assert.ok(c.soferRepeats[0]![0] >= 82 && c.soferRepeats[0]![1] <= 84, JSON.stringify(c.soferRepeats));
   assert.equal(c.warnings.filter((w) => w.startsWith("Sofer gap")).length, 1);
   assert.equal(c.warnings.filter((w) => w.startsWith("Sofer repeat")).length, 1);
+});
+
+test("alignSofer applies owner-verified corrections near the given time, and fails loudly otherwise", () => {
+  const all = vocab(240, "w");
+  const wsegs: [number, number, string][] = [];
+  for (let s = 0; s < 60; s++) wsegs.push([s * 2, s * 2 + 2, all.slice(s * 4, s * 4 + 4).join(" ")]);
+  const whisper: CompactTranscript = { recordingId: "x", key: "x.mp3", duration: 120, model: "w", mode: null, transcribedAt: null, language: "yi", segments: wsegs };
+  // "rambam" is said at about 5 s and at about 100 s; only the one at 100 s is wrong.
+  const sofer = [...all.slice(0, 10), "rambam", ...all.slice(10, 200), "rambam", "brengt", ...all.slice(200)];
+  const raw: SoferRaw = { text: sofer.join(" "), info: { model: "v1", status: "COMPLETED", created_at: "2026-12-01T00:00:00Z" } };
+  const fix = { recordingId: "x", find: "rambam", replace: "magen avraham", near: 100, note: "owner" };
+
+  const plain = alignSofer(raw, whisper);
+  assert.equal(plain.transcript.alignment!.corrections, undefined);
+
+  const res = alignSofer(raw, whisper, [fix]);
+  assert.ok(res.ok);
+  const text = res.transcript.segments.map((x) => x[2]).join(" ");
+  assert.equal(text.split("rambam").length - 1, 1, "the early rambam is kept");
+  assert.ok(text.includes("magen avraham brengt"));
+  assert.ok(text.indexOf("rambam") < text.indexOf("magen avraham"));
+  const applied = res.transcript.alignment!.corrections!;
+  assert.equal(applied.length, 1);
+  assert.deepEqual({ ...applied[0]!, at: undefined }, { find: "rambam", replace: "magen avraham", near: 100, at: undefined, note: "owner" });
+  assert.ok(Math.abs(applied[0]!.at - 100) < 3, `at ${applied[0]!.at}`);
+  // Everything else is as without the correction.
+  assert.equal(res.transcript.segments.length, plain.transcript.segments.length);
+  assert.equal(text.replace("magen avraham", "rambam"), plain.transcript.segments.map((x) => x[2]).join(" "));
+  assert.equal(raw.text, sofer.join(" "), "the raw text is not modified");
+
+  assert.throws(() => alignSofer(raw, whisper, [{ ...fix, near: 50 }]), /matches 0 time\(s\)/);
+  assert.throws(() => alignSofer(raw, whisper, [{ ...fix, find: "word", near: 60 }]), /matches \d+ time\(s\) within ±20 s \(must be exactly 1\)/);
+  assert.equal(alignSofer(raw, whisper, [{ ...fix, near: 15 }]).transcript.alignment!.corrections![0]!.find, "rambam"); // the one at 5 s
 });
 
 for (const f of FILES) {

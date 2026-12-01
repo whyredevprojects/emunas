@@ -650,3 +650,38 @@ In order; each step names where it is described. Staging first, then production.
 - [ ] Access application on `analyze.<domain>/admin/*` and `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` set;
       `/admin/feedback` asks for login.
 - [ ] Note the deployed version ids (`wrangler deployments list`) for rollback (§7).
+
+## 13. Read-along transcript: approving a recording and the staging preview
+
+Design: `docs/sites/transcript-view-design.md`. Analyze shows the transcript in its Transcript tab, Library in a
+closed disclosure on the shiur page. Only Sofer.ai transcripts can be approved; Whisper text never ships.
+
+**Approving a recording.** Add an entry to `site-policy/transcript-eligibility.json` by PR, keyed by
+recording id, with the transcript's current top-level `model`, `mode` and `transcribedAt` copied
+exactly (see `site-policy/README.md`). Use `quality: "high-asr"` for unproofread Sofer.ai output,
+`"reviewed"` once a person has checked it. `allowSearch` stays `false`.
+`packages/corpus/test/transcript-gate.test.ts` fails when an entry no longer matches its transcript
+(a re-transcription changes `transcribedAt`): re-approve or remove the entry.
+
+**The flag.** Nothing ships without `EMUNAS_TRANSCRIPT_VIEW=on` for the whole chain. `deploy.yml`
+takes it only for `target: staging`, from the `staging` environment's variable
+`EMUNAS_TRANSCRIPT_VIEW` (Settings → Environments → staging → Variables: `on`). Production never
+gets it from a variable; going live is a one-line change in `deploy.yml`. For PR builds, `ci.yml`'s
+`build` job reads the repository variable `EMUNAS_TRANSCRIPT_VIEW_PREVIEW` (a different name on
+purpose: a repository variable called `EMUNAS_TRANSCRIPT_VIEW` would reach production too). The
+`chain-selftest` jobs read the same variable: they run guard post over the `build` job's outputs,
+and with the preview on those hold transcript files that guard post accepts only with the flag on.
+Without it, guard post would fail on them whatever the plant, and the self-test would prove nothing.
+
+**Staging preview.** Actions → `deploy` → Run workflow, pick the branch, `target: staging`. Then check:
+
+- the guard post-pass line reads "9 eligible transcript files" (three each in `.corpus`, Library's
+  output and Analyze's output) and 0 findings;
+- the three shiur pages (`yi-emunah-1-01`, `yi-simchos-unc-bar-mitzvah-03`,
+  `en-miscellaneous-en-08`) in Library for each edition, and `/{ui}/s/<id>?tab=transcript` in
+  Analyze; a shiur without an entry shows nothing new in either app;
+- `npm run cleaned:verify --workspace=@emunas/audio -- --verify-duration` passes (§11), and switching
+  the audio version keeps the highlight on the same phrase.
+
+**Locally.** `EMUNAS_TRANSCRIPT_VIEW=on npm run site:chain`. Analyze's browser test with the flag on:
+`npm run test:e2e:read-along --workspace=@emunas/live`.

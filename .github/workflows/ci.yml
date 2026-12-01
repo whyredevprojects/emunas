@@ -85,6 +85,11 @@ jobs:
       # Amendment A1: audio URLs and CSP media-src come from this build variable. PR builds
       # fall back to a placeholder host when the repository variable is not set.
       EMUNAS_MEDIA_ORIGIN: ${{ vars.EMUNAS_MEDIA_ORIGIN || 'https://media.example.invalid' }}
+      # Optional read-along preview for PR builds (docs/sites/transcript-view-design.md §8): set the
+      # repository variable EMUNAS_TRANSCRIPT_VIEW_PREVIEW to `on`. Not EMUNAS_TRANSCRIPT_VIEW: a
+      # repository variable of that name would reach the production environment too. The e2e jobs
+      # stay flag-off and keep proving the default bundle is clean.
+      EMUNAS_TRANSCRIPT_VIEW: ${{ vars.EMUNAS_TRANSCRIPT_VIEW_PREVIEW || '' }}
     steps:
       # The transcript folder is in git; only the guard steps below read it (from its default path).
       - uses: actions/checkout@v5
@@ -198,6 +203,10 @@ jobs:
     needs: [build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # Same flag as the build job: with the read-along preview on, build-outputs holds transcript
+      # files, and guard post run flag-off would fail on those whatever the plant, proving nothing.
+      EMUNAS_TRANSCRIPT_VIEW: ${{ vars.EMUNAS_TRANSCRIPT_VIEW_PREVIEW || '' }}
     strategy:
       fail-fast: false
       matrix:

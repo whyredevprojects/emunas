@@ -11,14 +11,19 @@
 // the run exits 1. Warnings (speech rate, end gap, unanchored time = needs the MMS pass) are
 // listed and stored in alignment.checks. Sofer gaps (Whisper words with no Sofer counterpart) and
 // Sofer repeats (a phrase looped 3+ times) are warnings too. --dry-run aligns and reports without moving or writing.
+//
+// Owner-verified fixes to the Sofer text live in data/sofer/corrections.json
+// ([{recordingId, find, replace, near, note}]); they are applied before aligning and recorded in
+// alignment.corrections. One whose `find` does not occur exactly once within ±20 s of `near` fails the file.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CompactTranscript } from "../src/types.js";
-import { alignSofer, formatCompact, type SoferRaw } from "./lib/align.js";
+import { alignSofer, formatCompact, type AlignResult, type SoferCorrection, type SoferRaw } from "./lib/align.js";
 
 const RAW_DIR = "data/sofer/raw";
 const TR_DIR = "data/transcripts";
 const WHISPER_DIR = "data/transcripts-whisper";
+const CORRECTIONS_PATH = "data/sofer/corrections.json";
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -35,6 +40,7 @@ if (!ids.length) {
 }
 
 const readJson = <T>(p: string): T => JSON.parse(readFileSync(p, "utf8")) as T;
+const corrections = existsSync(CORRECTIONS_PATH) ? readJson<SoferCorrection[]>(CORRECTIONS_PATH) : [];
 
 interface Row {
   id: string;
@@ -79,7 +85,13 @@ for (const id of ids) {
   }
 
   const t0 = performance.now();
-  const res = alignSofer(raw, whisper);
+  let res: AlignResult;
+  try {
+    res = alignSofer(raw, whisper, corrections.filter((c) => c.recordingId === id));
+  } catch (e) {
+    fail((e as Error).message);
+    continue;
+  }
   const ms = Math.round(performance.now() - t0);
   const al = res.transcript.alignment!;
   const c = al.checks;

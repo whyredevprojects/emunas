@@ -1,7 +1,9 @@
 /**
- * Remarks on the transcript or on the shiur itself (meta-comment.ts): the term list matches whole
- * folded words in every interface language (English, Yiddish, Hebrew with its attached prefixes), remarks on the sound or the recording pass, the post-pass fails on a planted remark in a built page and in a
- * published data file, and the reviewed allow-list passes exactly the file and term it names.
+ * Judgments of the shiur itself (meta-comment.ts): the term list matches whole folded words in every
+ * interface language (English, Yiddish, Hebrew with its attached prefixes); remarks on the sound or
+ * the recording and the word "transcript" pass; the post-pass fails on a planted judgment in a built
+ * page and in a published data file; and the reviewed allow-list passes exactly the file and term it
+ * names.
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,32 +26,29 @@ describe("findMetaComments", () => {
   it("finds the listed remarks in English and Yiddish, folded", () => {
     expect(terms("In a badly GARBLED stretch, the Mashgiach speaks of joy.")).toEqual(["garbl*"]);
     expect(terms("The rest is unintelligible.")).toEqual(["unintelligib*"]);
-    expect(terms("Here the shiur is unclear, and the transcript ends.")).toEqual(["shiur is unclear", "transcri*"]);
-    expect(terms("A long untranscribed stretch")).toEqual(["untranscrib*"]);
-    expect(terms("What the ASR caught")).toEqual(["asr"]);
+    expect(terms("Here the shiur is unclear, and the transcript ends.")).toEqual(["shiur is unclear"]);
     expect(terms("אין א שטארק צעמישטן אנהייב רעדט דער משגיח")).toEqual(["צעמישט* אנהייב"]);
     expect(terms("דער חלק איז שטארק צעמישט.")).toEqual(["חלק איז שטארק צעמישט*"]);
     expect(terms("דער שיעור איז נישט קלאר")).toEqual(["שיעור איז נישט קלאר"]);
-    expect(terms("דער טראנסקריפט האט נישט אויפגעכאפט.")).toEqual(["טראנסקריפ*"]);
-    expect(terms("פון אן איבערשרייבונג וואס א מענטש האט באשטעטיגט")).toEqual(["איבערשרייבונג*"]);
-    expect(terms("מאשין־איבערשרייבונגען")).toEqual(["איבערשרייבונג*"]);
+  });
+
+  it("lets the word transcript (and ASR) pass in every language: the sites label the transcripts they show", () => {
+    expect(terms("Transcript · Open the transcript in Analyze")).toEqual([]);
+    expect(terms("A machine transcription of the recording; what the ASR caught; speech recognition")).toEqual([]);
+    expect(terms("דער טראנסקריפט, אן איבערשרייבונג, מאשין־איבערשרייבונגען")).toEqual([]);
+    expect(terms("תמלול · לפי התמליל · השיעור המתומלל · הטרנסקריפט · זיהוי דיבור")).toEqual([]);
   });
 
   it("finds the listed remarks in Hebrew, with or without the prefixes Hebrew attaches", () => {
-    expect(terms("בתמלול של השיעור חסר קטע")).toEqual(["תמלול*"]);
-    expect(terms("והתמלולים אינם שלמים")).toEqual(["תמלול*"]);
-    expect(terms("לפי התמליל")).toEqual(["תמליל*"]);
-    expect(terms("השיעור המתומלל")).toEqual(["תומלל*"]);
-    expect(terms("כפי שזיהוי הדיבור קלט")).toEqual(["זיהוי דיבור"]);
-    expect(terms("הטרנסקריפט חסר")).toEqual(["טרנסקריפ*"]);
     expect(terms("כאן השיעור משובש מאוד")).toEqual(["שיעור משובש*"]);
+    expect(terms("ובקטע משובש")).toEqual(["קטע משובש*"]);
     expect(terms("בקטע משובש מדבר המשגיח על השמחה")).toEqual(["קטע משובש*"]);
     expect(terms("המילים משובשות")).toEqual(["מילים משובשות"]);
     expect(terms("החלק הזה משובש ולא ברור")).toEqual(["משובש* לא ברור*"]);
     expect(terms("כאן השיעור אינו ברור")).toEqual(["שיעור אינו ברור"]);
     expect(terms("הדבר לא ברור בשיעור")).toEqual(["לא ברור* בשיעור"]);
     // Niqqud and geresh fold away.
-    expect(terms("הַתַּמְלוּל")).toEqual(["תמלול*"]);
+    expect(terms("הַשִּׁיעוּר אֵינוֹ בָּרוּר")).toEqual(["שיעור אינו ברור"]);
   });
 
   it("lets Hebrew teaching that says unclear or corrupt pass", () => {
@@ -95,8 +94,10 @@ describe("findMetaComments", () => {
 
   it("keeps one curated list with no duplicates, every entry matching itself", () => {
     expect(new Set(META_COMMENT_TERMS).size).toBe(META_COMMENT_TERMS.length);
-    for (const t of ["garbl*", "unintelligib*", "shiur is unclear", "transcri*", "asr", "speech recognition"]) {
-      expect(META_COMMENT_TERMS, t).toContain(t);
+    for (const t of ["garbl*", "unintelligib*", "shiur is unclear"]) expect(META_COMMENT_TERMS, t).toContain(t);
+    // The transcript words are not listed: the sites label the transcripts they show.
+    for (const t of ["transcri*", "asr", "speech recognition", "טראנסקריפ*", "איבערשרייבונג*", "תמלול*", "תמליל*"]) {
+      expect(META_COMMENT_TERMS, t).not.toContain(t);
     }
     for (const t of META_COMMENT_TERMS) expect(terms(t.replaceAll("*", "")), t).toContain(t);
     expect(META_COMMENT_TERMS.some((t) => t.includes("צעמישט"))).toBe(true);
@@ -109,13 +110,13 @@ describe("findMetaComments", () => {
       expect(typeof META_COMMENT_PREFIX_LETTERS[lang], lang).toBe("string");
     }
     expect(META_COMMENT_TERMS).toEqual(UI_LANGS.flatMap((l) => META_COMMENT_TERMS_BY_LANG[l]));
-    expect(META_COMMENT_TERMS_BY_LANG.he).toContain("תמלול*");
+    expect(META_COMMENT_TERMS_BY_LANG.he).toContain("קטע משובש*");
     // Ordinary teaching words are never listed alone.
     for (const t of ["משובש*", "לא ברור", "נישט קלאר", "צעמישט*"]) expect(META_COMMENT_TERMS, t).not.toContain(t);
   });
 });
 
-describe("post-pass: remarks on the transcript or the shiur", () => {
+describe("post-pass: judgments of the shiur", () => {
   function dist(f: Fixture): string {
     const d = join(f.root, "dist");
     writeFile(join(d, "en", "index.html"), `<html><head><meta name="description" content="Shiurim of the Mashgiach"></head><body><p>Opening</p><p>Interlude</p></body></html>`);
@@ -166,17 +167,17 @@ describe("post-pass: remarks on the transcript or the shiur", () => {
     fx = makeFixture();
     const d = dist(fx);
     const shiur = shiurJson({ paragraph: "In a badly garbled stretch, the Mashgiach speaks of the joy above." }) as { notes: { chapters: { title: { yi: string } }[] } };
-    shiur.notes.chapters[0]!.title.yi = "אנהייב אן א טראנסקריפט";
-    (shiur.notes.chapters[0]!.title as Record<string, string>).he = "פתיחה, לפי התמלול";
+    shiur.notes.chapters[0]!.title.yi = "דער חלק איז צעמישט";
+    (shiur.notes.chapters[0]!.title as Record<string, string>).he = "פתיחה, קטע משובש";
     writeFile(join(d, "data", "shiur", `${SHIUR}.json`), JSON.stringify(shiur));
-    writeFile(join(d, "search", "docs.ndjson"), `${JSON.stringify({ id: SHIUR, text: "the transcript holds only fragments" })}\n`);
+    writeFile(join(d, "search", "docs.ndjson"), `${JSON.stringify({ id: SHIUR, text: "the shiur is unclear here" })}\n`);
     const r = scan(fx, d);
     const hits = r.findings.map((f) => (f.kind === "meta-comment" ? `${f.source} ${f.field ?? ""} ${f.term}` : f.kind)).sort();
     expect(hits).toEqual([
-      `dist/data/shiur/${SHIUR}.json notes.chapters[].title.he תמלול*`,
-      `dist/data/shiur/${SHIUR}.json notes.chapters[].title.yi טראנסקריפ*`,
+      `dist/data/shiur/${SHIUR}.json notes.chapters[].title.he קטע משובש*`,
+      `dist/data/shiur/${SHIUR}.json notes.chapters[].title.yi חלק איז צעמישט*`,
       `dist/data/shiur/${SHIUR}.json notes.writeup.en[].paragraphs[].text garbl*`,
-      "dist/search/docs.ndjson:1 text transcri*",
+      "dist/search/docs.ndjson:1 text shiur is unclear",
     ]);
     expect(r.findings.find((f) => f.kind === "meta-comment" && f.term === "garbl*")).toMatchObject({ context: "in a badly [garbled] stretch the mashgiach speaks of the joy above" });
   });
@@ -206,7 +207,7 @@ describe("post-pass: remarks on the transcript or the shiur", () => {
     fx = makeFixture();
     writeFileSync(join(fx.site, "meta-comment-allow.json"), JSON.stringify([{ file: "a.html", phrase: "it was mumbled", reason: "r", reviewedBy: "t", reviewedAt: "2026-11-16" }]));
     expect(() => readMetaCommentAllow(fx!.site)).toThrow(/holds no listed term/);
-    writeFileSync(join(fx.site, "meta-comment-allow.json"), JSON.stringify([{ file: "a.html", phrase: "the asr" }]));
+    writeFileSync(join(fx.site, "meta-comment-allow.json"), JSON.stringify([{ file: "a.html", phrase: "the garbled part" }]));
     expect(() => readMetaCommentAllow(fx!.site)).toThrow(/needs a non-empty "reason"/);
   });
 
@@ -217,6 +218,6 @@ describe("post-pass: remarks on the transcript or the shiur", () => {
     const lines: string[] = [];
     const code = main(["post", "--scan", d, "--no-verbatim", "--no-aliases", "--site-policy", fx.site], (l) => lines.push(l));
     expect(code).toBe(1);
-    expect(lines.some((l) => l.includes('FAIL remark on the transcript or the shiur "shiur is unclear"') && l.includes("en/x/index.html") && l.includes("the [shiur is unclear] as he returns"))).toBe(true);
+    expect(lines.some((l) => l.includes('FAIL judgment of the shiur "shiur is unclear"') && l.includes("en/x/index.html") && l.includes("the [shiur is unclear] as he returns"))).toBe(true);
   });
 });

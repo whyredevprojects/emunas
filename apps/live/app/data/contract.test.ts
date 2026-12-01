@@ -138,7 +138,12 @@ describe("data contract", () => {
     expectTypeOf<ShiurFile["catalog"]>().toEqualTypeOf<PublicShiur["catalog"]>();
     expectTypeOf<ShiurFile["status"]>().toEqualTypeOf<PublicShiur["status"]>();
     expectTypeOf<LiveRecording["offset"]>().toEqualTypeOf<PublicRecording["offset"]>();
-    expectTypeOf<LiveRecording>().toEqualTypeOf<PublicRecording>();
+    // Only `transcript.eligible` widens (stamped by the data build; `.corpus/` keeps `false`).
+    expectTypeOf<PublicRecording>().toExtend<LiveRecording>();
+    expectTypeOf<LiveRecording["transcript"]>().toEqualTypeOf<{ eligible: boolean }>();
+    expectTypeOf<Omit<Extract<LiveRecording, { playable: true }>, "transcript">>().toEqualTypeOf<
+      Omit<Extract<PublicRecording, { playable: true }>, "transcript">
+    >();
     expectTypeOf<LiveRecording>().not.toHaveProperty("audio");
     expectTypeOf<NonNullable<ShiurFile["notes"]>>().not.toHaveProperty("writeup");
   });

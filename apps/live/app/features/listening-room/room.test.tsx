@@ -106,8 +106,9 @@ describe("header, chapters and tabs", () => {
 
   it("has no transcript tab or transcript content", async () => {
     const { container } = await openAt("/en/s/yi-zmanim-tv-bb-04");
-    expect(container.innerHTML.toLowerCase()).not.toContain("transcript");
-    for (const tab of screen.getAllByRole("tab")) expect(tab.textContent?.toLowerCase()).not.toContain("transcript");
+    // By the feature's markers, not by the word (the tab's label uses it).
+    expect(container.querySelector('[data-tab="transcript"], [data-transcript-tab], [data-cue]')).toBeNull();
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
   });
 
   it("puts the AI label on every generated-text surface", async () => {
@@ -178,6 +179,50 @@ describe("engine binding and deep links", () => {
     await openAt("/en/s/yi-zmanim-tv-bb-04?t=754&m=yi-zmanim-tv-bb-04~st99");
     expect(near(engine.getState().t, 754)).toBe(true);
     expect(screen.getByRole("tab", { name: "Read", selected: true })).toBeTruthy();
+  });
+
+  it("?tab= opens the named tab, and wins over the tab implied by &m=", async () => {
+    await openAt("/en/s/yi-zmanim-tv-bb-04?tab=sources");
+    expect(screen.getByRole("tab", { name: "Sources", selected: true })).toBeTruthy();
+    cleanup();
+    const story = tvbb.notes!.stories[0]!;
+    const { router } = await openAt(`/en/s/yi-zmanim-tv-bb-04?t=10&m=${encodeURIComponent(story.id)}&tab=questions`);
+    expect(screen.getByRole("tab", { name: "Questions", selected: true })).toBeTruthy();
+    expect(new URLSearchParams(router.state.location.search).get("tab")).toBe("questions");
+  });
+
+  it("an unknown ?tab= (or one without content) falls back to the first tab and is removed", async () => {
+    for (const bad of ["nope", "transcript"]) {
+      const { router } = await openAt(`/en/s/yi-zmanim-tv-bb-04?t=754&tab=${bad}`);
+      expect(screen.getByRole("tab", { name: "Read", selected: true })).toBeTruthy();
+      const q = new URLSearchParams(router.state.location.search);
+      expect(q.has("tab"), bad).toBe(false);
+      expect(q.get("t")).toBe("754");
+      cleanup();
+    }
+  });
+
+  it("selecting a tab rewrites ?tab= in place, keeping t and m; the first tab removes it", async () => {
+    const { router } = await openAt("/en/s/yi-zmanim-tv-bb-04?t=754");
+    const before = router.state.historyAction;
+    fireEvent.click(screen.getByRole("tab", { name: "Insights" }));
+    await settle();
+    let q = new URLSearchParams(router.state.location.search);
+    expect(q.get("tab")).toBe("insights");
+    expect(q.get("t")).toBe("754");
+    expect(router.state.historyAction).toBe("REPLACE");
+    expect(before).toBe("POP");
+    // No seek: the engine stays where the deep link put it.
+    expect(near(engine.getState().t, 754)).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Read" }));
+    await settle();
+    q = new URLSearchParams(router.state.location.search);
+    expect(q.has("tab")).toBe(false);
+    expect(q.get("t")).toBe("754");
+    // A reload keeps the tab.
+    cleanup();
+    await openAt("/en/s/yi-zmanim-tv-bb-04?t=754&tab=insights");
+    expect(screen.getByRole("tab", { name: "Insights", selected: true })).toBeTruthy();
   });
 
   it("a query-only change to ?t= seeks within the loaded shiur", async () => {

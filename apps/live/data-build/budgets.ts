@@ -26,6 +26,13 @@ import { isTranscriptDataFile } from "../app/features/transcript/emit.server.ts"
 
 const KB = 1024;
 
+/**
+ * A public transcript file (`transcript/<recordingId>.json`, flag on only; docs/sites/transcript-view-design.md
+ * §5): about 13 bytes of JSON per second of audio, so a 4-hour shiur is about 200 KB raw, 60 KiB br.
+ * Library checks the same numbers.
+ */
+export const TRANSCRIPT_BUDGET = { brBytes: 80 * 1024, rawBytes: 400_000 } as const;
+
 /** Brotli size targets per file kind (bytes), tech-live §3.3. Kinds without a target are "small"/lazy. */
 export const BR_TARGETS: Partial<Record<DataKind, number>> = {
   corpus: 150 * KB,
@@ -83,7 +90,8 @@ export type LiveBudgetFinding =
   | { kind: "file-size"; root: string; file: string; bytes: number; limit: number }
   | { kind: "br-size"; file: string; fileKind: DataKind; brBytes: number; limit: number; hard?: true }
   | { kind: "work-files"; files: number; limit: number }
-  | { kind: "unknown-file"; file: string };
+  | { kind: "unknown-file"; file: string }
+  | { kind: "transcript-size"; file: string; bytes: number; brBytes: number };
 
 export interface KindStats {
   files: number;
@@ -233,8 +241,13 @@ export function checkLiveBudgets(opts: LiveBudgetOptions): LiveBudgetResult {
       findings.push({ kind: "file-size", root: opts.dataDir, file, bytes: buf.length, limit: maxFileBytes });
     const kind = kindOfFile(file);
     if (kind === null) {
-      // W5.2: approved public transcript files (flag on only) count toward files and size, no br target.
-      if (isTranscriptDataFile(file)) continue;
+      // Approved public transcript files (flag on only) count toward files and have their own budget.
+      if (isTranscriptDataFile(file)) {
+        const br = brotliSize(buf);
+        if (br > TRANSCRIPT_BUDGET.brBytes || buf.length > TRANSCRIPT_BUDGET.rawBytes)
+          findings.push({ kind: "transcript-size", file, bytes: buf.length, brBytes: br });
+        continue;
+      }
       findings.push({ kind: "unknown-file", file });
       continue;
     }
@@ -296,5 +309,7 @@ export function describeFinding(f: LiveBudgetFinding): string {
       return `work files ${f.files} > ${f.limit}`;
     case "unknown-file":
       return `${f.file}: not a data contract path`;
+    case "transcript-size":
+      return `${f.file}: ${f.bytes} bytes, ${f.brBytes} bytes br > ${TRANSCRIPT_BUDGET.rawBytes} raw / ${TRANSCRIPT_BUDGET.brBytes} br (transcript)`;
   }
 }

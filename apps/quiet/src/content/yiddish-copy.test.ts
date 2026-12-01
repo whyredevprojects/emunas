@@ -119,7 +119,7 @@ describe("Yiddish UI copy (Quiet)", () => {
     }
   });
 
-  it("never remarks on the transcript or the shiur itself, in either language (the guard's term list)", () => {
+  it("never judges the shiur itself, in either language (the guard's term list)", () => {
     const tables = Object.entries(PAIRS);
     const all = [
       ...tables.flatMap(([name, pair]) => [...strings(pair.en, `${name}.en`), ...strings(pair.yi, `${name}.yi`)]),

@@ -189,10 +189,16 @@ test("a catalog-only shiur plays", async ({ page }) => {
 });
 
 test("the client bundle carries no transcript component", async () => {
+  // By the feature's markers (its string keys, data attributes and file path), not by the word
+  // "transcript", which its label uses and the shiur files' `transcript` descriptor carries.
+  const MARKERS = ["tx.tab", "tx.heading", "data-transcript-tab", "data-cue", "/data/transcript/"];
   const assets = join(appDir, "build", "client", "assets");
   const offenders = readdirSync(assets)
     .filter((f) => f.endsWith(".js"))
-    .filter((f) => /transcript/i.test(readFileSync(join(assets, f), "utf8")));
+    .flatMap((f) => {
+      const code = readFileSync(join(assets, f), "utf8");
+      return MARKERS.filter((m) => code.includes(m)).map((m) => `${f}: ${m}`);
+    });
   expect(offenders).toEqual([]);
 });
 

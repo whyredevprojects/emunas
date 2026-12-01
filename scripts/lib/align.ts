@@ -89,7 +89,7 @@ export const ALIGN_RULES = {
   gapMinSec: 5,
   gapMinWords: 8,
   /** soferRepeats: a phrase of this many normalized words repeated at least repeatMinCount times in a row. */
-  repeatMinWords: 3,
+  repeatMinWords: 1,
   repeatMaxWords: 8,
   repeatMinCount: 3,
 } as const;
@@ -627,7 +627,7 @@ function hasShorterPeriod(keys: string[], i: number, n: number): boolean {
   return false;
 }
 
-/** Phrases of 3-8 normalized words that Sofer repeats 3+ times back to back: [start, end, phrase, count]. */
+/** Phrases of 1-8 normalized words that Sofer repeats 3+ times back to back: [start, end, phrase, count]. */
 export function soferRepeats(words: TimedWord[]): [number, number, string, number][] {
   const R = ALIGN_RULES;
   const idx: number[] = [];
@@ -770,12 +770,74 @@ function usableTimestamps(raw: SoferRaw, nWords: number): SoferTimestamp[] | nul
   return ts.length >= 0.85 * nWords ? ts : null;
 }
 
-/** Build the Sofer compact transcript for one recording. `whisper` supplies duration, key, language and (text-anchored) timings. */
-export function alignSofer(raw: SoferRaw, whisper: CompactTranscript): AlignResult {
+// ---------------------------------------------------------------- owner-verified corrections
+
+/** One entry of data/sofer/corrections.json: a fix to the Sofer text, verified by listening. The raw file is never edited. */
+export interface SoferCorrection {
+  recordingId: string;
+  /** Text as it stands in the Sofer transcript (display tokens joined by single spaces). */
+  find: string;
+  replace: string;
+  /** About where it is said, in seconds; `find` must occur exactly once within CORRECTION_WINDOW_SEC of it. */
+  near: number;
+  note: string;
+}
+
+export type AppliedCorrection = NonNullable<TranscriptAlignment["corrections"]>[number];
+
+export const CORRECTION_WINDOW_SEC = 20;
+
+/**
+ * Apply corrections to the Sofer text. The text is first timed as it is, to place each occurrence of
+ * `find`; a correction that does not match exactly once within ±CORRECTION_WINDOW_SEC of `near` throws.
+ * `find` is matched in the display tokens joined by single spaces (how segment text reads); the
+ * corrected text is returned as display tokens.
+ */
+export function applyCorrections(
+  raw: SoferRaw,
+  whisper: CompactTranscript,
+  corrections: SoferCorrection[],
+): { tokens: string[]; applied: AppliedCorrection[] } {
   const tokens = displayTokens(raw.text ?? "");
+  if (!corrections.length) return { tokens, applied: [] };
+  let text = tokens.join(" ");
+  const words = timeSofer(tokens, raw, whisper).timing.words;
+  const tokenAt: number[] = []; // char offset in `text` -> token index
+  tokens.forEach((t, i) => {
+    for (let k = 0; k <= t.length; k++) tokenAt.push(i);
+  });
+  const hits: { at: number; c: SoferCorrection; time: number }[] = [];
+  for (const c of corrections) {
+    const label = `correction "${c.find}" -> "${c.replace}" near ${c.near} s`;
+    if (!c.find || c.find !== c.find.trim() || /\s{2,}/.test(c.find)) throw new Error(`${label}: find must be non-empty, trimmed, with single spaces`);
+    const found: { at: number; time: number }[] = [];
+    for (let at = text.indexOf(c.find); at >= 0; at = text.indexOf(c.find, at + 1)) {
+      const time = words[tokenAt[at]!]!.start;
+      if (Math.abs(time - c.near) <= CORRECTION_WINDOW_SEC) found.push({ at, time });
+    }
+    if (found.length !== 1) {
+      throw new Error(`${label}: matches ${found.length} time(s) within ±${CORRECTION_WINDOW_SEC} s (must be exactly 1)`);
+    }
+    hits.push({ ...found[0]!, c });
+  }
+  hits.sort((a, b) => a.at - b.at);
+  for (let k = 1; k < hits.length; k++) {
+    if (hits[k]!.at < hits[k - 1]!.at + hits[k - 1]!.c.find.length) throw new Error(`corrections "${hits[k - 1]!.c.find}" and "${hits[k]!.c.find}" overlap`);
+  }
+  // Replace from the end so earlier offsets stay valid.
+  for (const h of [...hits].reverse()) text = text.slice(0, h.at) + h.c.replace + text.slice(h.at + h.c.find.length);
+  const applied = hits.map(({ c, time }) => ({ find: c.find, replace: c.replace, near: c.near, at: Math.round(time * 10) / 10, note: c.note }));
+  return { tokens: text.split(" ").filter((t) => t.length > 0), applied };
+}
+
+/** Time Sofer display tokens: against Sofer's own timestamps when they cover the text, else against Whisper. */
+function timeSofer(
+  tokens: string[],
+  raw: SoferRaw,
+  whisper: CompactTranscript,
+): { timing: WordTiming; method: TranscriptAlignment["method"]; wRef: RefWord[]; wTiming: WordTiming | null } {
   const nWords = tokens.filter((t) => normWord(t)).length;
   const duration = whisper.duration;
-
   let method: TranscriptAlignment["method"] = "text-anchored";
   let timing: WordTiming | null = null;
   const ts = usableTimestamps(raw, nWords);
@@ -790,6 +852,19 @@ export function alignSofer(raw: SoferRaw, whisper: CompactTranscript): AlignResu
   const wRef = whisperRefWords(whisper.segments);
   const wTiming = timing && wRef.length ? timeWords(tokens, wRef, duration) : null;
   timing ??= timeWords(tokens, wRef, duration);
+  return { timing, method, wRef, wTiming };
+}
+
+/**
+ * Build the Sofer compact transcript for one recording. `whisper` supplies duration, key, language and
+ * (text-anchored) timings. `corrections` (this recording's entries of data/sofer/corrections.json) are
+ * applied to the Sofer text first; one that does not match throws.
+ */
+export function alignSofer(raw: SoferRaw, whisper: CompactTranscript, corrections: SoferCorrection[] = []): AlignResult {
+  const corrected = applyCorrections(raw, whisper, corrections);
+  const tokens = corrected.tokens;
+  const duration = whisper.duration;
+  const { timing, method, wRef, wTiming } = timeSofer(tokens, raw, whisper);
   const gapTiming = wTiming ?? (method === "text-anchored" ? timing : null);
 
   const segs = segmentWords(timing.words);
@@ -803,6 +878,7 @@ export function alignSofer(raw: SoferRaw, whisper: CompactTranscript): AlignResu
     anchoredShare: Math.round(timing.anchoredShare * 1000) / 1000,
     unanchoredSpans: spans,
     segmentAnchorShare: segs.map((s) => Math.round(s.anchorShare * 100) / 100),
+    ...(corrected.applied.length ? { corrections: corrected.applied } : {}),
     checks,
   };
   const transcript: CompactTranscript = {

@@ -141,8 +141,9 @@ describe.each(EDS)("the 7 sample shiurim, %s edition", (ed) => {
     expect(html.match(/<nav class="prev-next"/g)?.length).toBe(1);
     expect(html).not.toMatch(/<blockquote|<q[\s>]/);
 
-    // No transcript UI and no transcript-bearing field or path, in any form.
-    expect(html).not.toMatch(/transcri|heardAs|asrNotes|audioKey|input\.txt|\/audio\//i);
+    // No transcript UI (by its markers: the disclosure, its file path, the Analyze tab) and no
+    // transcript-bearing field or path, in any form.
+    expect(html).not.toMatch(/<details class="transcript"|\/transcript\/|tab=transcript|data-cue|heardAs|asrNotes|audioKey|input\.txt|\/audio\//i);
 
     if (shiur.status === "full") {
       expect(html.match(/class="notes-label"/g)?.length).toBe(1);

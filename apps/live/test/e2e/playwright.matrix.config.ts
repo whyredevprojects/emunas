@@ -19,12 +19,14 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env["LIVE_E2E_PORT"] ?? 4173);
 const chromeChannel = process.env["PW_CHANNEL"] ?? "chromium";
 const chromium = chromeChannel === "chromium" ? {} : { channel: chromeChannel };
-const WEBKIT_SKIP = [/listening-room\.spec\.ts/u, /shelf\.spec\.ts/u, /feedback\.spec\.ts/u];
+const WEBKIT_SKIP = [/listening-room\.spec\.ts/u, /shelf\.spec\.ts/u, /feedback\.spec\.ts/u, /transcript\.spec\.ts/u];
 const WEBKIT_GREP_INVERT = /screenshot diff|settings from the query string/u;
 
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.spec.ts",
+  // The read-along spec needs the flag-on build (playwright.read-along.config.ts).
+  testIgnore: "**/transcript.spec.ts",
   fullyParallel: true,
   // Playwright's default (half the cores it detects) resolved to a single worker on the 4-vCPU
   // GitHub runner, so ~470 tests ran one at a time.

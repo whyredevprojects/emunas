@@ -5,7 +5,10 @@ Every change here is reviewed in a pull request. See `docs/sites/integration-pla
 
 ## transcript-eligibility.json
 
-Ships as `{ "policyVersion": 1, "eligible": {} }`: no recording has a public transcript view.
+Lists the recordings whose Sofer.ai text may be shown in the read-along view
+(`docs/sites/transcript-view-design.md`). It currently holds three `high-asr` entries for the
+staging preview (§8 there). With the flag off, which is the production default, neither the gate nor
+the guard reads this file, so the entries change nothing there.
 
 A transcript view for a recording needs **both** an entry here **and** the build flag
 `EMUNAS_TRANSCRIPT_VIEW=on` (default off). Entries are keyed by `recordingId`:
@@ -21,9 +24,12 @@ A transcript view for a recording needs **both** an entry here **and** the build
 ```
 
 `model`, `mode` and `transcribedAt` must equal the compact transcript's top-level fields, so a
-re-transcription voids the approval. `quality` is `"reviewed"` or `"high-asr"`. `allowSearch`
-stays `false` (owner decision O1). Only `packages/corpus/src/transcript-gate.ts` reads this
-together with the transcript.
+re-transcription voids the approval (`packages/corpus/test/transcript-gate.test.ts` fails until the
+entry is updated or removed). `model` must start with `sofer.ai/`: Whisper text is never eligible.
+`quality` is `"reviewed"` (checked by a person) or `"high-asr"` (Sofer.ai output nobody has
+proofread); it picks the note shown above the text. `allowSearch` stays `false` (owner decision O1).
+Only `packages/corpus/src/transcript-gate.ts` reads this together with the transcript. How to
+approve a recording: `docs/sites/ops-runbook.md`.
 
 ## publish-policy.json
 
@@ -44,10 +50,10 @@ file carry ids only, never transcript text.
 
 ## meta-comment-allow.json
 
-An array of `{ "file": "<post-pass source path>", "term": "<term as listed>", "reason": "…", "reviewedBy": "…", "reviewedAt": "YYYY-MM-DD" }`:
-reviewed exceptions to the guard's check for remarks on the transcript or the shiur itself
+An array of `{ "file": "<post-pass source path>", "phrase": "<the published words around the hit>", "reason": "…", "reviewedBy": "…", "reviewedAt": "YYYY-MM-DD" }`:
+reviewed exceptions to the guard's check for judgments of the shiur itself
 (`packages/corpus-guard/src/meta-comment.ts`). `file` is the path as the guard report prints it
-(for NDJSON, without `:line`). A term not on the list or an incomplete entry is fatal. Ships empty:
+(for NDJSON, without `:line`). A phrase that holds no listed term or an incomplete entry is fatal. Ships empty:
 reword the text instead wherever possible.
 
 ## audio-transcoded.json

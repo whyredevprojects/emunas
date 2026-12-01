@@ -290,9 +290,9 @@ The separator is ` · `, as in the existing track meta and dock notices.
 Copy rules:
 
 - Talk about the **sound** or the **recording** only. Never say the shiur, or anything in it, is
-  unclear or garbled. Never mention transcription or speech recognition. The guard's meta-comment
-  list (`packages/corpus-guard/src/meta-comment.ts:24-62`) would flag "speech recognition", so the
-  model is described as cleaning up the sound and never as recognising speech.
+  unclear or garbled (the guard's term list, `packages/corpus-guard/src/meta-comment.ts`, flags
+  that). Do not bring transcription or speech recognition into this copy either: the model is
+  described as cleaning up the sound and never as recognising speech.
 - Do not name the model ("Sidon") in UI copy. It may change and means nothing to a listener.
 - The "may change a word" caveat goes only in the optional About paragraph, not under the player.
   The line stays short.

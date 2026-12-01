@@ -1,1 +1,35 @@
-{ "policyVersion": 1, "eligible": {} }
+{
+  "policyVersion": 1,
+  "eligible": {
+    "y-sets-emunah-01-a-emunah-yiddish": {
+      "model": "sofer.ai/v1",
+      "mode": "text-anchored",
+      "transcribedAt": "2026-12-01T00:46:46.381211Z",
+      "quality": "high-asr",
+      "approvedBy": "owner",
+      "approvedAt": "2026-12-01",
+      "allowSearch": false,
+      "note": "staging preview"
+    },
+    "y-simchos-bar-mitzvah-03-bar-mitzva-toldos": {
+      "model": "sofer.ai/v1",
+      "mode": "text-anchored",
+      "transcribedAt": "2026-12-01T00:46:46.396041Z",
+      "quality": "high-asr",
+      "approvedBy": "owner",
+      "approvedAt": "2026-12-01",
+      "allowSearch": false,
+      "note": "staging preview"
+    },
+    "e-english-topics-08-e-misc-satmar": {
+      "model": "sofer.ai/v1",
+      "mode": "sofer-timestamps",
+      "transcribedAt": "2026-12-01T00:47:11.837951Z",
+      "quality": "high-asr",
+      "approvedBy": "owner",
+      "approvedAt": "2026-12-01",
+      "allowSearch": false,
+      "note": "staging preview"
+    }
+  }
+}

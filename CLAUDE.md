@@ -15,14 +15,14 @@ Shiurim of Harav Moshe Wolfson zt"l: a data pipeline (`data/`, `scripts/`, `src/
 - The rename is branding only: UI copy, titles and meta. Folder names, package names, internal code names (`formatQuiet` and so on), docs file names, CI and Worker names stay `quiet`/`live`.
 - Domains: home is on the apex `emunas.com`, Library on `library.emunas.com`, Analyze on `analyze.emunas.com`.
 
-## Transcripts are never shown on the sites
+## Transcripts on the sites: only through the transcript gate
 
-- The point is that the sites never present an automatic transcript as authoritative. Being able to see the transcripts is not the concern: the repository is public, and the transcripts and derived data committed in it are fine there.
-- The transcripts, and anything derived from them verbatim, must never reach the sites or anything they serve: site build outputs, the Worker API, D1, the search index. That covers ASR text, `heardAs`, `asrNotes`, `asrVariants`, segment text, `data/derived/corpus/raw/`, and unresolved raw extraction names.
-- One exception is planned: high-quality Sofer.ai transcripts may be shown, but only recording by recording through the transcript gate (`site-policy/transcript-eligibility.json` plus `EMUNAS_TRANSCRIPT_VIEW`). Whisper and other ASR text is never eligible.
+- The sites never present an automatic transcript as authoritative. Being able to see the transcripts is not the concern: the repository is public, and the transcripts and derived data committed in it are fine there.
+- Transcripts may be shown on the sites only through the transcript gate: per-recording approval in `site-policy/transcript-eligibility.json` plus `EMUNAS_TRANSCRIPT_VIEW`, and only Sofer.ai transcripts. Whisper and other ASR text never.
+- Nothing else derived verbatim from the transcripts reaches the sites or anything they serve (site build outputs, the Worker API, D1, the search index): no `heardAs`, `asrNotes`, `asrVariants`, segment text outside the gate's files, `data/derived/corpus/raw/`, or unresolved raw extraction names.
 - Only `packages/corpus/src/transcript-gate.ts` and `packages/corpus-guard` may read `data/transcripts`.
 - The guard post-pass over every build output must report 0 findings.
-- Published text never mentions the transcript (or ASR) and never judges the shiur itself ("the shiur is garbled/unclear", "a garbled stretch"). Remarks on the sound or the recording are fine ("poor sound quality", "the recording cuts off").
+- Generated text (write-ups, summaries) still never judges the shiur itself ("the shiur is garbled/unclear", "a garbled stretch"), and doesn't talk about the transcript either. Remarks on the sound or the recording are fine ("poor sound quality", "the recording cuts off"). The UI may label and describe the transcript.
 
 ## Languages
 

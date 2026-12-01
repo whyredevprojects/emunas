@@ -24,6 +24,12 @@
 /pagefind/*
   Cache-Control: public, max-age=3600
 
+# The per-recording transcript files of the read-along view (docs/sites/tech-quiet.md §3.6): never
+# indexed as the site's own text.
+/transcript/*
+  Cache-Control: public, max-age=3600
+  X-Robots-Tag: noindex
+
 # Only the custom domain is indexable (§2.1). Covers <worker>.<account>.workers.dev
 # and preview hosts (<alias>-<worker>.<account>.workers.dev).
 https://:worker.:subdomain.workers.dev/*

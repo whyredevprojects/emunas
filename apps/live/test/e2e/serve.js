@@ -9,6 +9,11 @@
  * `public/data/`, which the build copies into `build/client/data`, and the specs assert on fixture
  * shiurim. Set `LIVE_E2E_DATA=build` to serve the built data instead (a manual smoke run).
  *
+ * `LIVE_E2E_CLIENT` serves another build (relative to apps/live; default `build/client`).
+ * `LIVE_E2E_READ_ALONG=<dir>` (the read-along e2e, `playwright.read-along.config.ts`) adds a synthetic
+ * fixture: `/data/transcript/<recordingId>.json` is served from `<dir>`, and a shiur file is stamped
+ * `transcript.eligible` for each of its recordings that has a file there, as the data build does.
+ *
  *   node test/e2e/serve.js [port]
  */
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
@@ -18,7 +23,8 @@ import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 
 const appDir = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-const clientDir = join(appDir, "build", "client");
+const clientDir = join(appDir, process.env["LIVE_E2E_CLIENT"] ?? join("build", "client"));
+const readAlongDir = process.env["LIVE_E2E_READ_ALONG"] ? resolve(appDir, process.env["LIVE_E2E_READ_ALONG"]) : null;
 const fixtureDir = join(appDir, "app", "data", "fixtures", "data");
 const port = Number(process.argv[2] ?? process.env["PORT"] ?? 4173);
 const dataDir = process.env["LIVE_E2E_DATA"] === "build" ? join(clientDir, "data") : fixtureDir;
@@ -51,6 +57,7 @@ const server = createServer((req, res) => {
     return;
   }
   const isData = path.startsWith("/data/");
+  if (readAlongDir && isData && readAlong(path, res)) return;
   let file = isData
     ? fileIn(dataDir, path.slice("/data/".length))
     : (fileIn(clientDir, path) ??
@@ -76,6 +83,28 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "content-type": type, "content-encoding": encoding, "content-length": body.length, vary: "accept-encoding" });
   res.end(body);
 });
+
+/**
+ * The read-along fixture: its files, and shiur files stamped for them. True when it answered.
+ * @param {string} path @param {import("node:http").ServerResponse} res
+ */
+function readAlong(path, res) {
+  if (!readAlongDir) return false;
+  const own = /^\/data\/transcript\/([a-z0-9][a-z0-9-]*\.json)$/u.exec(path);
+  if (own) {
+    const f = fileIn(readAlongDir, own[1] ?? "");
+    if (f) res.writeHead(200, { "content-type": TYPES[".json"] }).end(readFileSync(f));
+    else res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+    return true;
+  }
+  if (!/^\/data\/shiur\/[^/]+\.json$/u.test(path)) return false;
+  const src = fileIn(dataDir, path.slice("/data/".length));
+  if (!src) return false;
+  const shiur = JSON.parse(readFileSync(src, "utf8"));
+  for (const r of shiur.recordings ?? []) r.transcript = { eligible: Boolean(fileIn(readAlongDir, `${r.id}.json`)) };
+  res.writeHead(200, { "content-type": TYPES[".json"] }).end(JSON.stringify(shiur));
+  return true;
+}
 
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript|manifest\+json)|image\/svg)/u;
 /** @type {Map<string, Buffer>} */

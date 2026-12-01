@@ -27,10 +27,6 @@ describe("shiur page strings", () => {
       }
     }
   });
-
-  it("never mention a transcript", () => {
-    for (const ed of EDS) for (const v of Object.values(shiurTables[ed])) expect(String(v)).not.toMatch(/transcri|טראנסקריפּ|תמלול|תמליל/i);
-  });
 });
 
 describe("prevNext", () => {

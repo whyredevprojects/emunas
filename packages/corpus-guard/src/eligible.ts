@@ -9,8 +9,8 @@
  *      transcribedAt) still equals the entry's, so a re-transcription voids the approval here too;
  *   4. the file has exactly the public shape written by the transcript gate
  *      (packages/corpus/src/transcript-gate.ts): `{ schemaVersion: 1, recordingId, quality, lang,
- *      version, cues }`, its `recordingId` equals the file name and its `version` equals the
- *      entry's identity hash.
+ *      version, cues, gaps }` (`gaps` holds `[start, end]` number pairs only), its `recordingId`
+ *      equals the file name and its `version` equals the entry's identity hash.
  * Everything else, including every other file of the same build, is scanned as before.
  *
  * The identity hash is computed here independently (sha256 over `[model, mode, transcribedAt]`,
@@ -24,7 +24,7 @@ import { join } from "node:path";
 export const TRANSCRIPT_FLAG = "EMUNAS_TRANSCRIPT_VIEW";
 const RECORDING_ID = /^[a-z0-9][a-z0-9-]*$/;
 const VERSION = /^[0-9a-f]{16}$/;
-const PUBLIC_KEYS = ["cues", "lang", "quality", "recordingId", "schemaVersion", "version"];
+const PUBLIC_KEYS = ["cues", "gaps", "lang", "quality", "recordingId", "schemaVersion", "version"];
 const QUALITY = new Set(["reviewed", "high-asr"]);
 /** Only Sofer transcripts can be approved (same rule as the gate's APPROVABLE_MODEL_PREFIX). */
 export const APPROVABLE_MODEL_PREFIX = "sofer.ai/";
@@ -143,6 +143,13 @@ export function checkTranscriptFile(recordingId: string, raw: string, elig: Tran
     if (!Array.isArray(c) || c.length !== 3) return "bad-shape";
     const [s, e, t] = c as unknown[];
     if (typeof s !== "number" || typeof e !== "number" || typeof t !== "string" || !(s >= 0) || !(e >= 0)) return "bad-shape";
+  }
+  const gaps = body["gaps"];
+  if (!Array.isArray(gaps)) return "bad-shape";
+  for (const g of gaps) {
+    if (!Array.isArray(g) || g.length !== 2) return "bad-shape";
+    const [s, e] = g as unknown[];
+    if (typeof s !== "number" || typeof e !== "number" || !(s >= 0) || !(e >= 0)) return "bad-shape";
   }
   if (body["recordingId"] !== recordingId) return "id-mismatch";
   if (body["version"] !== expected) return "version-mismatch";

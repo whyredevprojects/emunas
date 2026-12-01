@@ -8,7 +8,9 @@ import {
   momentSpan,
   parseTimeParam,
   resolveDeepLink,
+  searchWithTab,
   sefariaUrl,
+  tabFromParam,
   topicTargets,
 } from "./model.ts";
 import { libraryUrl, quietOrigin } from "./quiet-link.ts";
@@ -18,6 +20,27 @@ const full = tvbb;
 const catalogOnly = tanya;
 const writeupEn = tvbbWriteupEn;
 const notes = full.notes!;
+
+describe("?tab=", () => {
+  const tabs = ["read", "sources", "related"] as const;
+  it("names a tab only when this shiur shows it (generic over tab ids)", () => {
+    expect(tabFromParam("sources", tabs)).toBe("sources");
+    expect(tabFromParam("related", tabs)).toBe("related");
+    expect(tabFromParam("nope", tabs)).toBeNull();
+    expect(tabFromParam("questions", tabs)).toBeNull();
+    expect(tabFromParam("", tabs)).toBeNull();
+    expect(tabFromParam(null, tabs)).toBeNull();
+  });
+
+  it("rewrites only the tab parameter, keeping t and m", () => {
+    const q = new URLSearchParams(searchWithTab("?t=754&m=x~st1", "stories"));
+    expect([...q]).toEqual([["t", "754"], ["m", "x~st1"], ["tab", "stories"]]);
+    expect(searchWithTab("?tab=read&t=5", "sources")).toBe("?tab=sources&t=5");
+    expect(searchWithTab("?t=5&tab=read", null)).toBe("?t=5");
+    expect(searchWithTab("?tab=read", null)).toBe("");
+    expect(searchWithTab("", null)).toBe("");
+  });
+});
 
 describe("deep links", () => {
   it("parses ?t= values", () => {

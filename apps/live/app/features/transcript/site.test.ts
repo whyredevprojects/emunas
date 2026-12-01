@@ -4,7 +4,9 @@
  * - defaults (EMUNAS_TRANSCRIPT_VIEW unset, the shipped empty eligibility): no `transcript/` folder in
  *   `.corpus/` or `public/data/`, and the guard passes — on a fixture build and on the repo's real data;
  * - flag on + one synthetic fixture recording whose eligibility entry matches its identity: exactly one
- *   `public/data/transcript/<id>.json`, which the guard accepts (and only that one);
+ *   `public/data/transcript/<id>.json` with the flagged gaps, which the guard accepts (and only that
+ *   one), within the transcript budget; the shiur file stamps that recording `transcript.eligible`
+ *   and every other shiur file stays unstamped;
  * - identity mismatch, or a site build with the flag off over a corpus built with it on: none.
  *
  * The transcript is synthetic (fixture words), written into a temp copy of the mini corpus; no real
@@ -14,6 +16,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLeakScanner } from "@emunas/corpus-guard";
+import { checkLiveBudgets } from "../../../data-build/budgets.ts";
 import { main } from "../../../data-build/cli.ts";
 import { GENERATED_AT, MINI_POLICY, REAL_DATA, REAL_POLICY, buildCorpusTo, miniCopy, tmp } from "../../../data-build/test-helpers.ts";
 
@@ -33,7 +36,15 @@ function fixture(transcriptIdentity = identity): { data: string; policy: string;
   mkdirSync(transcripts, { recursive: true });
   writeFileSync(
     join(transcripts, `${REC}.json`),
-    JSON.stringify({ recordingId: REC, key: "fixture/a.mp3", duration: 30, ...transcriptIdentity, language: "en", segments: [[0, 10, SYNTH], [10, 20, "second synthetic cue"]] }),
+    JSON.stringify({
+      recordingId: REC,
+      key: "fixture/a.mp3",
+      duration: 30,
+      ...transcriptIdentity,
+      language: "en",
+      segments: [[0, 10, SYNTH], [10, 20, "second synthetic cue"]],
+      alignment: { checks: { soferGaps: [[20.5, 26, 9], [25, 40, 3]], soferRepeats: [] } },
+    }),
   );
   const policy = join(tmp(), "site-policy");
   cpSync(MINI_POLICY, policy, { recursive: true });
@@ -98,8 +109,26 @@ describe("Live transcript view (W5.2)", () => {
     expect(readdirSync(transcriptDir(c))).toEqual([`${REC}.json`]);
     const out = await emit(c, { EMUNAS_TRANSCRIPT_VIEW: "on", EMUNAS_SITE_POLICY_DIR: f.policy });
     expect(readdirSync(transcriptDir(out))).toEqual([`${REC}.json`]);
-    const body = JSON.parse(readFileSync(join(transcriptDir(out), `${REC}.json`), "utf8")) as { cues: [number, number, string][] };
+    const body = JSON.parse(readFileSync(join(transcriptDir(out), `${REC}.json`), "utf8")) as {
+      cues: [number, number, string][];
+      gaps: [number, number][];
+    };
     expect(body.cues[0]).toEqual([0, 10, SYNTH]);
+    // Merged, clamped to the duration, word counts dropped.
+    expect(body.gaps).toEqual([[20.5, 30]]);
+    // The shiur file says which recording has text; no other shiur file is stamped.
+    const shiur = JSON.parse(readFileSync(join(out, "shiur", `${SHIUR}.json`), "utf8")) as { recordings: { id: string; transcript: { eligible: boolean } }[] };
+    expect(shiur.recordings.map((r) => [r.id, r.transcript.eligible])).toEqual([[REC, true]]);
+    const stamped = readdirSync(join(out, "shiur")).filter((f) => readFileSync(join(out, "shiur", f), "utf8").includes('"eligible":true'));
+    expect(stamped).toEqual([`${SHIUR}.json`]);
+    // Within the transcript budget, and the data still validates.
+    expect(checkLiveBudgets({ dataDir: out, clientDir: null }).findings.filter((x) => x.kind === "transcript-size")).toEqual([]);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(await main(["validate", "--data", out])).toBe(0);
+    } finally {
+      log.mockRestore();
+    }
     // The synthetic words appear in that file only, never in the shiur's own data files.
     expect(readFileSync(join(out, "shiur", `${SHIUR}.json`), "utf8")).not.toContain("zephyr");
 
@@ -126,6 +155,7 @@ describe("Live transcript view (W5.2)", () => {
     expect(existsSync(transcriptDir(c))).toBe(true);
     const out = await emit(c, { EMUNAS_SITE_POLICY_DIR: f.policy });
     expect(existsSync(transcriptDir(out))).toBe(false);
+    expect(readFileSync(join(out, "shiur", `${SHIUR}.json`), "utf8")).not.toContain('"eligible":true');
   }, 120_000);
 
   it("identity mismatch (re-transcribed recording): nothing emitted anywhere", async () => {

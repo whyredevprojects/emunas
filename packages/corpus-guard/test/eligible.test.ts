@@ -42,6 +42,7 @@ const publicFile = (over: Record<string, unknown> = {}) =>
     lang: "yi",
     version: transcriptIdentityVersion(identity),
     cues: [[0, 4, SYNTH]],
+    gaps: [[4, 9]],
     ...over,
   });
 
@@ -53,7 +54,7 @@ describe("readTranscriptEligibility", () => {
     expect(readEligibleTranscriptIds(s.siteDir, {}).size).toBe(0);
   });
 
-  it("is empty with the shipped (empty) policy and the flag on", () => {
+  it("is empty with an empty policy and the flag on", () => {
     expect(readTranscriptEligibility(site({}).siteDir, ON)).toEqual({ enabled: true, versions: new Map() });
   });
 
@@ -90,6 +91,7 @@ describe("checkTranscriptFile", () => {
 
   it("accepts the gate's public shape for the eligible id", () => {
     expect(checkTranscriptFile(REC, publicFile(), elig())).toBeNull();
+    expect(checkTranscriptFile(REC, publicFile({ gaps: [] }), elig())).toBeNull();
   });
 
   it.each([
@@ -99,6 +101,11 @@ describe("checkTranscriptFile", () => {
     ["bad-shape", elig, REC, publicFile({ segments: [[0, 1, SYNTH]] })],
     ["bad-shape", elig, REC, publicFile({ model: identity.model })],
     ["bad-shape", elig, REC, publicFile({ cues: [[0, 1]] })],
+    ["bad-shape", elig, REC, publicFile({ gaps: undefined })],
+    ["bad-shape", elig, REC, publicFile({ gaps: [[4, 9, 12]] })],
+    ["bad-shape", elig, REC, publicFile({ gaps: [[4, SYNTH]] })],
+    ["bad-shape", elig, REC, publicFile({ gaps: [[-1, 2]] })],
+    ["bad-shape", elig, REC, publicFile({ extra: true })],
     ["id-mismatch", elig, REC, publicFile({ recordingId: "y-other-rec" })],
     ["version-mismatch", elig, REC, publicFile({ version: transcriptIdentityVersion({ ...identity, mode: null }) })],
   ] as const)("rejects: %s", (reason, e, id, raw) => {

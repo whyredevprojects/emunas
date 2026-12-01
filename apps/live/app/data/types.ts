@@ -276,12 +276,21 @@ export interface TodayFile {
 // /data/shiur/<id>.json — the listening room, without the write-up
 
 /**
- * A recording with its media-host URLs (Amendment A1): exactly the corpus `PublicRecording`, i.e.
+ * A recording with its media-host URLs (Amendment A1): the corpus `PublicRecording`, i.e.
  * `{ audioUrl: MediaUrl, cleanedUrl: MediaUrl | null, playable: true }` or
  * `{ audioUrl: null, cleanedUrl: null, playable: false }` (shown as unavailable). `cleanedUrl` is the
  * AI-improved copy, played by default (docs/sites/cleaned-audio-ux.md); `null` means none.
+ *
+ * One difference from the corpus: `transcript.eligible` is a boolean. The Live data build stamps it
+ * `true` for exactly the recordings whose public file `/data/transcript/<recordingId>.json` it wrote
+ * in the same run (EMUNAS_TRANSCRIPT_VIEW=on and an approved entry; docs/sites/transcript-view-design.md
+ * §5); `.corpus/` keeps the literal `false`. The room lists its Transcript tab from this flag, with no probe.
  */
-export type LiveRecording = PublicRecording;
+export type LiveRecording = PublicRecording extends infer R
+  ? R extends PublicRecording
+    ? Omit<R, "transcript"> & { transcript: { eligible: boolean } }
+    : never
+  : never;
 
 /** Notes without the write-up (loaded lazily per language from `/data/writeup/`). */
 export interface LiveNotes extends Omit<PublicNotes, "writeup"> {

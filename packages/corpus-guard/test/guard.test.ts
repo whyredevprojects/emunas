@@ -232,7 +232,7 @@ describe("post-pass", () => {
     const entry = { ...identity, quality: "reviewed", approvedBy: "t", approvedAt: "2026-11-15", allowSearch: false };
     writeFile(join(fx.site, "transcript-eligibility.json"), JSON.stringify({ policyVersion: 1, eligible: { [REC]: entry } }));
     const d = join(fx.root, "dist7");
-    const body = { schemaVersion: 1, recordingId: REC, quality: "reviewed", lang: null, version: transcriptIdentityVersion(identity), cues: [[0, 1, RUN22]] };
+    const body = { schemaVersion: 1, recordingId: REC, quality: "reviewed", lang: null, version: transcriptIdentityVersion(identity), cues: [[0, 1, RUN22]], gaps: [] };
     writeFile(join(d, "transcript", `${REC}.json`), JSON.stringify(body));
     writeFile(join(d, "transcript", "yi-test-rec-02.json"), JSON.stringify({ segments: [] }));
 

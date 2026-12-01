@@ -29,7 +29,7 @@ import { buildNeighbors, DEFAULT_EMBED_MODEL, DirBlobReader, type BuildNeighbors
 import { validateFile, type ValidationIssue } from "./schemas.ts";
 import { writeDataDir } from "./write.ts";
 import { isTranscriptDataFile, transcriptDataFiles } from "../app/features/transcript/emit.server.ts";
-import { parseTranscriptFile } from "../app/features/transcript/contract.ts";
+import { parsePublicTranscript } from "../app/features/transcript/contract.ts";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(APP, "../..");
@@ -134,9 +134,13 @@ export async function main(argv: string[]): Promise<number> {
         console.error((e as Error).message);
         return 1;
       }
+      // W5.2: approved public transcript files (none with the defaults; see emit.server.ts). Read
+      // before the emit so the shiur files can say which recordings have text.
+      const transcripts = transcriptDataFiles(corpusDir);
       const files = emitLiveData(input, {
         generatedAt: new Date(generatedAt).toISOString(),
         featured,
+        transcriptIds: new Set([...transcripts.values()].map((f) => f.recordingId)),
         ...(mode === "off" ? {} : { neighbors: { byShiur: neighbors.byShiur, fingerprint: neighbors.fingerprint } }),
       });
       const invalid = [...files].flatMap(([f, body]) => validateFile(f, body) ?? []);
@@ -145,8 +149,6 @@ export async function main(argv: string[]): Promise<number> {
         console.error(`data:build: ${invalid.length} emitted files do not match the data contract; nothing written`);
         return 1;
       }
-      // W5.2: approved public transcript files (none with the defaults; see emit.server.ts).
-      const transcripts = transcriptDataFiles(corpusDir);
       if (transcripts.size > 0) console.log(`data:build transcript view ON: ${transcripts.size} file(s)`);
       const r = writeDataDir(out, new Map<string, unknown>([...files, ...transcripts]));
       const ms = Math.round(performance.now() - t0);
@@ -172,7 +174,7 @@ export async function main(argv: string[]): Promise<number> {
         }
         if (isTranscriptDataFile(file)) {
           const id = file.slice("transcript/".length, -".json".length);
-          if (!parseTranscriptFile(body, id)) invalid.push({ file, issues: [{ path: "", message: "not a public transcript file" }] });
+          if (!parsePublicTranscript(body, id)) invalid.push({ file, issues: [{ path: "", message: "not a public transcript file" }] });
           continue;
         }
         const issue = validateFile(file, body);

@@ -1,0 +1,115 @@
+/*
+ * The read-along disclosure on the shiur page (docs/sites/transcript-view-design.md §2): closed by
+ * default; once open, the text sits in a panel of fixed maximum height with its own scroll, so the
+ * page below never moves while the view follows the recording. Logical properties only.
+ */
+@layer components {
+  .transcript {
+    border-block-start: var(--rule-hairline) solid var(--color-rule-strong);
+    padding-block-start: var(--space-m);
+    font-size: var(--step-0);
+  }
+
+  .transcript-summary {
+    cursor: pointer;
+    font-weight: var(--weight-semibold);
+  }
+
+  .transcript-body > * {
+    margin-block-start: var(--space-s);
+  }
+
+  .transcript-note,
+  .transcript-status,
+  .transcript-none,
+  .transcript-gap {
+    color: var(--color-ink-muted);
+  }
+
+  .transcript-panel[aria-busy] {
+    min-block-size: min(60svh, 30rem);
+  }
+
+  .transcript-scroll {
+    position: relative;
+    max-block-size: min(60svh, 30rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: var(--rule-hairline) solid var(--color-rule);
+    padding-block: var(--space-s);
+    padding-inline: var(--space-s);
+  }
+
+  .transcript-scroll:focus-visible {
+    outline: var(--rule-focus) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .transcript-part + .transcript-part {
+    margin-block-start: var(--space-m);
+  }
+
+  .transcript-part-head {
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+  }
+
+  .transcript-para,
+  .transcript-gap {
+    margin-block: 0 var(--space-s);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 6rem;
+  }
+
+  .transcript-time {
+    font: inherit;
+    font-size: var(--step--1);
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-accent);
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    text-decoration-line: underline;
+    text-decoration-thickness: from-font;
+  }
+
+  .transcript-time:disabled {
+    color: var(--color-ink-muted);
+    cursor: default;
+    text-decoration-line: none;
+  }
+
+  .transcript-para [data-cue] {
+    cursor: pointer;
+    border-radius: 2px;
+  }
+
+  .transcript-para [data-cue].is-active {
+    background: color-mix(in srgb, var(--color-now-playing) 16%, transparent);
+  }
+
+  .transcript-back {
+    position: sticky;
+    inset-block-end: 0;
+    display: block;
+    margin-inline: auto;
+    font: inherit;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    border: var(--rule-hairline) solid var(--color-rule-strong);
+    border-radius: 999px;
+    padding-block: var(--space-2xs);
+    padding-inline: var(--space-s);
+    cursor: pointer;
+  }
+
+  .transcript-back[hidden] {
+    display: none;
+  }
+
+  .transcript-retry {
+    font: inherit;
+    margin-block-start: var(--space-xs);
+  }
+}

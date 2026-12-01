@@ -18,8 +18,11 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # Stable data paths (tabs left open across a deploy must not 404); clients compare `rev`.
+# Data files are not pages and never appear in a search engine as the site's text: that includes
+# the read-along files of approved recordings (docs/sites/ops-runbook.md, "Read-along text").
 /data/*
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  X-Robots-Tag: noindex
 
 # Only analyze.<domain> is a real host; workers.dev and preview hosts are noindex (§2.1).
 https://:worker.:subdomain.workers.dev/*

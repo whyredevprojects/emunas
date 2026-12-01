@@ -95,7 +95,7 @@ const recordingBase = {
   order: int,
   offset: num,
   duration: num,
-  transcript: v.strictObject({ eligible: v.literal(false) }),
+  transcript: v.strictObject({ eligible: v.boolean() }),
 };
 const recording = v.union([
   v.strictObject({ ...recordingBase, audioUrl: mediaUrl, cleanedUrl: v.nullable(mediaUrl), playable: v.literal(true) }),

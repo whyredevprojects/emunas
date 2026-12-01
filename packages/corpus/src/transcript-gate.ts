@@ -27,13 +27,43 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as v from "valibot";
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-export const TRANSCRIPTS_DIR = resolve(REPO_ROOT, "data/transcripts");
-export const ELIGIBILITY_FILE = resolve(REPO_ROOT, "site-policy/transcript-eligibility.json");
 export const TRANSCRIPT_FLAG = "EMUNAS_TRANSCRIPT_VIEW";
+/** Env override of the `site-policy/` folder the gate and the sites read (tests, fixture builds). */
+export const SITE_POLICY_ENV = "EMUNAS_SITE_POLICY_DIR";
+const SITE_POLICY = "site-policy";
+const ELIGIBILITY_NAME = "transcript-eligibility.json";
+
+/**
+ * The repository root: the first directory, walking up from `from` (the working directory), that
+ * holds `site-policy/`. Found from the working directory, not from this module's location, because
+ * consumers bundle this module (Astro's prerender chunks) and its own path then says nothing about
+ * the repo. Null when no such directory exists; the defaults below then name paths that do not
+ * exist, so nothing is approved and nothing ships.
+ */
+export function findRepoRoot(from: string = process.cwd()): string | null {
+  let dir = resolve(from);
+  for (;;) {
+    if (existsSync(join(dir, SITE_POLICY))) return dir;
+    const up = dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+/** `$EMUNAS_SITE_POLICY_DIR/transcript-eligibility.json`, else the repo's (`findRepoRoot`). */
+export function defaultEligibilityFile(env: Env = process.env, from: string = process.cwd()): string {
+  const policyDir = env[SITE_POLICY_ENV]?.trim();
+  if (policyDir) return resolve(from, policyDir, ELIGIBILITY_NAME);
+  return join(findRepoRoot(from) ?? resolve(from), SITE_POLICY, ELIGIBILITY_NAME);
+}
+
+/** The repo's `data/transcripts` (`findRepoRoot`). */
+export function defaultTranscriptsDir(from: string = process.cwd()): string {
+  return join(findRepoRoot(from) ?? resolve(from), "data", "transcripts");
+}
+
 /** Folder name of the public transcript files, in `.corpus/` and in each site's output. */
 export const PUBLIC_TRANSCRIPT_DIR = "transcript";
 export const PUBLIC_TRANSCRIPT_SCHEMA = 1;
@@ -72,6 +102,16 @@ const TranscriptSchema = v.object({
   language: v.nullable(v.string()),
   duration: v.number(),
   segments: v.array(v.tuple([v.number(), v.number(), v.string()])),
+  /** Only `checks.soferGaps` is read: `[start, end, wordCount]` stretches Sofer left without text. */
+  alignment: v.exactOptional(
+    v.looseObject({
+      checks: v.exactOptional(
+        v.looseObject({
+          soferGaps: v.exactOptional(v.array(v.tuple([v.number(), v.number(), v.number()]))),
+        }),
+      ),
+    }),
+  ),
 });
 
 const Seconds = v.pipe(v.number(), v.minValue(0));
@@ -84,14 +124,16 @@ const PublicTranscriptSchema = v.strictObject({
   lang: v.nullable(v.string()),
   version: v.pipe(v.string(), v.regex(/^[0-9a-f]{16}$/)),
   cues: v.array(v.tuple([Seconds, Seconds, v.string()])),
+  gaps: v.array(v.tuple([Seconds, Seconds])),
 });
 
 export type EligibilityEntry = v.InferOutput<typeof EntrySchema>;
 export type EligibleTranscript = v.InferOutput<typeof TranscriptSchema>;
 /**
  * `.corpus/transcript/<recordingId>.json` and the sites' `transcript/<recordingId>.json`.
- * `cues` are `[start, end, text]` in recording-local seconds; `version` identifies the approved
- * transcription (see `transcriptVersion`).
+ * `cues` are `[start, end, text]` in recording-local seconds; `gaps` are `[start, end]` stretches
+ * with no text (sorted, merged, clamped to the duration; numbers only); `version` identifies the
+ * approved transcription (see `transcriptVersion`).
  */
 export type PublicTranscriptFile = v.InferOutput<typeof PublicTranscriptSchema>;
 
@@ -135,7 +177,7 @@ function readEligibility(file: string): Record<string, EligibilityEntry> | null 
 
 /** The eligibility entry for a recording, or null; an entry for a non-Sofer model is null (flag is not consulted here). */
 export function eligibilityEntry(recordingId: string, opts: GateOptions = {}): EligibilityEntry | null {
-  const eligible = readEligibility(opts.eligibilityFile ?? ELIGIBILITY_FILE);
+  const eligible = readEligibility(opts.eligibilityFile ?? defaultEligibilityFile(opts.env ?? process.env));
   if (!eligible || !Object.hasOwn(eligible, recordingId)) return null;
   const entry = eligible[recordingId]!;
   return approvableModel(entry.model) ? entry : null;
@@ -146,12 +188,35 @@ export function readEligibleTranscript(recordingId: string, opts: GateOptions = 
   if (!RECORDING_ID.test(recordingId)) return null;
   const entry = eligibilityEntry(recordingId, opts);
   if (!entry) return null;
-  const t = v.safeParse(TranscriptSchema, readJson(join(opts.transcriptsDir ?? TRANSCRIPTS_DIR, `${recordingId}.json`)));
+  const t = v.safeParse(TranscriptSchema, readJson(join(opts.transcriptsDir ?? defaultTranscriptsDir(), `${recordingId}.json`)));
   if (!t.success) return null;
   const tr = t.output;
   if (tr.recordingId !== recordingId) return null;
   if (tr.model !== entry.model || tr.mode !== entry.mode || tr.transcribedAt !== entry.transcribedAt) return null;
   return tr;
+}
+
+/**
+ * Sofer's flagged gaps as public `[start, end]` pairs: the word count is dropped, each stretch is
+ * clamped to `[0, duration]`, empty ones are dropped, and overlapping or touching ones are merged.
+ */
+export function publicGaps(raw: readonly (readonly [number, number, number])[] | undefined, duration: number): [number, number][] {
+  const max = Number.isFinite(duration) && duration > 0 ? duration : Number.POSITIVE_INFINITY;
+  const spans: [number, number][] = [];
+  for (const [a, b] of raw ?? []) {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    const start = Math.max(0, Math.min(a, max));
+    const end = Math.max(0, Math.min(b, max));
+    if (end > start) spans.push([start, end]);
+  }
+  spans.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const out: [number, number][] = [];
+  for (const s of spans) {
+    const last = out[out.length - 1];
+    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+    else out.push([s[0], s[1]]);
+  }
+  return out;
 }
 
 /** The public projection of an approved transcript (copies allowed fields only). */
@@ -169,6 +234,7 @@ export function toPublicTranscript(tr: EligibleTranscript, entry: EligibilityEnt
     lang: tr.language,
     version: transcriptVersion(entry),
     cues,
+    gaps: publicGaps(tr.alignment?.checks?.soferGaps, tr.duration),
   };
 }
 
@@ -209,8 +275,8 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
     rmSync(dir, { recursive: true, force: true });
     return { enabled: false, emitted: [], skipped: [], removed };
   }
-  const eligibilityFile = opts.policyDir ? join(opts.policyDir, "transcript-eligibility.json") : ELIGIBILITY_FILE;
-  const transcriptsDir = opts.dataDir ? join(opts.dataDir, "transcripts") : TRANSCRIPTS_DIR;
+  const eligibilityFile = opts.policyDir ? join(opts.policyDir, ELIGIBILITY_NAME) : defaultEligibilityFile(env);
+  const transcriptsDir = opts.dataDir ? join(opts.dataDir, "transcripts") : defaultTranscriptsDir();
   const inScope = new Set(opts.recordingIds);
   const eligible = readEligibility(eligibilityFile) ?? {};
   const files = new Map<string, string>();
@@ -259,12 +325,9 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
   return { enabled: true, emitted: [...files.keys()].map((f) => f.slice(0, -".json".length)), skipped, removed };
 }
 
-/** Env override of the `site-policy/` folder the sites re-check against (tests, fixture builds). */
-export const SITE_POLICY_ENV = "EMUNAS_SITE_POLICY_DIR";
-
 export interface PublishedOptions {
   env?: Env;
-  /** Default: `$EMUNAS_SITE_POLICY_DIR/transcript-eligibility.json`, else the repo's site-policy file. */
+  /** Default: `defaultEligibilityFile` (`$EMUNAS_SITE_POLICY_DIR`'s, else the repo's site-policy file). */
   eligibilityFile?: string;
 }
 
@@ -280,10 +343,7 @@ export function readPublishedTranscripts(corpusDir: string, opts: PublishedOptio
   if (!transcriptViewEnabled(env)) return out;
   const dir = join(corpusDir, PUBLIC_TRANSCRIPT_DIR);
   if (!existsSync(dir)) return out;
-  const policyDir = env[SITE_POLICY_ENV]?.trim();
-  const eligible = readEligibility(
-    opts.eligibilityFile ?? (policyDir ? join(policyDir, "transcript-eligibility.json") : ELIGIBILITY_FILE),
-  );
+  const eligible = readEligibility(opts.eligibilityFile ?? defaultEligibilityFile(env));
   if (!eligible) return out;
   for (const name of readdirSync(dir).sort()) {
     if (!name.endsWith(".json")) continue;
