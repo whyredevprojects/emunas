@@ -2,17 +2,20 @@
 // references that point into their extractions by array position, instead of dropping them.
 // Matching rules: scripts/lib/remap.ts.
 //
-// Usage: npm run corpus:remap -- <gitRef> <shiurId...> [--dry-run] [--review <path>] [--force]
+// Usage: npm run corpus:remap -- <gitRef> <shiurId...> [--dry-run] [--review <path>] [--decisions <path>] [--force]
 //   <gitRef>  a commit where the OLD data/derived/shiurim/<id>/{extraction,meta}.json still exist
 //             (batch:reset-changed deletes them from the tree). The NEW ones are read from the tree.
 //   --review  where to write the needs-review list (default out/remap/review.json): one entry per
 //             old story/insight that needs a decision, with its candidates and the corpus references
 //             it carried. Those references are removed from the corpus until someone re-adds them.
+//   --decisions  a JSON list of {shiurId, kind: "story"|"insight", old, new} (new: index or null),
+//             the answers to review entries; they override the automatic match for those items.
 //   --force   remap a shiur even though raw/remap-log.json says this new extraction was remapped already.
 //
 // Rewrites (only the given shiurim's entries): topic-tags/*.json sections, raw/links/<id>.json
 // sourceWorkIds, stories.json tellings, teaching-clusters/*.json members, concepts.json exampleRefs,
-// and raw/remap-log.json. Shiur-level topics and concept/person/work ids are kept unchanged. Then runs
+// and raw/remap-log.json. A teaching cluster left with fewer than 2 members, or a story with no
+// tellings, is removed from its file and listed in the report (git keeps the old version). Shiur-level topics and concept/person/work ids are kept unchanged. Then runs
 // corpus:assemble, which rebuilds shiur-tags/, teaching-clusters.json and search/ from those inputs.
 // Not touched: raw/ aggregation inputs (raw/stories.json, raw/insights.json, raw/insight-groups/,
 // raw/digests/), which corpus:aggregate and group-insights rebuild.
@@ -68,6 +71,14 @@ const opt = (name: string): string | null => {
 const dryRun = flag("--dry-run");
 const force = flag("--force");
 const reviewPath = opt("--review") ?? "out/remap/review.json";
+const decisionsPath = opt("--decisions");
+interface Decision {
+  shiurId: string;
+  kind: "story" | "insight";
+  old: number;
+  new: number | null;
+}
+const decisions: Decision[] = decisionsPath ? (JSON.parse(readFileSync(decisionsPath, "utf8")) as Decision[]) : [];
 const [gitRef, ...shiurIds] = argv;
 if (!gitRef || !shiurIds.length) {
   console.error("usage: npm run corpus:remap -- <gitRef> <shiurId...> [--dry-run] [--review <path>] [--force]");
@@ -147,6 +158,22 @@ for (const id of shiurIds) {
   const oldV = { extraction: oldEx, recordings: (JSON.parse(oldMetaText) as Meta).recordings };
   const newV = { extraction: newEx, recordings: (JSON.parse(readFileSync(newMetaPath, "utf8")) as Meta).recordings };
   const map: ShiurRemap = remapShiur(oldV, newV);
+  let badDecision = false;
+  for (const d of decisions.filter((x) => x.shiurId === id)) {
+    const list = d.kind === "story" ? map.stories : map.insights;
+    const n = d.kind === "story" ? newEx.stories.length : newEx.insights.length;
+    const m = list[d.old];
+    if (!m || (d.new !== null && (d.new < 0 || d.new >= n)) || (d.new !== null && list.some((x) => x !== m && x.status === "mapped" && x.new === d.new))) {
+      console.log(`  ERROR: decision ${JSON.stringify(d)} does not fit (index out of range or new item already mapped); skipped shiur`);
+      badDecision = true;
+      continue;
+    }
+    Object.assign(m, d.new === null ? { status: "unmatched", new: null, reason: "decision: no match" } : { status: "mapped", new: d.new, reason: "decision" });
+  }
+  if (badDecision) {
+    failed = true;
+    continue;
+  }
 
   // Corpus references to this shiur, checked against the old extraction first.
   const tagEntries = topicTagFiles.flatMap((f) => f.data.shiurim.filter((s) => s.shiurId === id).map((s) => ({ f, s })));
@@ -202,7 +229,7 @@ for (const id of shiurIds) {
       const o = items.old[m.old]!;
       const refs = refsOf(m.old);
       const tag = refs.length ? ` [${refs.join(", ")}]` : "";
-      if (m.status === "mapped") console.log(`    ${m.old} -> ${m.new} (sim ${m.sim}): "${o.label}" -> "${items.new[m.new!]!.label}"${tag}`);
+      if (m.status === "mapped") console.log(`    ${m.old} -> ${m.new} (${m.reason || `sim ${m.sim}`}): "${o.label}" -> "${items.new[m.new!]!.label}"${tag}`);
       else console.log(`    ${m.old} ${m.status} (${m.reason}): "${o.label}"${tag}`);
       if (m.status === "review")
         review.push({
@@ -225,14 +252,22 @@ for (const id of shiurIds) {
     else st.tellings = st.tellings.filter((x) => x !== t);
     storiesFile.dirty = true;
   }
-  for (const st of new Set(tellings.map(({ st }) => st))) if (!st.tellings.length) console.log(`  WARNING: story ${st.id} has no tellings left`);
+  for (const st of new Set(tellings.map(({ st }) => st))) {
+    if (st.tellings.length) continue;
+    storiesFile.data = storiesFile.data.filter((x) => x !== st);
+    console.log(`  REMOVED story ${st.id}: no tellings left`);
+  }
   for (const { f, c, m } of members) {
     const mm = map.insights[m.insightIndex]!;
     if (mm.status === "mapped") m.insightIndex = mm.new!;
     else c.members = c.members.filter((x) => x !== m);
     f.dirty = true;
   }
-  for (const c of new Set(members.map(({ c }) => c))) if (c.members.length < 2) console.log(`  WARNING: teaching cluster ${c.id} has ${c.members.length} member(s) left`);
+  for (const { f, c } of members) {
+    if (c.members.length >= 2 || !f.data.includes(c)) continue;
+    f.data = f.data.filter((x) => x !== c);
+    console.log(`  REMOVED teaching cluster ${c.id}: ${c.members.length} member left (${c.members.map((x) => `${x.shiurId}[${x.insightIndex}]`).join(", ")})`);
+  }
 
   // Sources.
   const oldIds = linkFile?.data.sourceWorkIds ?? oldEx.sources.map(() => null);

@@ -18,7 +18,8 @@
 //   normalized en token sets (see `tokens`): stories use title + retelling, insights the text.
 //   The best candidate is accepted when sim >= ACCEPT_SIM and no other candidate comes within
 //   AMBIGUOUS_MARGIN of it. Borderline (REVIEW_SIM <= sim < ACCEPT_SIM) or ambiguous cases go to
-//   review; below REVIEW_SIM (or no candidate) the old item is unmatched, unless a new item outside
+//   review; below REVIEW_SIM (or no candidate) the old item is unmatched, unless a candidate covers
+//   nearly the same time (IoU >= SAME_SPAN_IOU: probably the same item, reworded) or a new item outside
 //   the time window reaches ACCEPT_SIM (then review too). Two old items accepting one new item:
 //   the higher sim keeps it, the other goes to review (both on a tie).
 // - Sources. Pass 1 pairs old and new sources with equal normalized (work, ref) (with no ref on
@@ -31,6 +32,8 @@ export const SLACK_SEC = 15;
 export const ACCEPT_SIM = 0.3;
 export const REVIEW_SIM = 0.15;
 export const AMBIGUOUS_MARGIN = 0.08;
+/** A candidate whose span agrees this well with the old one (intersection over union) is sent to review, not dropped, when its text is not similar enough. */
+export const SAME_SPAN_IOU = 0.6;
 export const MAX_SECTION_TOPICS = 3;
 const UNTAGGED_KINDS = new Set(["noise", "singing"]);
 
@@ -75,6 +78,12 @@ export function evidenceSpan(ev: Evidence | undefined, recs: RecTimes[]): Span |
 export function overlapSec(a: Span | null, b: Span | null): number {
   if (!a || !b || a.recordingId !== b.recordingId) return 0;
   return Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
+}
+
+export function iou(a: Span | null, b: Span | null): number {
+  const o = overlapSec(a, b);
+  if (!a || !b || o === 0) return 0;
+  return o / (Math.max(a.end, b.end) - Math.min(a.start, b.start));
 }
 
 function near(a: Span | null, b: Span | null, slack: number): boolean {
@@ -177,6 +186,8 @@ export interface Candidate {
   index: number;
   sim: number;
   overlapSec: number;
+  /** Intersection over union of the two time spans. */
+  iou: number;
 }
 export type MatchStatus = "mapped" | "unmatched" | "review";
 export interface ItemMatch {
@@ -193,16 +204,34 @@ const r3 = (x: number): number => Math.round(x * 1000) / 1000;
 
 export function matchItems(olds: MatchItem[], news: MatchItem[]): ItemMatch[] {
   const res: ItemMatch[] = olds.map((o, oi) => {
+    const cand = (n: MatchItem, ni: number): Candidate => ({
+      index: ni,
+      sim: r3(similarity(o.text, n.text)),
+      overlapSec: r3(overlapSec(o.span, n.span)),
+      iou: r3(iou(o.span, n.span)),
+    });
     const cands: Candidate[] = news
       .map((n, ni) => ({ n, ni }))
       .filter(({ n }) => near(o.span, n.span, SLACK_SEC))
-      .map(({ n, ni }) => ({ index: ni, sim: r3(similarity(o.text, n.text)), overlapSec: r3(overlapSec(o.span, n.span)) }))
+      .map(({ n, ni }) => cand(n, ni))
       .sort((a, b) => b.sim - a.sim || b.overlapSec - a.overlapSec || a.index - b.index);
     const best = cands[0];
     const second = cands[1];
+    const sameSpan = cands.filter((c) => c.iou >= SAME_SPAN_IOU).sort((a, b) => b.iou - a.iou || a.index - b.index);
+    if ((!best || best.sim < ACCEPT_SIM) && sameSpan.length) {
+      const top = sameSpan[0]!;
+      return {
+        old: oi,
+        status: "review",
+        new: null,
+        sim: top.sim,
+        reason: `candidate ${top.index} covers the same time (IoU ${top.iou}) but similarity is ${top.sim}`,
+        candidates: [...sameSpan, ...cands.filter((c) => !sameSpan.includes(c))],
+      };
+    }
     if (!best || best.sim < REVIEW_SIM) {
       const far = news
-        .map((n, ni) => ({ index: ni, sim: r3(similarity(o.text, n.text)), overlapSec: r3(overlapSec(o.span, n.span)) }))
+        .map((n, ni) => cand(n, ni))
         .filter((c) => c.sim >= ACCEPT_SIM && !cands.some((x) => x.index === c.index))
         .sort((a, b) => b.sim - a.sim || a.index - b.index);
       if (far.length) return { old: oi, status: "review", new: null, sim: far[0]!.sim, reason: "similar item outside the time window", candidates: far };

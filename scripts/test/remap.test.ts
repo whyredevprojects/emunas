@@ -174,8 +174,15 @@ test("stories: two close candidates with near-equal similarity -> review, not a 
   // Borderline similarity -> review; unrelated -> unmatched.
   const borderline = matchItems([item(0, 60, "The Kotzker Rebbe and the candle at midnight in Kotzk")], [item(0, 60, "A candle burned in the window all night long, every night")]);
   assert.equal(borderline[0]!.status, "review");
-  const none = matchItems([item(0, 60, "The Kotzker Rebbe and the candle")], [item(0, 60, "Bar mitzvah boy at the Kosel")]);
+  const none = matchItems([item(0, 60, "The Kotzker Rebbe and the candle")], [item(40, 100, "Bar mitzvah boy at the Kosel")]);
   assert.equal(none[0]!.status, "unmatched");
+  // Reworded beyond token overlap but covering the same time -> review with that candidate first.
+  const reworded = matchItems(
+    [item(400, 535, "He measures the battle against the definition of Moshiach: only a king of the house of David")],
+    [item(330, 370, "Fear of a false geulah"), item(378, 535, "The opposition was a fight for the pure geulah, not politics")],
+  );
+  assert.equal(reworded[0]!.status, "review");
+  assert.equal(reworded[0]!.candidates[0]!.index, 1);
   // Two old items accepting the same new item: the better one keeps it.
   const claimed = matchItems(
     [item(0, 60, "Reb Zusha and the poor widow on erev Shabbos"), item(0, 60, "Reb Zusha and the widow")],
