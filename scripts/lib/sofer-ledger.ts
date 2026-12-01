@@ -343,7 +343,7 @@ export function soferOptions(lang: Lang, hebrewWordFormat: HebrewWordFormat[]): 
 export interface SubmitDeps {
   client: SoferClient;
   ledgerPath?: string;
-  /** hebrew_word_format per language. For a non-English primary language only ["he"] is supported. */
+  /** hebrew_word_format per language. Defaults: en ["hybrid"] (the owner's choice), yi ["he"] (the only format Sofer.ai supports for a non-English primary language). */
   hebrewWordFormat?: Partial<Record<Lang, HebrewWordFormat[]>>;
   now?: () => string;
   log?: (msg: string) => void;
@@ -384,7 +384,7 @@ export async function submitPlan(plan: Plan, dep: SubmitDeps): Promise<SubmitRes
     const all = recs.filter((r) => r.lang === lang);
     for (let i = 0; i < all.length; i += MAX_ITEMS_PER_MANIFEST) {
       const chunk = all.slice(i, i + MAX_ITEMS_PER_MANIFEST);
-      const opts = soferOptions(lang, dep.hebrewWordFormat?.[lang] ?? ["he"]);
+      const opts = soferOptions(lang, dep.hebrewWordFormat?.[lang] ?? (lang === "en" ? ["hybrid"] : ["he"]));
       const title = `emunas ${lang} ${now().slice(0, 16)}Z`;
       const up = await dep.client.uploadBatchFile({
         content_type: "json",
