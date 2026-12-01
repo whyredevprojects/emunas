@@ -85,6 +85,13 @@ export const ALIGN_RULES = {
   spanMinWords: 8,
   spanMergeSec: 5,
   spanMinSec: 10,
+  /** soferGaps: runs of unmatched reliable Whisper words at least this long and this many words. */
+  gapMinSec: 5,
+  gapMinWords: 8,
+  /** soferRepeats: a phrase of this many normalized words repeated at least repeatMinCount times in a row. */
+  repeatMinWords: 3,
+  repeatMaxWords: 8,
+  repeatMinCount: 3,
 } as const;
 
 // ---------------------------------------------------------------- normalization
@@ -365,6 +372,8 @@ export interface WordTiming {
   /** Share of (non-punctuation) Sofer words that took a time from a reliable reference word. */
   anchoredShare: number;
   skippedCells: number;
+  /** Per reference word: matched to some Sofer word by the sequence alignment. */
+  refMatched: boolean[];
 }
 
 /** Time every Sofer display token against the reference words. */
@@ -468,7 +477,9 @@ export function timeWords(tokens: string[], ref: RefWord[], duration: number): W
     x.start = Math.min(duration, Math.max(0, x.start));
     x.end = Math.min(duration, Math.max(x.start, x.end));
   }
-  return { words, anchoredShare: a.length ? keep.length / a.length : 0, skippedCells };
+  const refMatched = ref.map(() => false);
+  for (const [, j] of pairs) refMatched[j] = true;
+  return { words, anchoredShare: a.length ? keep.length / a.length : 0, skippedCells, refMatched };
 }
 
 // ---------------------------------------------------------------- segmentation
@@ -576,11 +587,106 @@ export function unanchoredSpans(words: TimedWord[]): [number, number][] {
   return merged.filter(([s, e]) => e - s >= R.spanMinSec).map(([s, e]) => [Math.round(s * 10) / 10, Math.round(e * 10) / 10]);
 }
 
+// ---------------------------------------------------------------- Sofer gaps and repeats
+
+const r1 = (x: number): number => Math.round(x * 10) / 10;
+
+/**
+ * Stretches where the reference (Whisper) has words that matched nothing in Sofer: [start, end, wordCount].
+ * Words of unreliable reference segments (`timed` false: noise-flagged or >= 30 s, i.e. Whisper
+ * hallucinations) end a run and are never counted.
+ */
+export function soferGaps(ref: RefWord[], matched: boolean[]): [number, number, number][] {
+  const R = ALIGN_RULES;
+  const out: [number, number, number][] = [];
+  let k = 0;
+  while (k < ref.length) {
+    if (matched[k] || !ref[k]!.timed) {
+      k++;
+      continue;
+    }
+    let e = k;
+    while (e + 1 < ref.length && !matched[e + 1] && ref[e + 1]!.timed) e++;
+    const n = e - k + 1;
+    const start = ref[k]!.start;
+    const end = ref[e]!.end;
+    if (n >= R.gapMinWords && end - start >= R.gapMinSec) out.push([r1(start), r1(end), n]);
+    k = e + 1;
+  }
+  return out;
+}
+
+/** True when `keys[i..i+n)` is itself a repetition of a shorter unit (then it is that unit's repeat, not this one's). */
+function hasShorterPeriod(keys: string[], i: number, n: number): boolean {
+  for (let p = 1; p < n; p++) {
+    if (n % p) continue;
+    let same = true;
+    for (let k = p; k < n && same; k++) if (keys[i + k] !== keys[i + k - p]) same = false;
+    if (same) return true;
+  }
+  return false;
+}
+
+/** Phrases of 3-8 normalized words that Sofer repeats 3+ times back to back: [start, end, phrase, count]. */
+export function soferRepeats(words: TimedWord[]): [number, number, string, number][] {
+  const R = ALIGN_RULES;
+  const idx: number[] = [];
+  const keys: string[] = [];
+  words.forEach((w, i) => {
+    const k = normWord(w.text);
+    if (k) {
+      idx.push(i);
+      keys.push(k);
+    }
+  });
+  const out: [number, number, string, number][] = [];
+  let i = 0;
+  while (i < keys.length) {
+    let best: { n: number; count: number } | null = null;
+    for (let n = R.repeatMinWords; n <= R.repeatMaxWords && i + n * R.repeatMinCount <= keys.length; n++) {
+      if (hasShorterPeriod(keys, i, n)) continue;
+      let count = 1;
+      for (;;) {
+        const o = i + count * n;
+        if (o + n > keys.length) break;
+        let same = true;
+        for (let k = 0; k < n && same; k++) if (keys[o + k] !== keys[i + k]) same = false;
+        if (!same) break;
+        count++;
+      }
+      if (count >= R.repeatMinCount && (!best || count * n > best.count * best.n)) best = { n, count };
+    }
+    if (!best) {
+      i++;
+      continue;
+    }
+    const first = words[idx[i]!]!;
+    const last = words[idx[i + best.n * best.count - 1]!]!;
+    const phrase = keys.slice(i, i + best.n).join(" ");
+    out.push([r1(first.start), r1(last.end), phrase, best.count]);
+    i += best.n * best.count;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- checks
+
+export interface SoferChecks {
+  soferGaps: [number, number, number][];
+  soferRepeats: [number, number, string, number][];
+}
+
+const mmss = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
 export type AlignmentChecks = TranscriptAlignment["checks"];
 
-export function runChecks(segs: Seg[], duration: number, spans: [number, number][], skippedCells: number): AlignmentChecks {
+export function runChecks(
+  segs: Seg[],
+  duration: number,
+  spans: [number, number][],
+  skippedCells: number,
+  sofer: SoferChecks = { soferGaps: [], soferRepeats: [] },
+): AlignmentChecks {
   const R = ALIGN_RULES;
   let monotonic = true;
   let inBounds = true;
@@ -624,6 +730,12 @@ export function runChecks(segs: Seg[], duration: number, spans: [number, number]
     );
   }
   if (skippedCells) warnings.push(`a large stretch had no anchors and was left unaligned`);
+  for (const [a, b, n] of sofer.soferGaps) {
+    warnings.push(`Sofer gap: ${n} Whisper words at ${mmss(a)}-${mmss(b)} (${(b - a).toFixed(0)} s) have no Sofer counterpart`);
+  }
+  for (const [a, b, phrase, n] of sofer.soferRepeats) {
+    warnings.push(`Sofer repeat: "${phrase}" ${n} times in a row at ${mmss(a)}-${mmss(b)}`);
+  }
   return {
     monotonic,
     inBounds,
@@ -634,6 +746,8 @@ export function runChecks(segs: Seg[], duration: number, spans: [number, number]
     unanchoredSec: Math.round(unanchoredSec * 10) / 10,
     longestSpanSec: Math.round(longestSpanSec * 10) / 10,
     needsAudioAlignment,
+    soferGaps: sofer.soferGaps,
+    soferRepeats: sofer.soferRepeats,
     errors,
     warnings,
   };
@@ -670,11 +784,18 @@ export function alignSofer(raw: SoferRaw, whisper: CompactTranscript): AlignResu
       method = "sofer-timestamps";
     }
   }
-  timing ??= timeWords(tokens, whisperRefWords(whisper.segments), duration);
+  // Gaps are always measured against Whisper, also when Sofer's own timestamps time the words.
+  const wRef = whisperRefWords(whisper.segments);
+  const wTiming = timing && wRef.length ? timeWords(tokens, wRef, duration) : null;
+  timing ??= timeWords(tokens, wRef, duration);
+  const gapTiming = wTiming ?? (method === "text-anchored" ? timing : null);
 
   const segs = segmentWords(timing.words);
   const spans = unanchoredSpans(timing.words);
-  const checks = runChecks(segs, duration, spans, timing.skippedCells);
+  const checks = runChecks(segs, duration, spans, timing.skippedCells, {
+    soferGaps: gapTiming ? soferGaps(wRef, gapTiming.refMatched) : [],
+    soferRepeats: soferRepeats(timing.words),
+  });
   const alignment: TranscriptAlignment = {
     method,
     anchoredShare: Math.round(timing.anchoredShare * 1000) / 1000,

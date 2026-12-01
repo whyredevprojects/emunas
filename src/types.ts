@@ -51,6 +51,10 @@ export interface TranscriptAlignment {
     longestSpanSec: number;
     /** Unanchored time over 5% of the duration or one span over 60 s: needs the later audio-alignment (MMS) pass. */
     needsAudioAlignment: boolean;
+    /** [start, end, whisperWordCount] stretches of Whisper words that matched nothing in Sofer (Sofer probably dropped audio). */
+    soferGaps: [number, number, number][];
+    /** [start, end, phrase, count] phrases of 3-8 words that Sofer repeats 3+ times in a row (a Sofer loop). */
+    soferRepeats: [number, number, string, number][];
     errors: string[];
     warnings: string[];
   };
