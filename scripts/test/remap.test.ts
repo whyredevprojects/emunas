@@ -203,4 +203,23 @@ test("sources: matched by normalized work/ref, time breaks ties, ids carried, un
     matchSources([{ work: "Zohar", ref: "Zohar 1:1a", span: span(10, 20) }, { work: "Zohar", ref: null, span: span(500, 510) }], [{ work: "Zohar", ref: null, span: span(12, 25) }]),
     [0, null],
   );
+  // Pass 3: spelling and word-order variants of one work, in the time window, with compatible refs.
+  assert.deepEqual(
+    matchSources(
+      [
+        { work: "Sefer Chareidim", ref: null, span: span(30, 100) },
+        { work: "Rambam, Mishneh Torah", ref: "Hilchos Melachim 11:4", span: span(400, 527) },
+        { work: "Sefer HaMitzvos of the Rambam", ref: "Sefer HaMitzvos, positive commandment 1", span: span(889, 1161) },
+        { work: "Halachos Gedolos", ref: null, span: span(859, 863) },
+      ],
+      [
+        { work: "Sefer Charedim", ref: null, span: span(30, 108) },
+        { work: "Rambam, Mishneh Torah", ref: "Rambam, Hilchos Melachim 11:4", span: span(389, 501) },
+        { work: "Ramban's glosses on Sefer HaMitzvos", ref: "Ramban's glosses on Sefer HaMitzvos, Positive Commandment 1", span: span(741, 967) },
+        { work: "Rambam, Sefer HaMitzvos", ref: "Sefer HaMitzvos, Positive Commandment 1", span: span(734, 899) },
+        { work: "Sefer Mitzvos Gadol", ref: null, span: span(859, 863) },
+      ],
+    ),
+    [0, 1, 3, null],
+  );
 });

@@ -202,6 +202,9 @@ for (const id of shiurIds) {
     console.log(`  sections: ${oldEx.sections.length} old -> ${newEx.sections.length} new; tagged ${before} -> ${s.sections.length}`);
   }
   if (!tagEntries.length) console.log("  sections: no topic-tags entry");
+  map.sections.forNew.forEach((olds, j) =>
+    console.log(`    new ${j} "${newEx.sections[j]!.title.en}" <- ${olds.length ? olds.map((i) => `old ${i} "${oldEx.sections[i]!.title.en}"`).join(" + ") : "(none)"}`),
+  );
   let refsMoved = 0;
   let refsDropped = 0;
   for (const { c, r } of exRefs) {

@@ -23,9 +23,13 @@
 //   the time window reaches ACCEPT_SIM (then review too). Two old items accepting one new item:
 //   the higher sim keeps it, the other goes to review (both on a tie).
 // - Sources. Pass 1 pairs old and new sources with equal normalized (work, ref) (with no ref on
-//   either side, only when the spans overlap with slack); pass 2 pairs equal
-//   work where one side has no ref and the spans overlap (with slack). Within a key, pairs are taken
-//   by nearest span centre. Sources with no work are not paired (their work id is null anyway).
+//   either side, only when the spans overlap with slack); pass 2 pairs equal work where one side has
+//   no ref and the spans overlap (with slack); pass 3 catches spelling variants of one work within the
+//   time window: the works are "alike" (edit-distance ratio >= WORK_RATIO, or one's token set contains
+//   the other's: "Rambam, Sefer HaMitzvos" ~ "Sefer HaMitzvos of the Rambam") and the refs are
+//   compatible (either missing, equal, or one's words contained in the other's: "Hilchos Melachim
+//   11:4" ~ "Rambam, Hilchos Melachim 11:4"). Within a pass, pairs are taken by nearest span centre.
+//   Sources with no work are not paired (their work id is null anyway).
 import type { Evidence, Extraction, Section } from "../../src/types.js";
 
 export const SLACK_SEC = 15;
@@ -35,6 +39,7 @@ export const AMBIGUOUS_MARGIN = 0.08;
 /** A candidate whose span agrees this well with the old one (intersection over union) is sent to review, not dropped, when its text is not similar enough. */
 export const SAME_SPAN_IOU = 0.6;
 export const MAX_SECTION_TOPICS = 3;
+export const WORK_RATIO = 0.85;
 const UNTAGGED_KINDS = new Set(["noise", "singing"]);
 
 export interface RecTimes {
@@ -273,6 +278,30 @@ export interface SourceItem {
   span: Span | null;
 }
 
+function levenshtein(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur.push(Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+const contains = (a: Set<string>, b: Set<string>): boolean => b.size > 0 && [...b].every((w) => a.has(w));
+const subsetEither = (a: Set<string>, b: Set<string>): boolean => contains(a, b) || contains(b, a);
+
+/** Two normalized work names that are spelling or word-order variants of one work. */
+export function worksAlike(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (1 - levenshtein(a, b) / Math.max(a.length, b.length) >= WORK_RATIO) return true;
+  return subsetEither(tokens(a), tokens(b));
+}
+/** Two normalized refs that may name the same place (either missing, or one's words within the other's). */
+function refsCompatible(a: string | null, b: string | null): boolean {
+  if (a === null || b === null) return true;
+  return subsetEither(new Set(a.split(" ")), new Set(b.split(" ")));
+}
+
 /** Per old source: the matched new source index, or null. */
 export function matchSources(olds: SourceItem[], news: SourceItem[]): (number | null)[] {
   const out: (number | null)[] = olds.map(() => null);
@@ -286,7 +315,7 @@ export function matchSources(olds: SourceItem[], news: SourceItem[]): (number | 
     ok.forEach((o, oi) => {
       if (out[oi] !== null || o.w === null) return;
       nk.forEach((n, ni) => {
-        if (!usedNew.has(ni) && n.w === o.w && eligible(oi, ni)) pairs.push({ oi, ni, d: dist(o.span, n.span) });
+        if (!usedNew.has(ni) && n.w !== null && eligible(oi, ni)) pairs.push({ oi, ni, d: dist(o.span, n.span) });
       });
     });
     pairs.sort((a, b) => a.d - b.d || a.oi - b.oi || a.ni - b.ni);
@@ -297,8 +326,11 @@ export function matchSources(olds: SourceItem[], news: SourceItem[]): (number | 
     }
   };
   // Pass 1: same work and ref. Two mentions with no ref only pair when they are close in time.
-  pass((oi, ni) => ok[oi]!.r === nk[ni]!.r && (ok[oi]!.r !== null || near(ok[oi]!.span, nk[ni]!.span, SLACK_SEC)));
-  pass((oi, ni) => (ok[oi]!.r === null || nk[ni]!.r === null) && near(ok[oi]!.span, nk[ni]!.span, SLACK_SEC));
+  const sameWork = (oi: number, ni: number): boolean => ok[oi]!.w === nk[ni]!.w;
+  const isNear = (oi: number, ni: number): boolean => near(ok[oi]!.span, nk[ni]!.span, SLACK_SEC);
+  pass((oi, ni) => sameWork(oi, ni) && ok[oi]!.r === nk[ni]!.r && (ok[oi]!.r !== null || isNear(oi, ni)));
+  pass((oi, ni) => sameWork(oi, ni) && (ok[oi]!.r === null || nk[ni]!.r === null) && isNear(oi, ni));
+  pass((oi, ni) => isNear(oi, ni) && worksAlike(ok[oi]!.w!, nk[ni]!.w!) && refsCompatible(ok[oi]!.r, nk[ni]!.r));
   return out;
 }
 
