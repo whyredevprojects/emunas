@@ -5,14 +5,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Extraction, Section, SourceMention } from "../../src/types.js";
 import {
+  applyDecisions,
   mapSections,
   matchItems,
   matchSources,
   remapSectionTopics,
+  remapSectionRefs,
   remapShiur,
   remapSourceWorkIds,
   similarity,
   tokens,
+  type ItemMatch,
   type RecTimes,
   type ShiurVersion,
 } from "../lib/remap.js";
@@ -222,4 +225,56 @@ test("sources: matched by normalized work/ref, time breaks ties, ids carried, un
     ),
     [0, 1, 3, null],
   );
+});
+
+test("section refs: a noise/singing new section never receives an old section's reference", () => {
+  const span = (start: number, end: number) => ({ recordingId: REC, start, end });
+  // The old section mostly overlaps a singing stretch; the reference goes to the main section instead.
+  const m = mapSections([span(0, 300)], [span(0, 200), span(200, 300)], ["singing", "main"]);
+  assert.deepEqual(m.forOld, [1]);
+  // With only noise/singing to land on, the reference is dropped.
+  assert.deepEqual(mapSections([span(0, 300)], [span(0, 300)], ["noise"]).forOld, [null]);
+});
+
+test("section refs: every ref is remapped before dedup, so an old index never collides with a new one", () => {
+  // forOld[0] = 2 and forOld[2] = 3: {X,0} becomes {X,2} and {X,2} becomes {X,3}; both survive.
+  const forOld = [2, null, 3];
+  const concept = {
+    exampleRefs: [
+      { shiurId: "X", sectionIndex: 0 },
+      { shiurId: "Y", sectionIndex: 0 },
+      { shiurId: "X", sectionIndex: 2 },
+      { shiurId: "X", sectionIndex: 1 },
+    ],
+  };
+  const other = { exampleRefs: [{ shiurId: "Y", sectionIndex: 5 }] };
+  assert.deepEqual(remapSectionRefs([concept, other], "X", forOld), { moved: 2, dropped: 1 });
+  assert.deepEqual(concept.exampleRefs, [
+    { shiurId: "X", sectionIndex: 2 },
+    { shiurId: "Y", sectionIndex: 0 },
+    { shiurId: "X", sectionIndex: 3 },
+  ]);
+  assert.deepEqual(other.exampleRefs, [{ shiurId: "Y", sectionIndex: 5 }]);
+  // Two old sections merged into one new section leave one ref.
+  const merged = { exampleRefs: [{ shiurId: "X", sectionIndex: 0 }, { shiurId: "X", sectionIndex: 1 }] };
+  remapSectionRefs([merged], "X", [4, 4]);
+  assert.deepEqual(merged.exampleRefs, [{ shiurId: "X", sectionIndex: 4 }]);
+});
+
+test("decisions: all are applied before the one-to-one check, so a swap is accepted", () => {
+  const im = (old: number, nw: number | null): ItemMatch => ({ old, status: nw === null ? "unmatched" : "mapped", new: nw, sim: 0.5, reason: "", candidates: [] });
+  const counts = { stories: 0, insights: 3 };
+  const swap = { stories: [], insights: [im(0, 0), im(1, 1), im(2, null)] };
+  const d = (old: number, nw: number | null) => ({ shiurId: "t", kind: "insight" as const, old, new: nw });
+  assert.deepEqual(applyDecisions(swap, [d(0, 1), d(1, 0)], counts), []);
+  assert.deepEqual(
+    swap.insights.map((m) => [m.status, m.new]),
+    [["mapped", 1], ["mapped", 0], ["unmatched", null]],
+  );
+  // A decision onto a new item another mapped item keeps is rejected.
+  const clash = { stories: [], insights: [im(0, 0), im(1, 1), im(2, null)] };
+  assert.equal(applyDecisions(clash, [d(2, 1)], counts).length, 1);
+  // Out of range.
+  assert.equal(applyDecisions({ stories: [], insights: [im(0, 0)] }, [d(0, 3)], counts).length, 1);
+  assert.equal(applyDecisions({ stories: [], insights: [im(0, 0)] }, [d(5, 0)], counts).length, 1);
 });

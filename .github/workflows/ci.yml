@@ -47,6 +47,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: Typecheck (pipeline, unchanged)
         run: npm run typecheck
+      - name: Pipeline unit tests (scripts/test)
+        run: npm run scripts:test
       # site:typecheck also covers the site Workers and the Live search eval suite.
       - name: Typecheck (sites, site Workers, eval suite)
         run: npm run site:typecheck

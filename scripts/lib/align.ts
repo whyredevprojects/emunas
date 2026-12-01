@@ -718,7 +718,9 @@ export function runChecks(
   if (!monotonic) errors.push("segment times not monotonic");
   if (!inBounds) errors.push("segment outside [0, duration] or end < start");
   if (maxSegSec > R.checkMaxSegSec) errors.push(`segment of ${maxSegSec.toFixed(1)} s (> ${R.checkMaxSegSec})`);
-  if (Math.abs(endGapSec) > R.checkEndGapSec) warnings.push(`last segment ends ${endGapSec} s before the duration`);
+  if (Math.abs(endGapSec) > R.checkEndGapSec) {
+    warnings.push(`last segment ends ${Math.abs(endGapSec)} s ${endGapSec > 0 ? "before" : "after"} the duration`);
+  }
   if (fast) warnings.push(`${fast} segment(s) faster than ${R.rateMax} words/s`);
   for (const [a, b] of slow) warnings.push(`${(b - a).toFixed(0)} s under ${R.slowRate} words/s at ${a.toFixed(0)}-${b.toFixed(0)} s`);
   const unanchoredSec = spans.reduce((a, [x, y]) => a + (y - x), 0);

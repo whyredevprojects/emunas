@@ -139,6 +139,14 @@ test("needsAudioAlignment follows unanchored time, not text agreement", () => {
   assert.equal(runChecks(segs, 10000, [[100, 161]], 0).needsAudioAlignment, true); // one span > 60 s
 });
 
+test("end-gap warning says whether the last segment ends before or after the duration", () => {
+  const seg = [{ start: 0, end: 8, text: "a b c d e f g h", anchorShare: 1 }];
+  assert.ok(runChecks(seg, 30, [], 0).warnings.includes("last segment ends 22 s before the duration"));
+  const over = runChecks([{ ...seg[0]!, start: 40, end: 48 }], 30, [], 0);
+  assert.ok(over.warnings.includes("last segment ends 18 s after the duration"));
+  assert.ok(!runChecks(seg, 15, [], 0).warnings.some((x) => x.startsWith("last segment ends")));
+});
+
 test("speech-rate check: fast segments and long slow stretches only", () => {
   const w = (n: number): string => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
   const slow = [0, 12, 24, 36].map((t) => ({ start: t, end: t + 10, text: w(3), anchorShare: 1 })); // 0.3 w/s for 46 s

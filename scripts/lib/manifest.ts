@@ -59,15 +59,18 @@ export interface AsrRequirement {
 }
 
 /**
- * Per-language transcript requirement from config/asr-policy.json, as a list of alternatives (any one
- * matching is enough). The file may give a single requirement or an array; null or missing = any transcript is fine.
+ * Per-language transcript requirement from config/asr-policy.json: an array of alternatives (any one
+ * matching is enough). null or missing = any transcript is fine. Anything else is an error.
  */
 export function asrPolicy(lang: string, path = "config/asr-policy.json"): AsrRequirement[] | null {
   if (!existsSync(path)) return null;
   const p = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   const r = p[lang];
-  const alts = (Array.isArray(r) ? r : [r]).filter((x): x is AsrRequirement => !!x && typeof x === "object");
-  return alts.length ? alts : null;
+  if (r === undefined || r === null) return null;
+  if (!Array.isArray(r) || !r.length || !r.every((x) => !!x && typeof x === "object" && !Array.isArray(x))) {
+    throw new Error(`${path}: "${lang}" must be null or a non-empty array of requirements`);
+  }
+  return r as AsrRequirement[];
 }
 
 /** True when a transcript's model/mode meets one requirement. */

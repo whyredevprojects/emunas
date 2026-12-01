@@ -86,13 +86,13 @@ describe("data/sofer/ is read by the guard only", () => {
     }
   }
 
-  it("no site, package or worker source references the Sofer folder", () => {
+  it("no site, package or worker source references the Sofer folder or the replaced Whisper transcripts", () => {
     const hits: string[] = [];
     for (const top of ["apps", "packages", "workers"]) {
       for (const file of walk(join(ROOT, top))) {
         const rel = relative(ROOT, file);
         if (ALLOWED.has(rel)) continue;
-        if (/data\/sofer|sofer\/raw|EXTRA_TRANSCRIPT_DIRS/.test(readFileSync(file, "utf8"))) hits.push(rel);
+        if (/data\/sofer|sofer\/raw|transcripts-whisper|EXTRA_TRANSCRIPT_DIRS/.test(readFileSync(file, "utf8"))) hits.push(rel);
       }
     }
     expect(hits).toEqual([]);

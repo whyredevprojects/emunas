@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import config, { importsPipelineData } from "../eslint.config.js";
-import { ASR_VARIANTS, AUDITS, CORPUS_RAW, INPUT_TXT, TRANSCRIPTS_PATH, configDir, repoRoot } from "./helpers.ts";
+import { ASR_VARIANTS, AUDITS, CORPUS_RAW, INPUT_TXT, SOFER_PATH, SOFER_RAW, TRANSCRIPTS_PATH, TRANSCRIPTS_WHISPER, configDir, repoRoot } from "./helpers.ts";
 
 let eslint: ESLint;
 
@@ -149,6 +149,40 @@ describe("forbidden literals (one door: transcript gate and guard only)", () => 
     const msgs = await lint(
       "apps/live/app/routes/ok.ts",
       `export const a = "auditor";\nexport const b = "data/derived-notes";\nexport const c = "input-txt";\n`,
+    );
+    expect(msgs).toEqual([]);
+  });
+});
+
+describe("forbidden literals for the Sofer folder and the replaced Whisper transcripts (guard's transcripts.ts only)", () => {
+  it("fails an apps/ file naming the Sofer folder", async () => {
+    const msgs = await lint("apps/quiet/src/lib/leak.ts", `export const p = "${SOFER_PATH}/ledger.json";\n`);
+    expect(ruleIds(msgs)).toContain("no-restricted-syntax");
+  });
+
+  it("fails the transcript gate naming the Whisper folder or the raw Sofer responses", async () => {
+    for (const lit of [TRANSCRIPTS_WHISPER, SOFER_RAW]) {
+      const msgs = await lint("packages/corpus/src/transcript-gate.ts", `export const p = "${lit}";\n`);
+      expect(ruleIds(msgs)).toContain("no-restricted-syntax");
+    }
+  });
+
+  it("fails other guard files, which may still name the transcripts path", async () => {
+    const msgs = await lint("packages/corpus-guard/src/cli.ts", `export const p = "${TRANSCRIPTS_WHISPER}";\n`);
+    expect(ruleIds(msgs)).toContain("no-restricted-syntax");
+    const tr = await lint("packages/corpus-guard/src/cli.ts", `export const p = "${TRANSCRIPTS_PATH}";\n`);
+    expect(tr).toEqual([]);
+  });
+
+  it("fails a corpus package test, which is exempt only from the raw-folder rule", async () => {
+    const msgs = await lint("packages/corpus/test/layer/x.test.ts", `export const p = "${SOFER_PATH}";\n`);
+    expect(ruleIds(msgs)).toContain("no-restricted-syntax");
+  });
+
+  it("allows them in packages/corpus-guard/src/transcripts.ts", async () => {
+    const msgs = await lint(
+      "packages/corpus-guard/src/transcripts.ts",
+      `export const a = "${SOFER_PATH}";\nexport const b = ["${TRANSCRIPTS_WHISPER}", "${SOFER_RAW}"];\nexport const c = "${TRANSCRIPTS_PATH}";\n`,
     );
     expect(msgs).toEqual([]);
   });

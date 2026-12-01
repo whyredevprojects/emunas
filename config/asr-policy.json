@@ -1,5 +1,5 @@
 {
-  "_comment": "Which transcripts batch:next may process, per language. Compact transcripts live in data/transcripts (the repo is the source of truth; there is no R2 sync any more); this policy says which of them may be processed. null = any transcript. Otherwise a requirement, or an array of alternative requirements of which any one is enough; every recording of the shiur must match one. Requirement fields: model (exact), mode (exact), modelPrefix (start of model). Change this when a new transcription run replaces the old one, then run scripts/reset-changed.ts. See .claude/skills/emunas-pipeline/SKILL.md.",
+  "_comment": "Which transcripts batch:next may process, per language. Compact transcripts live in data/transcripts (the repo is the source of truth; there is no R2 sync any more); this policy says which of them may be processed. null = any transcript. Otherwise an array of alternative requirements of which any one is enough; every recording of the shiur must match one. Requirement fields: model (exact), mode (exact), modelPrefix (start of model). Change this when a new transcription run replaces the old one, then run scripts/reset-changed.ts. See .claude/skills/emunas-pipeline/SKILL.md.",
   "yi": [{ "mode": "careful" }, { "modelPrefix": "sofer.ai/" }],
   "en": null
 }

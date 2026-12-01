@@ -12,7 +12,8 @@
 //   by at least 50%. When old sections are merged, an old section that lies at least 50% inside
 //   the new one also adds its tags, after the main one's, ordered by overlap. Capped at 3 topics.
 //   New sections of kind noise/singing get no tags. For a section reference that names one old
-//   section (concept exampleRefs), the target is the new section covering most of the old one.
+//   section (concept exampleRefs), the target is the new section covering most of the old one,
+//   again never a noise/singing section.
 // - Stories and insights. Candidates are new items on the same recording whose span overlaps the
 //   old one's, widened by SLACK_SEC on each side. Similarity is the Dice coefficient of the two
 //   normalized en token sets (see `tokens`): stories use title + retelling, insights the text.
@@ -139,7 +140,7 @@ export function similarity(a: string, b: string): number {
 export interface SectionMap {
   /** Per new section: the old section indices whose topics it takes, main one first. */
   forNew: number[][];
-  /** Per old section: the new section covering most of it, or null. */
+  /** Per old section: the new section covering most of it (never one of kind noise/singing), or null. */
   forOld: (number | null)[];
 }
 
@@ -157,6 +158,7 @@ export function mapSections(oldSpans: (Span | null)[], newSpans: (Span | null)[]
     let best: number | null = null;
     let bestO = 0;
     newSpans.forEach((ns, j) => {
+      if (UNTAGGED_KINDS.has(newKinds[j] ?? "")) return;
       const o = overlapSec(os, ns);
       if (o > bestO) {
         bestO = o;
@@ -166,6 +168,42 @@ export function mapSections(oldSpans: (Span | null)[], newSpans: (Span | null)[]
     return best;
   });
   return { forNew, forOld };
+}
+
+export interface SectionRef {
+  shiurId: string;
+  sectionIndex: number;
+}
+
+/**
+ * Remap the section references of one shiur in each holder's `exampleRefs` through `forOld`, in place:
+ * a ref whose old section maps to no new section is dropped. Every ref is remapped before any
+ * dedup, because a ref still holding an old index must not be compared with one already holding
+ * a new index; then each holder's list is deduped once (first occurrence kept).
+ */
+export function remapSectionRefs(holders: { exampleRefs: SectionRef[] }[], shiurId: string, forOld: (number | null)[]): { moved: number; dropped: number } {
+  let moved = 0;
+  let dropped = 0;
+  for (const h of holders) {
+    if (!h.exampleRefs.some((r) => r.shiurId === shiurId)) continue;
+    const kept: SectionRef[] = [];
+    for (const r of h.exampleRefs) {
+      if (r.shiurId !== shiurId) {
+        kept.push(r);
+        continue;
+      }
+      const j = forOld[r.sectionIndex] ?? null;
+      if (j === null) {
+        dropped++;
+        continue;
+      }
+      r.sectionIndex = j;
+      moved++;
+      kept.push(r);
+    }
+    h.exampleRefs = kept.filter((x, i, a) => a.findIndex((y) => y.shiurId === x.shiurId && y.sectionIndex === x.sectionIndex) === i);
+  }
+  return { moved, dropped };
 }
 
 /** Topic ids for each new section, from the old per-section topics (index -> topic ids). */
@@ -262,6 +300,40 @@ export function matchItems(olds: MatchItem[], news: MatchItem[]): ItemMatch[] {
     }
   }
   return res;
+}
+
+/** A reviewer's answer for one old story or insight: the new index, or null for no match. */
+export interface Decision {
+  shiurId: string;
+  kind: "story" | "insight";
+  old: number;
+  new: number | null;
+}
+
+/**
+ * Apply one shiur's decisions to its story and insight matches, in place. All decisions are applied
+ * first and only then checked, so a swap (old 0 -> new 1, old 1 -> new 0) is fine; the result is
+ * rejected when a decision's index is out of range or two mapped items end up on one new item.
+ * Returns the problems found; on any problem the matches must not be used.
+ */
+export function applyDecisions(map: Pick<ShiurRemap, "stories" | "insights">, decisions: Decision[], counts: { stories: number; insights: number }): string[] {
+  const errors: string[] = [];
+  for (const d of decisions) {
+    const list = d.kind === "story" ? map.stories : map.insights;
+    const n = d.kind === "story" ? counts.stories : counts.insights;
+    const m = list[d.old];
+    if (!m || (d.new !== null && (d.new < 0 || d.new >= n))) {
+      errors.push(`decision ${JSON.stringify(d)}: index out of range`);
+      continue;
+    }
+    Object.assign(m, d.new === null ? { status: "unmatched", new: null, reason: "decision: no match" } : { status: "mapped", new: d.new, reason: "decision" });
+  }
+  for (const [kind, list] of [["story", map.stories], ["insight", map.insights]] as const) {
+    const byNew = new Map<number, number[]>();
+    for (const m of list) if (m.status === "mapped" && m.new !== null) byNew.set(m.new, [...(byNew.get(m.new) ?? []), m.old]);
+    for (const [ni, olds] of byNew) if (olds.length > 1) errors.push(`${kind}: old items ${olds.join(", ")} all map to new ${ni}`);
+  }
+  return errors;
 }
 
 // ---------- sources ----------

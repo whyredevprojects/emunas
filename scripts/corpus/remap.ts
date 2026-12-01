@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 import type { Concept, Story, TeachingCluster } from "../../src/corpus-types.js";
 import type { Extraction } from "../../src/types.js";
 import { MANIFEST_PATH, SHIURIM_DIR, type ManifestEntry } from "../lib/manifest.js";
-import { remapSectionTopics, remapShiur, remapSourceWorkIds, type ItemMatch, type MatchItem, type RecTimes, type ShiurRemap } from "../lib/remap.js";
+import { applyDecisions, remapSectionRefs, remapSectionTopics, remapShiur, remapSourceWorkIds, type ItemMatch, type MatchItem, type RecTimes, type Decision, type ShiurRemap } from "../lib/remap.js";
 
 const CORPUS = "data/derived/corpus";
 const LOG_PATH = join(CORPUS, "raw", "remap-log.json");
@@ -72,12 +72,6 @@ const dryRun = flag("--dry-run");
 const force = flag("--force");
 const reviewPath = opt("--review") ?? "out/remap/review.json";
 const decisionsPath = opt("--decisions");
-interface Decision {
-  shiurId: string;
-  kind: "story" | "insight";
-  old: number;
-  new: number | null;
-}
 const decisions: Decision[] = decisionsPath ? (JSON.parse(readFileSync(decisionsPath, "utf8")) as Decision[]) : [];
 const [gitRef, ...shiurIds] = argv;
 if (!gitRef || !shiurIds.length) {
@@ -158,19 +152,14 @@ for (const id of shiurIds) {
   const oldV = { extraction: oldEx, recordings: (JSON.parse(oldMetaText) as Meta).recordings };
   const newV = { extraction: newEx, recordings: (JSON.parse(readFileSync(newMetaPath, "utf8")) as Meta).recordings };
   const map: ShiurRemap = remapShiur(oldV, newV);
-  let badDecision = false;
-  for (const d of decisions.filter((x) => x.shiurId === id)) {
-    const list = d.kind === "story" ? map.stories : map.insights;
-    const n = d.kind === "story" ? newEx.stories.length : newEx.insights.length;
-    const m = list[d.old];
-    if (!m || (d.new !== null && (d.new < 0 || d.new >= n)) || (d.new !== null && list.some((x) => x !== m && x.status === "mapped" && x.new === d.new))) {
-      console.log(`  ERROR: decision ${JSON.stringify(d)} does not fit (index out of range or new item already mapped); skipped shiur`);
-      badDecision = true;
-      continue;
-    }
-    Object.assign(m, d.new === null ? { status: "unmatched", new: null, reason: "decision: no match" } : { status: "mapped", new: d.new, reason: "decision" });
-  }
-  if (badDecision) {
+  const decisionErrors = applyDecisions(
+    map,
+    decisions.filter((x) => x.shiurId === id),
+    { stories: newEx.stories.length, insights: newEx.insights.length },
+  );
+  if (decisionErrors.length) {
+    for (const e of decisionErrors) console.log(`  ERROR: ${e}`);
+    console.log("  ERROR: the decisions do not fit; skipped shiur");
     failed = true;
     continue;
   }
@@ -205,21 +194,9 @@ for (const id of shiurIds) {
   map.sections.forNew.forEach((olds, j) =>
     console.log(`    new ${j} "${newEx.sections[j]!.title.en}" <- ${olds.length ? olds.map((i) => `old ${i} "${oldEx.sections[i]!.title.en}"`).join(" + ") : "(none)"}`),
   );
-  let refsMoved = 0;
-  let refsDropped = 0;
-  for (const { c, r } of exRefs) {
-    const j = map.sections.forOld[r.sectionIndex] ?? null;
-    if (j === null) {
-      c.exampleRefs = c.exampleRefs.filter((x) => x !== r);
-      refsDropped++;
-    } else {
-      r.sectionIndex = j;
-      refsMoved++;
-    }
-    c.exampleRefs = c.exampleRefs.filter((x, i, a) => a.findIndex((y) => y.shiurId === x.shiurId && y.sectionIndex === x.sectionIndex) === i);
-    conceptsFile.dirty = true;
-  }
-  if (exRefs.length) console.log(`  concept exampleRefs: ${refsMoved} moved, ${refsDropped} dropped (${exRefs.map(({ c, r }) => `${c.id}->#${r.sectionIndex}`).join(", ")})`);
+  const refCount = remapSectionRefs([...new Set(exRefs.map(({ c }) => c))], id, map.sections.forOld);
+  if (exRefs.length) conceptsFile.dirty = true;
+  if (exRefs.length) console.log(`  concept exampleRefs: ${refCount.moved} moved, ${refCount.dropped} dropped (${exRefs.map(({ c, r }) => `${c.id}->#${r.sectionIndex}`).join(", ")})`);
 
   // Stories and insights.
   const report = (kind: "story" | "insight", ms: ItemMatch[], items: { old: MatchItem[]; new: MatchItem[] }, refsOf: (i: number) => string[]): void => {

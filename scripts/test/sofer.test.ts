@@ -1,4 +1,4 @@
-// npm run sofer:test  (node:test via tsx; the HTTP layer is stubbed, nothing reaches Sofer)
+// npm run scripts:test  (node:test via tsx; the HTTP layer is stubbed, nothing reaches Sofer)
 import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -266,7 +266,7 @@ test("client retries GETs on 503 and 429", async () => {
 test("asr policy: array of alternatives, modelPrefix", () => {
   const dir = tmp();
   const policy = join(dir, "policy.json");
-  writeFileSync(policy, JSON.stringify({ yi: [{ mode: "careful" }, { modelPrefix: "sofer.ai/" }], en: null, he: { mode: "careful" } }));
+  writeFileSync(policy, JSON.stringify({ yi: [{ mode: "careful" }, { modelPrefix: "sofer.ai/" }], en: null, he: [{ mode: "careful" }], xx: { mode: "careful" } }));
   const tdir = join(dir, "t");
   mkdirSync(tdir);
   writeFileSync(join(tdir, "a.json"), JSON.stringify({ model: "ivrit-ai/x", mode: "careful" }));
@@ -277,4 +277,5 @@ test("asr policy: array of alternatives, modelPrefix", () => {
   assert.equal(transcriptAsr(["c"], "en", tdir, policy).redone, true);
   assert.equal(transcriptAsr(["b"], "he", tdir, policy).redone, false);
   assert.ok(existsSync(policy));
+  assert.throws(() => transcriptAsr(["b"], "xx", tdir, policy), /must be null or a non-empty array/); // a single object is not accepted
 });

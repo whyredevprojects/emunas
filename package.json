@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "scripts:test": "tsx --test scripts/test/*.test.ts",
     "pilot:prepare": "tsx scripts/prepare-pilot.ts",
     "pilot:validate": "tsx scripts/validate.ts",
     "pilot:summary": "tsx scripts/validate.ts --summary",
@@ -52,7 +53,6 @@
     "sofer:submit": "tsx scripts/sofer.ts submit",
     "sofer:fetch": "tsx scripts/sofer.ts fetch",
     "sofer:status": "tsx scripts/sofer.ts status",
-    "sofer:test": "tsx --test scripts/test/sofer.test.ts",
     "sofer:align": "tsx scripts/align-sofer.ts"
   },
   "devDependencies": {

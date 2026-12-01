@@ -11,7 +11,9 @@
  *     (scripts/align-sofer.ts), so text written from it stays caught;
  *   - `sofer/raw/<id>.json`: the raw Sofer response (`text`, else `timestamps[].word`).
  * A recording's tokens are all versions joined with BREAK. Apart from this file,
- * nothing in the site build reads data/sofer/ (test/sources.test.ts).
+ * no site, package or worker source names data/sofer/ or transcripts-whisper/
+ * (test/transcript-versions.test.ts here; packages/config/test/repo-literals.test.ts
+ * and the ESLint SOFER_LITERAL_REGEXES in packages/config/eslint.config.js).
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
