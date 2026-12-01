@@ -139,7 +139,7 @@ function main(): void {
     (s) =>
       s.inScope &&
       s.recordingIds.length > 0 &&
-      recs(s).every((r) => r && r.transcriptKey && r.durationSec && !r.duplicateOf && !r.partOf),
+      recs(s).every((r) => r && r.hasTranscript && r.durationSec && !r.duplicateOf && !r.partOf),
   );
 
   // Skip near-empty transcripts (ASR dropped most of the audio): useless for comparing models.

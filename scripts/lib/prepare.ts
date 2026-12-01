@@ -97,7 +97,7 @@ export function prepareShiur(shiur: Shiur, ingest: IngestOutput, outRoot: string
   for (const [order, rid] of shiur.recordingIds.entries()) {
     const rec: Recording | undefined = recById.get(rid);
     if (!rec) throw new Error(`${shiur.id}: recording ${rid} not in ingest.recordings`);
-    if (!rec.transcriptKey) {
+    if (!rec.hasTranscript) {
       log(`  WARN ${rid}: no transcript, skipped`);
       continue;
     }

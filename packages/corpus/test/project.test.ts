@@ -251,7 +251,6 @@ describe("allow-list projection", () => {
       poison(s.catalog as unknown as Record<string, unknown>);
       for (const r of i.recordings) {
         poison(r as unknown as Record<string, unknown>);
-        r.transcriptKey = `transcripts/fixture/${r.id}.json`;
       }
     });
     const p = project(d);

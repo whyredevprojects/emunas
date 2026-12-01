@@ -1,5 +1,5 @@
 // Re-queue shiurim whose transcripts changed since a git ref, so they get re-processed.
-// Use after a new transcription run lands (transcripts:sync --refresh) and config/asr-policy.json is updated.
+// Use after a new transcription run lands in data/transcripts/ and config/asr-policy.json is updated.
 //
 //   npx tsx scripts/reset-changed.ts <gitRef> [--dry-run]
 //

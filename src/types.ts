@@ -25,18 +25,42 @@ export interface CompactTranscript {
   language: string | null;
   /** [start, end, text] */
   segments: [number, number, string][];
+  /** Sofer text timed by scripts/lib/align.ts; absent on Whisper transcripts. */
+  alignment?: TranscriptAlignment;
+}
+
+export interface TranscriptAlignment {
+  method: "text-anchored" | "sofer-timestamps";
+  /** Share of words that took their time from a reliable reference word. */
+  anchoredShare: number;
+  /** [start, end] stretches timed by interpolation only. */
+  unanchoredSpans: [number, number][];
+  /** Per segment (same order as segments): share of its words that are anchored. */
+  segmentAnchorShare: number[];
+  checks: {
+    monotonic: boolean;
+    inBounds: boolean;
+    maxSegmentSec: number;
+    endGapSec: number;
+    rateOutOfRange: number;
+    rateOutOfRangeShare: number;
+    /** anchoredShare < 0.85: the file needs the later audio-alignment (MMS) pass. */
+    needsAudioAlignment: boolean;
+    errors: string[];
+    warnings: string[];
+  };
 }
 
 
 export type CatalogSource = "pocket-guide-2012" | "uncatalogued-guide";
 export type DerivedFrom = "catalog" | "pocket-guide" | "dir-prefix" | "filename" | "source";
 
-/** One audio file + its transcript in R2. */
+/** One audio file in R2, and whether data/transcripts/<id>.json holds its transcript. */
 export interface Recording {
   id: string;                 // stable slug, e.g. "y-parsha-bereishis-02-03-noach"
   audioKey: string;           // R2 key of the mp3
-  transcriptKey: string | null; // R2 key prefix without extension: "transcripts/<path>" (has .json/.txt/.vtt), null if untranscribed
-  durationSec: number | null; // from transcript json when available
+  hasTranscript: boolean;     // data/transcripts/<id>.json exists
+  durationSec: number | null; // from the transcript when there is one
   asrModel: string | null;
   sizeBytes: number;
   /** recording ids that are byte-for-byte / catalog-declared duplicates of this one (whole file vs parts). */
@@ -132,7 +156,7 @@ export interface Extraction {
   shiurId: string;
   model: string;              // "sonnet" | "opus" | "haiku"
   variant: string;            // e.g. "raw" | "cleaned"
-  /** Version of prompts/p4-extract.md that produced it ("p4-v3"); absent in pilot outputs. */
+  /** Version of prompts/p4-extract.md that produced it ("p4-v4"); absent in pilot outputs. */
   promptVersion?: string;
   summary: {
     oneLiner: Localized;
@@ -156,7 +180,7 @@ export interface Writeup {
   shiurId: string;
   model: string;              // "opus" | "sonnet" | ...
   variant: string;            // e.g. "raw"
-  /** Version of prompts/p4b-writeup.md that produced it ("p4b-v2"); absent in pilot outputs. */
+  /** Version of prompts/p4b-writeup.md that produced it ("p4b-v3"); absent in pilot outputs. */
   promptVersion?: string;
   /** File stem of the extraction this write-up was built on, in the same directory
    *  (production: "extraction" -> data/derived/shiurim/<shiurId>/extraction.json).
