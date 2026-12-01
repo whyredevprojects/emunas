@@ -9,7 +9,7 @@
     "typecheck": "react-router typegen && tsc --noEmit -p tsconfig.json && tsc --noEmit -p data-build/tsconfig.json",
     "test": "vitest run && vitest run --config data-build/vitest.config.ts",
     "test:e2e": "npm run build && playwright test",
-    "test:e2e:read-along": "EMUNAS_TRANSCRIPT_VIEW=on LIVE_BUILD_DIR=build/flag-on react-router build && playwright test -c test/e2e/playwright.read-along.config.ts",
+    "test:e2e:read-along": "npm run build && playwright test -c test/e2e/playwright.read-along.config.ts",
     "data:build": "tsx data-build/cli.ts emit",
     "data:budgets": "tsx data-build/cli.ts budgets"
   },

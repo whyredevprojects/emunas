@@ -100,9 +100,9 @@ export interface EmitOptions {
   /** Featured-slot policy (corpus-policy `featured`, D7); defaults to the shipped defaults. */
   featured?: FeaturedPolicy;
   /**
-   * Recording ids whose public transcript file this build writes (`transcript/<id>.json`, flag on
-   * only). Their `recordings[].transcript.eligible` is stamped `true`; every other recording keeps
-   * `false`. Ids only: no transcript content reaches this module.
+   * Recording ids whose public transcript file this build writes (`transcript/<id>.json`). Their
+   * `recordings[].transcript.eligible` is stamped `true`; every other recording keeps `false`. Ids
+   * only: no transcript content reaches this module.
    */
   transcriptIds?: ReadonlySet<string>;
 }

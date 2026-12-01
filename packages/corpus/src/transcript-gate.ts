@@ -1,46 +1,48 @@
 /**
  * The one door (integration-plan §0.3, C17, §4 last bullet). The only build module allowed to
- * reference data/transcripts. A transcript is returned only when ALL hold:
+ * reference data/transcripts. A recording's transcript is published when ALL hold:
  *
- *   1. the build flag EMUNAS_TRANSCRIPT_VIEW is exactly "on" (default off), checked first, so with
- *      the flag off nothing is read at all;
- *   2. site-policy/transcript-eligibility.json is valid and has an entry for the recording whose
- *      model starts with "sofer.ai/" (APPROVABLE_MODEL_PREFIX): a Whisper transcript is never
- *      approvable, and an entry naming one is ignored;
- *   3. the entry's identity fields (model, mode, transcribedAt) equal the compact transcript's
- *      top-level fields, so a re-transcription voids the approval.
+ *   1. `data/transcripts/<recordingId>.json` is a valid compact transcript of that recording whose
+ *      model starts with "sofer.ai/" (APPROVABLE_MODEL_PREFIX): Whisper or any other model is never
+ *      eligible;
+ *   2. the recording belongs to an in-scope shiur of the corpus (the caller passes those ids);
+ *   3. the recording is not listed in `site-policy/transcript-exclusions.json`, the opt-out for a
+ *      specific bad transcript.
  *
- * Otherwise `null`. It never throws for a missing or malformed file.
+ * There is no other switch and no per-recording approval. `readEligibleTranscript` returns null
+ * otherwise and never throws for a missing or malformed transcript; a malformed exclusions file is
+ * fatal (a typo must not silently publish an excluded transcript).
  *
  * Three layers use it (W5.2):
  *   - `emitEligibleTranscripts` (called by corpus:build) writes `.corpus/transcript/<recordingId>.json`
- *     for gate-approved, in-scope recordings only, and removes the folder when the flag is off;
- *   - `readPublishedTranscripts` is how the two sites read those files back. It re-checks the flag
- *     and the eligibility entry, so a stale `.corpus/` built with the flag on never leaks into a site
- *     build made with the flag off;
- *   - `@emunas/corpus-guard` (src/eligible.ts) accepts a shipped `transcript/<id>.json` only for the
- *     same ids and the same identity version, and scans everything else as before.
+ *     for eligible, in-scope recordings only, and removes every other file there;
+ *   - `readPublishedTranscripts` is how the two sites read those files back. It re-checks that each
+ *     file is still exactly what the gate would write now (the source is still Sofer.ai, the
+ *     recording is not excluded, the content is unchanged), so a stale `.corpus/` never leaks;
+ *   - `@emunas/corpus-guard` (src/eligible.ts) accepts a shipped `transcript/<id>.json` only when
+ *     it equals the gate's projection of the current Sofer.ai source and the id is not excluded,
+ *     and scans everything else as before.
  *
- * `allowSearch` stays a separate, later decision: it must be `false` here, and nothing in the search
- * path (search-core, Pagefind, D1, Vectorize) reads transcripts.
+ * Search over transcript text stays off (owner decision O1): nothing in the search path
+ * (search-core, Pagefind, D1, Vectorize) reads transcripts or these files.
  */
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import * as v from "valibot";
 
-export const TRANSCRIPT_FLAG = "EMUNAS_TRANSCRIPT_VIEW";
 /** Env override of the `site-policy/` folder the gate and the sites read (tests, fixture builds). */
 export const SITE_POLICY_ENV = "EMUNAS_SITE_POLICY_DIR";
+/** Env override of the pipeline data folder (as in `build/read.ts`); transcripts are its `transcripts/`. */
+export const DATA_DIR_ENV = "EMUNAS_DATA_DIR";
 const SITE_POLICY = "site-policy";
-const ELIGIBILITY_NAME = "transcript-eligibility.json";
+const EXCLUSIONS_NAME = "transcript-exclusions.json";
 
 /**
  * The repository root: the first directory, walking up from `from` (the working directory), that
  * holds `site-policy/`. Found from the working directory, not from this module's location, because
  * consumers bundle this module (Astro's prerender chunks) and its own path then says nothing about
  * the repo. Null when no such directory exists; the defaults below then name paths that do not
- * exist, so nothing is approved and nothing ships.
+ * exist, so no transcript is found and nothing ships.
  */
 export function findRepoRoot(from: string = process.cwd()): string | null {
   let dir = resolve(from);
@@ -52,15 +54,17 @@ export function findRepoRoot(from: string = process.cwd()): string | null {
   }
 }
 
-/** `$EMUNAS_SITE_POLICY_DIR/transcript-eligibility.json`, else the repo's (`findRepoRoot`). */
-export function defaultEligibilityFile(env: Env = process.env, from: string = process.cwd()): string {
+/** `$EMUNAS_SITE_POLICY_DIR/transcript-exclusions.json`, else the repo's (`findRepoRoot`). */
+export function defaultExclusionsFile(env: Env = process.env, from: string = process.cwd()): string {
   const policyDir = env[SITE_POLICY_ENV]?.trim();
-  if (policyDir) return resolve(from, policyDir, ELIGIBILITY_NAME);
-  return join(findRepoRoot(from) ?? resolve(from), SITE_POLICY, ELIGIBILITY_NAME);
+  if (policyDir) return resolve(from, policyDir, EXCLUSIONS_NAME);
+  return join(findRepoRoot(from) ?? resolve(from), SITE_POLICY, EXCLUSIONS_NAME);
 }
 
-/** The repo's `data/transcripts` (`findRepoRoot`). */
-export function defaultTranscriptsDir(from: string = process.cwd()): string {
+/** `$EMUNAS_DATA_DIR/transcripts`, else the repo's `data/transcripts` (`findRepoRoot`). */
+export function defaultTranscriptsDir(env: Env = process.env, from: string = process.cwd()): string {
+  const dataDir = env[DATA_DIR_ENV]?.trim();
+  if (dataDir) return resolve(from, dataDir, "transcripts");
   return join(findRepoRoot(from) ?? resolve(from), "data", "transcripts");
 }
 
@@ -69,7 +73,7 @@ export const PUBLIC_TRANSCRIPT_DIR = "transcript";
 export const PUBLIC_TRANSCRIPT_SCHEMA = 1;
 
 const RECORDING_ID = /^[a-z0-9][a-z0-9-]*$/;
-/** Only Sofer transcripts can be approved (the guard's eligible.ts has the same rule). */
+/** Only Sofer transcripts are published (the guard's eligible.ts has the same rule). */
 export const APPROVABLE_MODEL_PREFIX = "sofer.ai/";
 
 export function approvableModel(model: string): boolean {
@@ -78,27 +82,19 @@ export function approvableModel(model: string): boolean {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const EntrySchema = v.object({
-  model: v.string(),
-  mode: v.nullable(v.string()),
-  transcribedAt: v.nullable(v.string()),
-  quality: v.picklist(["reviewed", "high-asr"]),
-  approvedBy: v.string(),
-  approvedAt: v.string(),
-  allowSearch: v.literal(false),
-  note: v.exactOptional(v.nullable(v.string())),
+const NonEmpty = v.pipe(v.string(), v.trim(), v.minLength(1));
+
+const ExclusionSchema = v.strictObject({
+  reason: NonEmpty,
+  excludedBy: NonEmpty,
+  excludedAt: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)),
 });
 
-const EligibilitySchema = v.object({
-  policyVersion: v.literal(1),
-  eligible: v.record(v.string(), EntrySchema),
-});
+const ExclusionsSchema = v.record(v.pipe(v.string(), v.regex(RECORDING_ID)), ExclusionSchema);
 
 const TranscriptSchema = v.object({
   recordingId: v.string(),
   model: v.string(),
-  mode: v.nullable(v.string()),
-  transcribedAt: v.nullable(v.string()),
   language: v.nullable(v.string()),
   duration: v.number(),
   segments: v.array(v.tuple([v.number(), v.number(), v.string()])),
@@ -120,45 +116,26 @@ const Seconds = v.pipe(v.number(), v.minValue(0));
 const PublicTranscriptSchema = v.strictObject({
   schemaVersion: v.literal(1),
   recordingId: v.pipe(v.string(), v.regex(RECORDING_ID)),
-  quality: v.picklist(["reviewed", "high-asr"]),
   lang: v.nullable(v.string()),
-  version: v.pipe(v.string(), v.regex(/^[0-9a-f]{16}$/)),
   cues: v.array(v.tuple([Seconds, Seconds, v.string()])),
   gaps: v.array(v.tuple([Seconds, Seconds])),
 });
 
-export type EligibilityEntry = v.InferOutput<typeof EntrySchema>;
+export type TranscriptExclusion = v.InferOutput<typeof ExclusionSchema>;
 export type EligibleTranscript = v.InferOutput<typeof TranscriptSchema>;
 /**
  * `.corpus/transcript/<recordingId>.json` and the sites' `transcript/<recordingId>.json`.
  * `cues` are `[start, end, text]` in recording-local seconds; `gaps` are `[start, end]` stretches
- * with no text (sorted, merged, clamped to the duration; numbers only); `version` identifies the
- * approved transcription (see `transcriptVersion`).
+ * with no text (sorted, merged, clamped to the duration; numbers only).
  */
 export type PublicTranscriptFile = v.InferOutput<typeof PublicTranscriptSchema>;
 
 export interface GateOptions {
   env?: Env;
   /** Override for tests. */
-  eligibilityFile?: string;
+  exclusionsFile?: string;
   /** Override for tests. */
   transcriptsDir?: string;
-}
-
-export function transcriptViewEnabled(env: Env = process.env): boolean {
-  return env[TRANSCRIPT_FLAG] === "on";
-}
-
-/**
- * Short id of an approved transcription: sha256 over the identity fields. The guard computes the
- * same value from the eligibility entry (packages/corpus-guard/src/eligible.ts), so a file built
- * from another transcription is rejected even when its recording id is eligible.
- */
-export function transcriptVersion(identity: { model: string; mode: string | null; transcribedAt: string | null }): string {
-  return createHash("sha256")
-    .update(JSON.stringify([identity.model, identity.mode, identity.transcribedAt]))
-    .digest("hex")
-    .slice(0, 16);
 }
 
 function readJson(path: string): unknown {
@@ -170,29 +147,42 @@ function readJson(path: string): unknown {
   }
 }
 
-function readEligibility(file: string): Record<string, EligibilityEntry> | null {
-  const r = v.safeParse(EligibilitySchema, readJson(file));
-  return r.success ? r.output.eligible : null;
+/**
+ * The excluded recordings, keyed by id. A missing file excludes nothing; a file that is not valid
+ * JSON or does not have the shape `{ <recordingId>: { reason, excludedBy, excludedAt } }` throws.
+ */
+export function readExclusions(file: string): Record<string, TranscriptExclusion> {
+  if (!existsSync(file)) return {};
+  let json: unknown;
+  try {
+    json = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    throw new Error(`${file}: not valid JSON`);
+  }
+  const r = v.safeParse(ExclusionsSchema, json);
+  if (Array.isArray(json) || !r.success) throw new Error(`${file}: expected { <recordingId>: { reason, excludedBy, excludedAt: "YYYY-MM-DD" } }${r.success ? "" : ` (${v.summarize(r.issues)})`}`);
+  return r.output;
 }
 
-/** The eligibility entry for a recording, or null; an entry for a non-Sofer model is null (flag is not consulted here). */
-export function eligibilityEntry(recordingId: string, opts: GateOptions = {}): EligibilityEntry | null {
-  const eligible = readEligibility(opts.eligibilityFile ?? defaultEligibilityFile(opts.env ?? process.env));
-  if (!eligible || !Object.hasOwn(eligible, recordingId)) return null;
-  const entry = eligible[recordingId]!;
-  return approvableModel(entry.model) ? entry : null;
+function exclusionsFileOf(opts: GateOptions): string {
+  return opts.exclusionsFile ?? defaultExclusionsFile(opts.env ?? process.env);
 }
 
+/**
+ * The recording's compact transcript when it is publishable: a valid Sofer.ai transcript of this
+ * recording that is not excluded. Otherwise null. Throws only for a malformed exclusions file.
+ */
 export function readEligibleTranscript(recordingId: string, opts: GateOptions = {}): EligibleTranscript | null {
-  if (!transcriptViewEnabled(opts.env ?? process.env)) return null;
   if (!RECORDING_ID.test(recordingId)) return null;
-  const entry = eligibilityEntry(recordingId, opts);
-  if (!entry) return null;
-  const t = v.safeParse(TranscriptSchema, readJson(join(opts.transcriptsDir ?? defaultTranscriptsDir(), `${recordingId}.json`)));
+  if (Object.hasOwn(readExclusions(exclusionsFileOf(opts)), recordingId)) return null;
+  return readSoferTranscript(recordingId, opts.transcriptsDir ?? defaultTranscriptsDir(opts.env ?? process.env));
+}
+
+function readSoferTranscript(recordingId: string, transcriptsDir: string): EligibleTranscript | null {
+  const t = v.safeParse(TranscriptSchema, readJson(join(transcriptsDir, `${recordingId}.json`)));
   if (!t.success) return null;
   const tr = t.output;
-  if (tr.recordingId !== recordingId) return null;
-  if (tr.model !== entry.model || tr.mode !== entry.mode || tr.transcribedAt !== entry.transcribedAt) return null;
+  if (tr.recordingId !== recordingId || !approvableModel(tr.model)) return null;
   return tr;
 }
 
@@ -219,8 +209,8 @@ export function publicGaps(raw: readonly (readonly [number, number, number])[] |
   return out;
 }
 
-/** The public projection of an approved transcript (copies allowed fields only). */
-export function toPublicTranscript(tr: EligibleTranscript, entry: EligibilityEntry): PublicTranscriptFile {
+/** The public projection of an eligible transcript (copies allowed fields only). */
+export function toPublicTranscript(tr: EligibleTranscript): PublicTranscriptFile {
   const cues: [number, number, string][] = [];
   for (const [start, end, text] of tr.segments) {
     const clean = text.replace(/\s+/g, " ").trim();
@@ -230,76 +220,56 @@ export function toPublicTranscript(tr: EligibleTranscript, entry: EligibilityEnt
   return {
     schemaVersion: PUBLIC_TRANSCRIPT_SCHEMA,
     recordingId: tr.recordingId,
-    quality: entry.quality,
     lang: tr.language,
-    version: transcriptVersion(entry),
     cues,
     gaps: publicGaps(tr.alignment?.checks?.soferGaps, tr.duration),
   };
 }
 
+const publicText = (f: PublicTranscriptFile): string => `${JSON.stringify(f)}\n`;
+
 export interface EmitOptions {
   /** `.corpus/` (the files go to `<outDir>/transcript/`). */
   outDir: string;
-  /** Recordings of in-scope shiurim; an eligible id outside this set is skipped. */
+  /** Recordings of in-scope shiurim; only these are considered. */
   recordingIds: Iterable<string>;
   /** Pipeline data folder; transcripts are read from its `transcripts/` folder. Default: the repo's. */
   dataDir?: string;
-  /** `site-policy/` folder holding transcript-eligibility.json. Default: the repo's. */
+  /** `site-policy/` folder holding transcript-exclusions.json. Default: the repo's. */
   policyDir?: string;
   env?: Env;
 }
 
-export type EmitSkipReason = "not-in-corpus" | "bad-id" | "model-not-approvable" | "unavailable-or-identity-mismatch";
-
 export interface EmitResult {
-  enabled: boolean;
   /** Recording ids written (sorted). */
   emitted: string[];
-  /** Ids only, never text. */
-  skipped: { recordingId: string; reason: EmitSkipReason }[];
+  /** In-scope recordings with a Sofer.ai transcript that the exclusions file holds back (sorted). */
+  excluded: string[];
   /** Stale entries removed from `<outDir>/transcript/`. */
   removed: string[];
 }
 
 /**
- * corpus:build step: writes `<outDir>/transcript/<recordingId>.json` for exactly the recordings the
- * gate approves, and removes every other entry there. With the flag off the folder is removed and
- * neither the eligibility file nor any transcript is read.
+ * corpus:build step: writes `<outDir>/transcript/<recordingId>.json` for exactly the in-scope
+ * recordings the gate publishes, and removes every other entry there (the folder itself when
+ * nothing is published).
  */
 export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
   const env = opts.env ?? process.env;
   const dir = join(opts.outDir, PUBLIC_TRANSCRIPT_DIR);
-  if (!transcriptViewEnabled(env)) {
-    const removed = existsSync(dir) ? readdirSync(dir).sort() : [];
-    rmSync(dir, { recursive: true, force: true });
-    return { enabled: false, emitted: [], skipped: [], removed };
-  }
-  const eligibilityFile = opts.policyDir ? join(opts.policyDir, ELIGIBILITY_NAME) : defaultEligibilityFile(env);
-  const transcriptsDir = opts.dataDir ? join(opts.dataDir, "transcripts") : defaultTranscriptsDir();
-  const inScope = new Set(opts.recordingIds);
-  const eligible = readEligibility(eligibilityFile) ?? {};
+  const exclusions = readExclusions(opts.policyDir ? join(opts.policyDir, EXCLUSIONS_NAME) : defaultExclusionsFile(env));
+  const transcriptsDir = opts.dataDir ? join(opts.dataDir, "transcripts") : defaultTranscriptsDir(env);
   const files = new Map<string, string>();
-  const skipped: EmitResult["skipped"] = [];
-  for (const id of Object.keys(eligible).sort()) {
-    if (!RECORDING_ID.test(id)) {
-      skipped.push({ recordingId: id, reason: "bad-id" });
+  const excluded: string[] = [];
+  for (const id of [...new Set(opts.recordingIds)].sort()) {
+    if (!RECORDING_ID.test(id)) continue;
+    const tr = readSoferTranscript(id, transcriptsDir);
+    if (!tr) continue;
+    if (Object.hasOwn(exclusions, id)) {
+      excluded.push(id);
       continue;
     }
-    if (!inScope.has(id)) {
-      skipped.push({ recordingId: id, reason: "not-in-corpus" });
-      continue;
-    }
-    if (!approvableModel(eligible[id]!.model)) {
-      skipped.push({ recordingId: id, reason: "model-not-approvable" });
-      continue;
-    }
-    const tr = readEligibleTranscript(id, { env, eligibilityFile, transcriptsDir });
-    if (!tr) {
-      skipped.push({ recordingId: id, reason: "unavailable-or-identity-mismatch" });
-      continue;
-    }
-    files.set(`${id}.json`, `${JSON.stringify(toPublicTranscript(tr, eligible[id]!))}\n`);
+    files.set(`${id}.json`, publicText(toPublicTranscript(tr)));
   }
   const removed: string[] = [];
   if (existsSync(dir)) {
@@ -312,7 +282,7 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
   }
   if (files.size === 0) {
     rmSync(dir, { recursive: true, force: true });
-    return { enabled: true, emitted: [], skipped, removed };
+    return { emitted: [], excluded, removed };
   }
   mkdirSync(dir, { recursive: true });
   for (const [name, text] of files) {
@@ -322,36 +292,41 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
     writeFileSync(tmp, text);
     renameSync(tmp, path);
   }
-  return { enabled: true, emitted: [...files.keys()].map((f) => f.slice(0, -".json".length)), skipped, removed };
+  return { emitted: [...files.keys()].map((f) => f.slice(0, -".json".length)), excluded, removed };
 }
 
 export interface PublishedOptions {
   env?: Env;
-  /** Default: `defaultEligibilityFile` (`$EMUNAS_SITE_POLICY_DIR`'s, else the repo's site-policy file). */
-  eligibilityFile?: string;
+  /** Default: `defaultExclusionsFile` (`$EMUNAS_SITE_POLICY_DIR`'s, else the repo's site-policy file). */
+  exclusionsFile?: string;
+  /** Default: `defaultTranscriptsDir` (`$EMUNAS_DATA_DIR/transcripts`, else the repo's). */
+  transcriptsDir?: string;
 }
 
 /**
  * Site-build side: the public transcript files in `<corpusDir>/transcript/` that may ship, keyed by
- * recording id. Empty unless the flag is on. A file is returned only when it has the public shape,
- * its name matches its `recordingId`, and the recording still has an eligibility entry whose identity
- * version equals the file's. Never reads the pipeline's transcripts.
+ * recording id. A file is returned only when it has the public shape, its name matches its
+ * `recordingId`, the recording is not excluded, and its content equals what the gate would write
+ * from the current Sofer.ai transcript.
  */
 export function readPublishedTranscripts(corpusDir: string, opts: PublishedOptions = {}): Map<string, PublicTranscriptFile> {
   const out = new Map<string, PublicTranscriptFile>();
-  const env = opts.env ?? process.env;
-  if (!transcriptViewEnabled(env)) return out;
   const dir = join(corpusDir, PUBLIC_TRANSCRIPT_DIR);
   if (!existsSync(dir)) return out;
-  const eligible = readEligibility(opts.eligibilityFile ?? defaultEligibilityFile(env));
-  if (!eligible) return out;
+  const env = opts.env ?? process.env;
+  const gate: GateOptions = {
+    exclusionsFile: opts.exclusionsFile ?? defaultExclusionsFile(env),
+    transcriptsDir: opts.transcriptsDir ?? defaultTranscriptsDir(env),
+  };
   for (const name of readdirSync(dir).sort()) {
     if (!name.endsWith(".json")) continue;
     const id = name.slice(0, -".json".length);
-    if (!RECORDING_ID.test(id) || !Object.hasOwn(eligible, id) || !approvableModel(eligible[id]!.model)) continue;
-    const r = v.safeParse(PublicTranscriptSchema, readJson(join(dir, name)));
+    if (!RECORDING_ID.test(id)) continue;
+    const raw = readJson(join(dir, name));
+    const r = v.safeParse(PublicTranscriptSchema, raw);
     if (!r.success || r.output.recordingId !== id) continue;
-    if (r.output.version !== transcriptVersion(eligible[id]!)) continue;
+    const tr = readEligibleTranscript(id, gate);
+    if (!tr || JSON.stringify(raw) !== JSON.stringify(toPublicTranscript(tr))) continue;
     out.set(id, r.output);
   }
   return out;

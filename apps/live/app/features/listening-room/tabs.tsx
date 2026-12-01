@@ -1,11 +1,9 @@
 /**
  * Companion tabs (concept-live §5.3), all time-linked: Read, Sources, Insights, Questions, Stories,
  * Related. The Transcript tab (the read-along view, `features/transcript`, docs/sites/transcript-view-design.md)
- * is appended last, only behind `TRANSCRIPT_VIEW` (`app/config/feature-flags.ts`, false by default) and
- * only when the shiur file marks a recording as having text; its file is fetched when the tab is first
- * selected. It is reached through `features/transcript/panel.ts`, which the client build replaces with a
- * null stub when the flag is off, so the default bundle has no part of it; with the flag on, the view
- * itself is a lazy chunk that panel.ts loads when the tab is first shown.
+ * is appended last, only when the shiur file marks a recording as having text; its file is fetched when
+ * the tab is first selected. It is reached through `features/transcript/panel.ts`; the view itself is a
+ * lazy chunk that panel.ts loads when the tab is first shown.
  *
  * On the corpus layer (concept-live-corpus D, C.1, E.2, F.1), from the shiur file alone: insights in a
  * thread carry a thread mark (a two-shiur thread is one inline line with a play button, never a
@@ -42,7 +40,6 @@ import type { RoomKey } from "./strings.ts";
 import { roomStyles as s } from "./styles.ts";
 import { relatedTitles, seriesTitle, useWriteup, type RelatedTitle } from "./use-room-data.ts";
 import { playAt as enginePlayAt } from "../../player-ui/index.ts";
-import { TRANSCRIPT_VIEW } from "../../config/feature-flags.ts";
 import { transcriptPanel } from "../transcript/panel.ts";
 import type { TRANSCRIPT_TAB } from "../transcript/contract.ts";
 
@@ -64,13 +61,13 @@ export function availableTabs(room: Pick<RoomContext, "shiur">): TabId[] {
   }
   out.push("related");
   // From the shiur file alone (the data build stamps `transcript.eligible`): no probe, no late tab.
-  if (TRANSCRIPT_VIEW && transcriptPanel?.has(room.shiur)) out.push(transcriptPanel.tab);
+  if (transcriptPanel.has(room.shiur)) out.push(transcriptPanel.tab);
   return out;
 }
 
 /** Whether opening the room on this tab (`?tab=`) scrolls the tab list to the top of the viewport. */
 export function tabOpensAtTop(id: string | null): boolean {
-  return TRANSCRIPT_VIEW && transcriptPanel !== null && id === transcriptPanel.tab;
+  return id === transcriptPanel.tab;
 }
 
 /** The tab that shows a moment kind (`&m=` deep links open it). */
@@ -121,7 +118,7 @@ export function CompanionTabs({
       <TabList className={s.tabList} aria-label={room.rt("room.tabs")}>
         {tabs.map((id) => (
           <Tab key={id} id={id} className={s.tab} data-tab={id}>
-            {TRANSCRIPT_VIEW && transcriptPanel && id === transcriptPanel.tab
+            {id === transcriptPanel.tab
               ? transcriptPanel.label(room.ui)
               : room.rt(TAB_LABEL[id as Exclude<TabId, typeof TRANSCRIPT_TAB>])}
           </Tab>
@@ -135,7 +132,7 @@ export function CompanionTabs({
           {id === "questions" ? <QuestionsTab room={room} /> : null}
           {id === "stories" ? <StoriesTab room={room} /> : null}
           {id === "related" ? <RelatedTab room={room} /> : null}
-          {TRANSCRIPT_VIEW && transcriptPanel && id === transcriptPanel.tab ? <transcriptPanel.Panel room={room} /> : null}
+          {id === transcriptPanel.tab ? <transcriptPanel.Panel room={room} /> : null}
         </TabPanel>
       ))}
     </Tabs>

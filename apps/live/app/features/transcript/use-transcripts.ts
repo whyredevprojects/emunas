@@ -3,7 +3,7 @@
  * (`recordings[].transcript.eligible`, stamped by the data build), from
  * `/data/transcript/<recordingId>.json`. Called by the Transcript tab, which mounts only when the tab is
  * selected, so the room's first load fetches nothing. Loaded files are kept for the page's life, so
- * switching tabs does not fetch again. Only reachable when TRANSCRIPT_VIEW is on.
+ * switching tabs does not fetch again.
  */
 import { useCallback, useEffect, useState } from "react";
 import { parsePublicTranscript, transcriptPath, type PublicTranscriptFile } from "./contract.ts";

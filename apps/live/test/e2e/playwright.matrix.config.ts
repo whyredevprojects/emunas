@@ -25,7 +25,7 @@ const WEBKIT_GREP_INVERT = /screenshot diff|settings from the query string/u;
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.spec.ts",
-  // The read-along spec needs the flag-on build (playwright.read-along.config.ts).
+  // The read-along spec adds its own fixture to the server (playwright.read-along.config.ts).
   testIgnore: "**/transcript.spec.ts",
   fullyParallel: true,
   // Playwright's default (half the cores it detects) resolved to a single worker on the 4-vCPU

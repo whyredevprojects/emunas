@@ -8,11 +8,9 @@ import { liveBuildEnd, livePrerenderPaths } from "./app/seo/config.server.ts";
 // so the SPA fallback is written as index.html for Cloudflare's single-page-application handling.
 // buildEnd writes robots.txt and checks canonical/OG/noindex and the 18k file budget.
 // The site Worker (W2.7) serves /, /api/*, /admin/*.
-// LIVE_BUILD_DIR: a second build next to the default one (the read-along e2e builds with
-// EMUNAS_TRANSCRIPT_VIEW=on into build/flag-on; `npm run test:e2e:read-along`).
 export default {
   appDirectory: "app",
-  buildDirectory: process.env["LIVE_BUILD_DIR"] ?? "build",
+  buildDirectory: "build",
   ssr: false,
   prerender: {
     paths: () => livePrerenderPaths(),

@@ -80,7 +80,7 @@ export interface BuildOptions {
    * written to `<out>/<name>` as JSON (only when its content changed).
    */
   extraOutputs?: (corpus: ProjectedCorpus) => Record<string, unknown>;
-  /** Environment for the transcript gate (EMUNAS_TRANSCRIPT_VIEW); default `process.env`. */
+  /** Environment for the transcript gate (EMUNAS_SITE_POLICY_DIR); default `process.env`. */
   env?: Readonly<Record<string, string | undefined>>;
   log?: (line: string) => void;
 }
@@ -472,8 +472,8 @@ export function buildCorpus(opts: BuildOptions = {}): BuildResult {
       writeIfChanged(path, toJson(value));
     }
   }
-  // Transcript view (W5.2): `.corpus/transcript/<recordingId>.json` only for gate-approved recordings;
-  // with EMUNAS_TRANSCRIPT_VIEW off (the default) the folder is removed and nothing is read.
+  // Transcript view (W5.2): `.corpus/transcript/<recordingId>.json` for every in-scope recording with
+  // a Sofer.ai transcript that site-policy/transcript-exclusions.json does not hold back.
   const tv = emitEligibleTranscripts({
     outDir,
     recordingIds: p.shiurim.flatMap((s) => s.recordings.map((r) => r.id)),
@@ -482,10 +482,8 @@ export function buildCorpus(opts: BuildOptions = {}): BuildResult {
     env: opts.env ?? process.env,
   });
   log(
-    tv.enabled
-      ? `transcript view ON: ${tv.emitted.length} file(s) [${tv.emitted.join(", ")}], ` +
-          `${tv.skipped.length} eligible id(s) skipped${tv.skipped.length ? ` [${tv.skipped.map((s) => `${s.recordingId}: ${s.reason}`).join(", ")}]` : ""}`
-      : "transcript view off",
+    `transcripts: ${tv.emitted.length} Sofer.ai file(s) [${tv.emitted.join(", ")}], ` +
+      `${tv.excluded.length} excluded${tv.excluded.length ? ` [${tv.excluded.join(", ")}]` : ""}`,
   );
   // Finished after the extra outputs so aggregates can add unmapped values and warnings.
   const report = p.report.finish({ ...p.counts, notDone: p.notDone }, SCHEMA_VERSION, p.suppressIds);

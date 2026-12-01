@@ -67,7 +67,7 @@ Sofer.ai standard batch costs $1.00 per audio hour (v1 model, done within 24 h) 
 9. **Merge as you go.** With the remap done, converted shiurim can reach `main` in each PR.
 10. **When the conversion is finished** (or the sponsor money is spent), run one full corpus pass over everything: `corpus:aggregate`, the agent files against the existing closed topic list (add topics only where the new data clearly calls for them), `corpus:link`, `corpus:assemble`, then P4c of the corpus parts. That is where the better text pays off: new stories and sources get linked, duplicate stories merge, and teaching clusters are rebuilt. Corpus files point into extractions **by index**, so never re-extract a shiur without step 8 or this pass.
 
-**Showing Sofer.ai transcripts on the sites.** This is allowed per recording only, through `site-policy/transcript-eligibility.json` plus `EMUNAS_TRANSCRIPT_VIEW=on`. The gate and guard refuse any entry whose model is not `sofer.ai/...`. Whisper text never reaches the sites (CLAUDE.md).
+**Showing Sofer.ai transcripts on the sites.** Automatic: once a recording's `data/transcripts/<id>.json` is a Sofer.ai transcript (`model` starts with `sofer.ai/`), the transcript gate publishes it on both sites at the next build, with no approval step. To hold back a specific bad transcript, add it to `site-policy/transcript-exclusions.json` (`docs/sites/ops-runbook.md` §13). The gate and guard never publish any other model; Whisper text never reaches the sites (CLAUDE.md).
 
 ### Run batches
 Follow `docs/batch-runbook.md` in this session: `batch:next` prints one prompt per group, each goes to an Opus subagent (Agent tool, at most 18 at once), then `batch:finalize`, one audit, commit and push to your branch.

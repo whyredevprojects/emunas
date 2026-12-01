@@ -1,8 +1,7 @@
 /**
- * The Transcript tab (read-along view) in a real browser, on a build made with EMUNAS_TRANSCRIPT_VIEW=on
+ * The Transcript tab (read-along view) in a real browser, on the normal Live build
  * (docs/sites/transcript-view-design.md §7). Runs only under `playwright.read-along.config.ts`
- * (`npm run test:e2e:read-along`): the default configs ignore this file and keep proving the default
- * bundle is clean. The data is the contract fixtures plus a synthetic read-along fixture
+ * (`npm run test:e2e:read-along`; CI's live e2e job, Chromium). The data is the contract fixtures plus a synthetic read-along fixture
  * (`test/e2e/read-along/`, served by `serve.js` with the shiur file stamped, as the data build does).
  *
  * `/en/s/<id>?tab=transcript` opens the tab; play from a phrase; the highlight moves; scroll away

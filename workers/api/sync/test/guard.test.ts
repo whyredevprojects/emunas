@@ -52,7 +52,7 @@ async function guardedSync(corpus: string, policyDir: string) {
   const upserted = join(corpus, "search/vectors-upserted.ndjson");
   writeFileSync(upserted, [...index.vectors.values()].map((v) => JSON.stringify({ id: v.id, metadata: v.metadata })).join("\n") + "\n");
   const dumps = await dumpD1(d1, join(corpus, "search"));
-  const scanner = createLeakScanner({ corpusDir: corpus, transcriptsDir: transcripts, siteDir: policyDir, env: {}, baseDir: corpus });
+  const scanner = createLeakScanner({ corpusDir: corpus, transcriptsDir: transcripts, siteDir: policyDir, baseDir: corpus });
   scanner.scanPaths([moments, vectorMeta, upserted, ...dumps]);
   return { first, second, post: scanner.result() };
 }

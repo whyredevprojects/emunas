@@ -124,7 +124,6 @@ function scanner(f: LayerFx, withVerbatim = true) {
     transcriptsDir: withVerbatim ? f.transcripts : null,
     corpusDataDir: f.data,
     siteDir: f.site,
-    env: {},
     baseDir: f.root,
   });
 }
@@ -555,7 +554,7 @@ describe("post-pass: raw ban and alias-key assertion", () => {
   it("without the corpus data the alias checks are off and say so", () => {
     fx = makeLayerFixture();
     writeLayer(fx.layer, { synonyms: [{ kind: "person", id: "baal-shem-tov", terms: [VARIANT] }] });
-    const s = createLeakScanner({ corpusDir: fx.corpus, transcriptsDir: null, siteDir: fx.site, env: {}, baseDir: fx.root });
+    const s = createLeakScanner({ corpusDir: fx.corpus, transcriptsDir: null, siteDir: fx.site, baseDir: fx.root });
     s.scanPaths([fx.layer]);
     const r = s.result();
     expect(r.aliasesChecked).toBe(false);

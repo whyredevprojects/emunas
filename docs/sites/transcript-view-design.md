@@ -1,6 +1,19 @@
-# Showing approved Sofer.ai transcripts on Library and Analyze: UX and tech design
+# Showing Sofer.ai transcripts on Library and Analyze: UX and tech design
 
 Read-only design. Nothing in `/home/user/emunas` was changed. Paths are relative to the repo root.
+
+> **Owner decision (2026-12-01), supersedes the flag and the approval list below.** There is no
+> `EMUNAS_TRANSCRIPT_VIEW` flag and no per-recording approval. The gate publishes the transcript of
+> every in-scope recording whose `data/transcripts/<id>.json` has a `sofer.ai/` model, unless
+> `site-policy/transcript-exclusions.json` (`{ "<recordingId>": { reason, excludedBy, excludedAt } }`,
+> ships `{}`) lists it. Whisper and every other model never ship, and search over the text stays off.
+> The public file is `{ schemaVersion: 1, recordingId, lang, cues, gaps }` (no `quality`, no
+> `version`), and both apps show one note: machine transcript, not checked by a person. The guard
+> accepts a shipped file only when it equals the gate's projection of the current Sofer.ai source
+> and the recording is not excluded. Analyze's Transcript tab is part of every build (the view is a
+> lazy chunk); the read-along e2e runs against the normal build. Operations: `docs/sites/ops-runbook.md` §13.
+> Where the sections below mention the flag, eligibility entries, `quality` or `version`, read them
+> with this note.
 
 ## 0. What exists today (checked in the code)
 
@@ -8,7 +21,7 @@ Read-only design. Nothing in `/home/user/emunas` was changed. Paths are relative
 |---|---|
 | Gate `packages/corpus/src/transcript-gate.ts` | Built. `corpus:build` writes `.corpus/transcript/<recordingId>.json` (`{schemaVersion, recordingId, quality, lang, version, cues}`) only with `EMUNAS_TRANSCRIPT_VIEW=on`, an eligibility entry, a `sofer.ai/` model and a matching identity (`model`, `mode`, `transcribedAt`). `readPublishedTranscripts()` is the site-side re-check. |
 | Guard `packages/corpus-guard/src/eligible.ts`, `post.ts` | Built. Accepts any shipped `…/transcript/<id>.json` with exactly the gate's shape and version; every other file is scanned as before (so transcript text inlined in HTML would fail the verbatim scan). |
-| Eligibility `site-policy/transcript-eligibility.json` | Empty. `packages/config/test/site-policy.test.ts` asserts it is empty. |
+| Policy | Superseded: `site-policy/transcript-exclusions.json`, an opt-out list that ships `{}` (see the note at the top). |
 | Analyze | A Transcript tab exists behind the build-time `TRANSCRIPT_VIEW` literal (`apps/live/app/features/transcript/`, wired in `listening-room/tabs.tsx`). It is a flat list of cues with a time button each, marks the active cue, has no auto-scroll, finds its files by probing `/data/transcript/<id>.json` for every recording on every room open, and its time buttons pass `end`, so playback pauses after one phrase. There is no `?tab=` parameter; the tab is React state only. |
 | Library | Nothing. No emitter, no UI. `apps/quiet/test/shiur-page.test.ts` and `shiur-view.test.ts` assert that the default build has no `transcri…` text. |
 | Workflows | `EMUNAS_TRANSCRIPT_VIEW` is not set anywhere in `.github/workflows/`. |
@@ -108,8 +121,7 @@ The note says how the text was made and that times are approximate. It says noth
 |---|---|---|---|
 | tab (Analyze) | Text | טעקסט | טקסט |
 | heading / Library summary | Text of the shiur | טעקסט פונעם שיעור | טקסט השיעור |
-| note, `high-asr` | Written down by machine from the recording and not checked by a person. It may contain mistakes, and the times are approximate. | אפגעשריבן דורך א מאשין פון דער רעקארדירונג, און נישט איבערגעקוקט דורך א מענטש. עס קענען זיין טעותים, און די צייטן זענען בערך. | נכתב במכונה מתוך ההקלטה ולא נבדק בידי אדם. ייתכנו בו טעויות, והזמנים מקורבים. |
-| note, `reviewed` | Written down from the recording and checked by a person. The times are approximate. | אפגעשריבן פון דער רעקארדירונג און איבערגעקוקט דורך א מענטש. די צייטן זענען בערך. | נכתב מתוך ההקלטה ונבדק בידי אדם. הזמנים מקורבים. |
+| note | Written down by machine from the recording and not checked by a person. It may contain mistakes, and the times are approximate. | אפגעשריבן דורך א מאשין פון דער רעקארדירונג, און נישט איבערגעקוקט דורך א מענטש. עס קענען זיין טעותים, און די צייטן זענען בערך. | נכתב במכונה מתוך ההקלטה ולא נבדק בידי אדם. ייתכנו בו טעויות, והזמנים מקורבים. |
 | gap | A few words are missing here. | דא פעלן עטליכע ווערטער. | כאן חסרות כמה מילים. |
 | part | Part {n} | טייל {n} | חלק {n} |
 | partNoText | No text for this part. | פאר דעם טייל איז נישטא קיין טעקסט. | אין טקסט לחלק זה. |
@@ -120,31 +132,31 @@ The note says how the text was made and that times are approximate. It says noth
 | retry | Try again | פרובירט נאכאמאל | לנסות שוב |
 | openInAnalyze (Library) | Open the text in Analyze | עפענען דעם טעקסט אין עיון | פתיחת הטקסט בעיון |
 
-The three staging entries use `quality: "high-asr"`: Sofer.ai output that nobody has proofread. The Yiddish and Hebrew are drafts for the owner's copy pass (the existing strings are marked "not yet signed off" too). None of the strings contains a term on the guard's list; a unit test in each app checks that with `findMetaComments`.
+Every published transcript is Sofer.ai output that nobody has proofread, so there is one note. The Yiddish and Hebrew are drafts for the owner's copy pass (the existing strings are marked "not yet signed off" too). None of the strings contains a term on the guard's list; a unit test in each app checks that with `findMetaComments`.
 
 ## 5. Data flow
 
 ```
-data/transcripts/<id>.json ──(gate: flag + eligibility + sofer.ai + identity)──▶ .corpus/transcript/<id>.json
+data/transcripts/<id>.json ──(gate: sofer.ai + in scope + not excluded)──▶ .corpus/transcript/<id>.json
      corpus:build (emitEligibleTranscripts)                                        │
                                                                                    ├─ Analyze: data-build emit ▶ public/data/transcript/<id>.json ▶ build/client/data/transcript/<id>.json
                                                                                    └─ Library: Astro endpoint   ▶ dist/transcript/<id>.json
-guard post-pass accepts exactly those files (eligible.ts) and scans everything else as before
+guard post-pass accepts exactly those files (eligible.ts: equal to the gate's projection of the source) and scans everything else as before
 ```
 
 - **Public file shape (changed, schemaVersion stays 1, nothing has shipped):**
-  `{ schemaVersion: 1, recordingId, quality: "reviewed" | "high-asr", lang: string | null, version: <16 hex>, cues: [start, end, text][], gaps: [start, end][] }`.
+  `{ schemaVersion: 1, recordingId, lang: string | null, cues: [start, end, text][], gaps: [start, end][] }`.
   `gaps` is always present (may be empty), recording-local seconds, sorted, merged where they overlap, clamped to the duration. It comes from `alignment.checks.soferGaps` with the word count dropped (numbers only, no text). Whisper-derived counts never ship.
-- **Analyze:** `data-build/cli.ts emit` already copies the gate's files. Add: it stamps `recordings[].transcript.eligible = true` in `public/data/shiur/<id>.json` for recordings whose file it wrote (schema changes from the literal `false` to a boolean). `.corpus/shiurim/` keeps `false`; the stamp is made by the same build that re-checks the flag, so it cannot go stale.
-- **Library:** `readPublishedTranscripts(corpusDir)` at build time tells the shiur page which recordings have text, and a static endpoint `src/pages/transcript/[id].json.ts` writes the same files to `dist/transcript/`. With the flag off `getStaticPaths` is empty and no folder exists.
-- **Gate and guard:** unchanged in principle. Only `transcript-gate.ts` reads `data/transcripts`. The guard's shape check learns `gaps`. The guard must report 0 findings with the flag on and with it off.
-- **Search:** `allowSearch` stays `false`. Nothing in Pagefind, D1, Vectorize or the quick index reads these files (Library's Pagefind index is built from corpus records, not from HTML). A search hit on text the reader cannot see in the result would present machine text as a finding about the shiur. In-page find covers reading.
+- **Analyze:** `data-build/cli.ts emit` already copies the gate's files. Add: it stamps `recordings[].transcript.eligible = true` in `public/data/shiur/<id>.json` for recordings whose file it wrote (schema changes from the literal `false` to a boolean). `.corpus/shiurim/` keeps `false`; the stamp is made by the same build that re-checks the gate's files, so it cannot go stale.
+- **Library:** `readPublishedTranscripts(corpusDir)` at build time tells the shiur page which recordings have text, and a static endpoint `src/pages/transcript/[id].json.ts` writes the same files to `dist/transcript/`. When nothing is published `getStaticPaths` is empty and no folder exists.
+- **Gate and guard:** unchanged in principle. Only `transcript-gate.ts` reads `data/transcripts`. The guard's shape check learns `gaps`. The guard must report 0 findings with transcripts published and with every recording excluded.
+- **Search:** off, as a fixed rule (owner decision O1). Nothing in Pagefind, D1, Vectorize or the quick index reads these files (Library's Pagefind index is built from corpus records, not from HTML). A search hit on text the reader cannot see in the result would present machine text as a finding about the shiur. In-page find covers reading.
 - **Search engines:** send `X-Robots-Tag: noindex` on `/transcript/*` (Library) and `/data/transcript/*` (Analyze), so the JSON never appears in a search engine as the site's text.
 - **Budgets:**
   - Transcript file: at most 80 KiB brotli and 400 KB raw each (new `transcript` target in `apps/live/data-build/budgets.ts`, replacing the current "no target"; Library checks the same numbers in its build test).
   - File count: one file per eligible recording per site. Library is at 13,392 of 18,000 files, Analyze at about 7,200 data files; all 1,129 recordings would still fit.
   - Library client script: at most 3 KB brotli, in its own chunk, referenced only from pages that have the disclosure. Shiur page HTML grows by under 1 KB on eligible pages and by nothing elsewhere.
-  - Analyze: the feature stays out of the default bundle (existing `bundle.test.ts`); with the flag on it is a lazy chunk of at most 5 KB brotli and the room's first load does not fetch a transcript.
+  - Analyze: the view is a lazy chunk of at most 5 KB brotli, the room grows by at most 2 KB brotli (`bundle.test.ts`), and the room's first load does not fetch a transcript.
 
 ## 6. Open points for the owner
 
@@ -169,7 +181,7 @@ Two workstreams on one branch. No file is touched by both.
 - Build-side reader: `readPublishedTranscripts(corpusDir)` from `@emunas/corpus/transcript-gate` (exists).
 - URLs: Analyze serves `/data/transcript/<recordingId>.json`; Library serves `/transcript/<recordingId>.json`.
 - Query parameter: `tab`, value `transcript`, on `/{ui}/s/{shiurId}`; combines with `t` (seconds) and `m`. B builds the link itself from `links.live.shiur(ed, id)` with the URL API; `packages/links` is not changed.
-- Flag: `EMUNAS_TRANSCRIPT_VIEW=on`. Policy override for tests: `EMUNAS_SITE_POLICY_DIR`.
+- No flag. Overrides for tests: `EMUNAS_SITE_POLICY_DIR` (policy folder) and `EMUNAS_DATA_DIR` (data folder; transcripts are its `transcripts/`).
 - i18n: each app keeps its own table next to its feature (as today), with the copy in §4. No shared i18n file changes.
 
 ### Workstream A: Analyze, shared packages, data build, policy, workflows
@@ -191,7 +203,7 @@ Files:
 
 Components: `TranscriptTab` (region, heading, note, parts), `TranscriptPart`, `Paragraph` (memo), `GapMarker`, `BackToCurrent`, hook `useFollow(scrollerRef, activeEl, playing)`.
 
-i18n keys (`features/transcript/strings.ts`): `tx.tab`, `tx.heading`, `tx.note.highAsr`, `tx.note.reviewed`, `tx.gap`, `tx.part`, `tx.partNoText`, `tx.backToCurrent`, `tx.loading`, `tx.failed`, `tx.retry`. Remove `tx.none`, `tx.reviewed`, `tx.highAsr`, `tx.note`.
+i18n keys (`features/transcript/strings.ts`): `tx.tab`, `tx.heading`, `tx.note`, `tx.gap`, `tx.part`, `tx.partNoText`, `tx.backToCurrent`, `tx.loading`, `tx.failed`, `tx.retry`. Remove `tx.none`, `tx.reviewed`, `tx.highAsr`, `tx.note`.
 
 Tests:
 
@@ -227,7 +239,7 @@ Files:
 
 Components: `Transcript.astro` (static shell) and the client module (`render`, `follow`, `backToCurrent`), both using the shared view module.
 
-i18n keys (`transcript/strings.ts`): `transcript.summary`, `transcript.note.highAsr`, `transcript.note.reviewed`, `transcript.openInAnalyze`, `transcript.gap`, `transcript.part`, `transcript.partNoText`, `transcript.backToCurrent`, `transcript.loading`, `transcript.failed`, `transcript.retry`; the time button reuses `time.playFrom` and `time.playFromPart`.
+i18n keys (`transcript/strings.ts`): `transcript.summary`, `transcript.note`, `transcript.openInAnalyze`, `transcript.gap`, `transcript.part`, `transcript.partNoText`, `transcript.backToCurrent`, `transcript.loading`, `transcript.failed`, `transcript.retry`; the time button reuses `time.playFrom` and `time.playFromPart`.
 
 Tests:
 
@@ -244,42 +256,9 @@ Acceptance:
 
 ## 8. Staging preview
 
-1. Eligibility entries (A commits them; identity values are the transcripts' current top-level fields; put the approver's name in `approvedBy`):
-
-```json
-{
-  "policyVersion": 1,
-  "eligible": {
-    "y-sets-emunah-01-a-emunah-yiddish": {
-      "model": "sofer.ai/v1", "mode": "text-anchored", "transcribedAt": "2026-12-01T00:46:46.381211Z",
-      "quality": "high-asr", "approvedBy": "<owner>", "approvedAt": "2026-12-01", "allowSearch": false,
-      "note": "staging preview"
-    },
-    "y-simchos-bar-mitzvah-03-bar-mitzva-toldos": {
-      "model": "sofer.ai/v1", "mode": "text-anchored", "transcribedAt": "2026-12-01T00:46:46.396041Z",
-      "quality": "high-asr", "approvedBy": "<owner>", "approvedAt": "2026-12-01", "allowSearch": false,
-      "note": "staging preview"
-    },
-    "e-english-topics-08-e-misc-satmar": {
-      "model": "sofer.ai/v1", "mode": "sofer-timestamps", "transcribedAt": "2026-12-01T00:47:11.837951Z",
-      "quality": "high-asr", "approvedBy": "<owner>", "approvedAt": "2026-12-01", "allowSearch": false,
-      "note": "staging preview"
-    }
-  }
-}
-```
-
-   Committing these is safe for production: with the flag off the gate and the guard read neither this file nor any transcript. If a recording is re-transcribed, its `transcribedAt` changes and the entry stops matching until it is re-approved.
-
-2. The flag. It must be set for the whole chain (corpus build, Live data build, both app builds, guard post-pass), so it goes in the job's `env`:
-   - `deploy.yml`, job `deploy`: `EMUNAS_TRANSCRIPT_VIEW: ${{ (inputs.target || 'production') == 'staging' && vars.EMUNAS_TRANSCRIPT_VIEW || '' }}`. Production cannot get the flag by accident; going live later is a deliberate one-line change. Also add `EMUNAS_TRANSCRIPT_VIEW: ""` to the unit-test step's blanked variables.
-   - In GitHub: Settings, Environments, `staging`, Variables: `EMUNAS_TRANSCRIPT_VIEW` = `on`.
-   - Optional, for per-PR previews: `ci.yml`, job `build`: `EMUNAS_TRANSCRIPT_VIEW: ${{ vars.EMUNAS_TRANSCRIPT_VIEW_PREVIEW || '' }}` with a repository variable of that name. A different name is used on purpose, because a repository-level variable is inherited by the `production` environment. The `e2e` job stays flag-off and keeps proving the default bundle is clean.
-3. Deploy: Actions, `deploy`, Run workflow, pick the branch, `target: staging`. This is the right preview for this feature, because Library's link goes to the staging Analyze host; in a `pr-<n>` preview that link points at whatever staging currently runs.
-4. Check on `https://emunas-quiet-staging.<sub>.workers.dev` and `https://emunas-live-staging.<sub>.workers.dev`:
-   - `/{ed}/shiur/yi-emunah-1-01/`, `/{ed}/shiur/yi-simchos-unc-bar-mitzvah-03/`, `/{ed}/shiur/en-miscellaneous-en-08/` for each of `en`, `yi`, `he`;
-   - `/{ui}/s/<same ids>?tab=transcript` in Analyze;
-   - a shiur without an entry shows nothing new in either app;
-   - the run's guard post-pass line reads "9 eligible transcript files" (three each in `.corpus`, the Library output and the Analyze output) and 0 findings;
-   - `cleaned:verify -- --verify-duration` passes for the three recordings, and switching audio version keeps the highlight in place.
-5. Local equivalent: `EMUNAS_TRANSCRIPT_VIEW=on npm run site:chain`.
+Superseded by the owner decision at the top: there is no flag and no eligibility file, so every deploy
+(staging and production) publishes the Sofer.ai transcripts that are not excluded. What to check after a
+deploy, and how to exclude a recording, is in `docs/sites/ops-runbook.md` §13. The three Sofer.ai
+recordings today are `y-sets-emunah-01-a-emunah-yiddish`, `y-simchos-bar-mitzvah-03-bar-mitzva-toldos`
+and `e-english-topics-08-e-misc-satmar` (shiurim `yi-emunah-1-01`, `yi-simchos-unc-bar-mitzvah-03`,
+`en-miscellaneous-en-08`); the guard post-pass line reads "9 eligible transcript files" with 0 findings.

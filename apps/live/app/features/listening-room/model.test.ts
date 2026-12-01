@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { tanya, tvbb, tvbbWriteupEn } from "./test-fixtures.ts";
-import { TRANSCRIPT_VIEW } from "./flags.ts";
 import {
   activeParagraphId,
   chapterAt,
@@ -165,10 +164,6 @@ describe("misc", () => {
   it("knows when a shiur has playable audio", () => {
     expect(hasPlayableAudio(full)).toBe(true);
     expect(hasPlayableAudio({ recordings: [{ ...full.recordings[0]!, audioUrl: null, cleanedUrl: null, playable: false }] })).toBe(false);
-  });
-
-  it("keeps the transcript view off", () => {
-    expect(TRANSCRIPT_VIEW).toBe(false);
   });
 
   it("has the same string keys in both languages", () => {

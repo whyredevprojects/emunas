@@ -10,8 +10,8 @@
  * - host variables of `@emunas/links` (`EMUNAS_DOMAIN`, …) for "Open in the listening app" and
  *   `EMUNAS_FEEDBACK_EMAIL` for "report an error", both through components/seo/site-env.ts
  *   (dev placeholders outside deploy builds; a deploy build without them fails);
- * - `EMUNAS_TRANSCRIPT_VIEW` (and `EMUNAS_SITE_POLICY_DIR`): which recordings get the read-along
- *   disclosure, through `readPublishedTranscripts` (components/transcript/published.ts).
+ * - `EMUNAS_SITE_POLICY_DIR` and `EMUNAS_DATA_DIR`: which recordings get the read-along disclosure,
+ *   through `readPublishedTranscripts` (components/transcript/published.ts).
  */
 import type { GetStaticPaths } from "astro";
 import ShiurPage from "../../../../components/shiur/ShiurPage.astro";

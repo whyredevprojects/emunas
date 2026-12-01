@@ -10,8 +10,8 @@
  * - the text block keeps its own direction inside an RTL and an LTR edition;
  * - axe-clean with the view open, in every edition; the footer dedication is still the last line.
  *
- * Builds a corpus from the mini fixture with one synthetic transcript approved in a temp policy
- * folder (flag on), a local media server with a silent mp3 of the recording's length (ffmpeg), and
+ * Builds a corpus from the mini fixture with one synthetic Sofer.ai transcript (published by the
+ * gate; the temp policy folder excludes nothing), a local media server with a silent mp3 of the recording's length (ffmpeg), and
  * serves the site from a second origin.
  */
 import { spawnSync } from "node:child_process";
@@ -94,14 +94,8 @@ beforeAll(async () => {
   );
   const policy = join(work, "site-policy");
   cpSync(join(mini, "site-policy"), policy, { recursive: true });
-  writeFileSync(
-    join(policy, "transcript-eligibility.json"),
-    JSON.stringify({
-      policyVersion: 1,
-      eligible: { [REC]: { ...identity, quality: "high-asr", approvedBy: "fixture", approvedAt: "2026-11-02", allowSearch: false } },
-    }),
-  );
-  const flag = { EMUNAS_TRANSCRIPT_VIEW: "on", EMUNAS_SITE_POLICY_DIR: policy };
+  writeFileSync(join(policy, "transcript-exclusions.json"), "{}");
+  const gate = { EMUNAS_SITE_POLICY_DIR: policy, EMUNAS_DATA_DIR: data };
 
   media = createServer((req, res) => {
     const file = audioFiles.get(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
@@ -135,7 +129,7 @@ beforeAll(async () => {
       "--media-origin",
       mediaOrigin,
     ],
-    { ...process.env, ...flag },
+    { ...process.env, ...gate },
   );
 
   const shiur = JSON.parse(readFileSync(join(corpusDir, "shiurim", `${SHIUR}.json`), "utf8")) as PublicShiur;
@@ -161,7 +155,7 @@ beforeAll(async () => {
 
   run(process.execPath, [join(dirname(require.resolve("astro/package.json")), "bin", "astro.mjs"), "build", "--outDir", outDir], {
     ...process.env,
-    ...flag,
+    ...gate,
     ASTRO_TELEMETRY_DISABLED: "1",
     EMUNAS_CORPUS_DIR: corpusDir,
     EMUNAS_DEPLOY: "",

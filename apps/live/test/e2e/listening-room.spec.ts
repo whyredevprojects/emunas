@@ -1,7 +1,7 @@
 /**
  * W3.7 acceptance in a real browser (integration-plan §8 W3.7): `?t=754` starts within 1 s of 754;
- * audio continues across 5 route changes; chapter next/prev; a catalog-only shiur plays; the client
- * bundle carries no transcript component; axe is clean on the room in en and yi.
+ * audio continues across 5 route changes; chapter next/prev; a catalog-only shiur plays; axe is clean
+ * on the room in en and yi.
  *
  * The fixture recordings point at `https://media.example.invalid/`; this spec serves them as silent
  * WAV files of the recording's length, with Range support, so seeking works like on the media host.
@@ -186,20 +186,6 @@ test("a catalog-only shiur plays", async ({ page }) => {
   await waitStatus(page, "playing");
   await page.waitForTimeout(1200);
   expect(await playerT(page)).toBeGreaterThan(0.5);
-});
-
-test("the client bundle carries no transcript component", async () => {
-  // By the feature's markers (its string keys, data attributes and file path), not by the word
-  // "transcript", which its label uses and the shiur files' `transcript` descriptor carries.
-  const MARKERS = ["tx.tab", "tx.heading", "data-transcript-tab", "data-cue", "/data/transcript/"];
-  const assets = join(appDir, "build", "client", "assets");
-  const offenders = readdirSync(assets)
-    .filter((f) => f.endsWith(".js"))
-    .flatMap((f) => {
-      const code = readFileSync(join(assets, f), "utf8");
-      return MARKERS.filter((m) => code.includes(m)).map((m) => `${f}: ${m}`);
-    });
-  expect(offenders).toEqual([]);
 });
 
 for (const ui of ["en", "yi"] as const) {

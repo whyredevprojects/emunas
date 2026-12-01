@@ -1,6 +1,6 @@
 /**
  * The Transcript tab of the listening room: the read-along view (docs/sites/transcript-view-design.md §2).
- * Loaded lazily by `listening-room/tabs.tsx`, and only behind `TRANSCRIPT_VIEW`; listed only when
+ * Loaded lazily by `listening-room/tabs.tsx`; listed only when
  * the shiur file marks a recording as having text, and fetched when the tab is first selected.
  *
  * - A heading, one note on how the text was made, then the text in its own scroll area
@@ -112,7 +112,6 @@ function ReadAlong({
 }): JSX.Element {
   const { parts, starts, mins } = useMemo(() => buildParts(room.shiur.recordings, files), [room.shiur.recordings, files]);
   const multi = room.shiur.recordings.length > 1;
-  const reviewed = [...files.values()].every((f) => f.quality === "reviewed");
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // A clicked phrase stays the active one until the position passes its start.
@@ -166,7 +165,7 @@ function ReadAlong({
         {t("tx.heading")}
       </h3>
       <p className={s.note} data-tx-note="">
-        {t(reviewed ? "tx.note.reviewed" : "tx.note.highAsr")}
+        {t("tx.note")}
       </p>
       <div className={s.frame}>
         <div

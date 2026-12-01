@@ -1,6 +1,5 @@
 /** The listening room (W3.7). */
 export { ListeningRoomPage } from "./ListeningRoom.tsx";
-export { TRANSCRIPT_VIEW } from "./flags.ts";
 export {
   COLLAPSED_KINDS,
   SKIPPED_KINDS,

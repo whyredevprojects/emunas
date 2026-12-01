@@ -231,7 +231,7 @@ afterEach(() => {
 });
 
 function postFindings(): { kind: string; key?: string; rule?: string }[] {
-  const scanner = createLeakScanner({ corpusDir: null, corpusDataDir: data, transcriptsDir: null, siteDir: join(REPO, "site-policy"), env: {} });
+  const scanner = createLeakScanner({ corpusDir: null, corpusDataDir: data, transcriptsDir: null, siteDir: join(REPO, "site-policy") });
   scanner.scanPaths([join(corpus, "layer")]);
   return scanner.result().findings as { kind: string; key?: string; rule?: string }[];
 }

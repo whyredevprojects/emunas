@@ -9,16 +9,11 @@
  * (the recording's `offset` added).
  */
 
-export type TranscriptQuality = "reviewed" | "high-asr";
-
 /** The public file. `lang` may be null: the consumer then falls back to the shiur's language. */
 export interface PublicTranscriptFile {
   schemaVersion: 1;
   recordingId: string;
-  quality: TranscriptQuality;
   lang: string | null;
-  /** 16 hex digits identifying the approved transcription. */
-  version: string;
   /** `[start, end, text]`, recording-local seconds. */
   cues: [number, number, string][];
   /** `[start, end]` stretches with no text: recording-local, sorted, merged, clamped. */
@@ -33,8 +28,7 @@ export const PARAGRAPH_MIN_SEC = 30;
 /** A paragraph never runs longer than this: the next phrase starts a new one. */
 export const PARAGRAPH_MAX_SEC = 75;
 
-const PUBLIC_KEYS = ["cues", "gaps", "lang", "quality", "recordingId", "schemaVersion", "version"];
-const VERSION = /^[0-9a-f]{16}$/;
+const PUBLIC_KEYS = ["cues", "gaps", "lang", "recordingId", "schemaVersion"];
 const SENTENCE_END = /[.?!׃]["'”’»)\]]*$/;
 
 const isRecord = (x: unknown): x is Record<string, unknown> =>
@@ -50,12 +44,8 @@ export function parsePublicTranscript(body: unknown, recordingId: string): Publi
   const keys = Object.keys(body).sort();
   if (keys.length !== PUBLIC_KEYS.length || keys.some((k, i) => k !== PUBLIC_KEYS[i])) return null;
   if (body["schemaVersion"] !== 1 || body["recordingId"] !== recordingId) return null;
-  const quality = body["quality"];
-  if (quality !== "reviewed" && quality !== "high-asr") return null;
   const lang = body["lang"];
   if (lang !== null && typeof lang !== "string") return null;
-  const version = body["version"];
-  if (typeof version !== "string" || !VERSION.test(version)) return null;
   const rawCues = body["cues"];
   const rawGaps = body["gaps"];
   if (!Array.isArray(rawCues) || !Array.isArray(rawGaps)) return null;
@@ -73,7 +63,7 @@ export function parsePublicTranscript(body: unknown, recordingId: string): Publi
     if (!seconds(s) || !seconds(e)) return null;
     gaps.push([s, e]);
   }
-  return { schemaVersion: 1, recordingId, quality, lang, version, cues, gaps };
+  return { schemaVersion: 1, recordingId, lang, cues, gaps };
 }
 
 export interface ViewCue {

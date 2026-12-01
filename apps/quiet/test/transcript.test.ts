@@ -25,7 +25,7 @@ describe("strings", () => {
     expect(UI_LANGS.map((lang) => shiurTables[lang]["transcript.summary"])).toEqual(["Transcript", "תמלול", "תמלול"]);
     for (const lang of UI_LANGS) {
       const entries = Object.entries(shiurTables[lang]).filter(([key]) => key.startsWith("transcript."));
-      expect(entries.length, lang).toBe(11);
+      expect(entries.length, lang).toBe(10);
       for (const [key, value] of entries) expect(findMetaComments(String(value)), `${lang} ${key}`).toEqual([]);
     }
   });
@@ -52,9 +52,7 @@ describe("the link into Analyze", () => {
 const file = (id: string, over: Partial<PublicTranscriptFile> = {}): PublicTranscriptFile => ({
   schemaVersion: 1,
   recordingId: id,
-  quality: "high-asr",
   lang: "yi",
-  version: "0123456789abcdef",
   cues: [
     [0, 4, "first phrase."],
     [5, 9, "second phrase"],
@@ -78,16 +76,14 @@ describe("eligibleParts", () => {
   });
 
   it("lists every part in order, with the text language of the file or else the shiur", () => {
-    const v = eligibleParts(shiur, new Map([["rec-b", file("rec-b", { lang: null, quality: "reviewed" })]]));
+    const v = eligibleParts(shiur, new Map([["rec-b", file("rec-b", { lang: null })]]));
     expect(v).toEqual({
-      quality: "reviewed",
       parts: [
         { n: 1, id: "rec-a", offset: 0, has: false, lang: "en", dir: "ltr" },
         { n: 2, id: "rec-b", offset: 100, has: true, lang: "en", dir: "ltr" },
       ],
     });
-    const yi = eligibleParts(shiur, new Map([["rec-a", file("rec-a")], ["rec-b", file("rec-b", { quality: "reviewed" })]]));
-    expect(yi?.quality).toBe("high-asr");
+    const yi = eligibleParts(shiur, new Map([["rec-a", file("rec-a")], ["rec-b", file("rec-b")]]));
     expect(yi?.parts[0]).toMatchObject({ lang: "yi", dir: "rtl" });
   });
 });

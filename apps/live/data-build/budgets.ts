@@ -27,7 +27,7 @@ import { isTranscriptDataFile } from "../app/features/transcript/emit.server.ts"
 const KB = 1024;
 
 /**
- * A public transcript file (`transcript/<recordingId>.json`, flag on only; docs/sites/transcript-view-design.md
+ * A public transcript file (`transcript/<recordingId>.json`; docs/sites/transcript-view-design.md
  * §5): about 13 bytes of JSON per second of audio, so a 4-hour shiur is about 200 KB raw, 60 KiB br.
  * Library checks the same numbers.
  */
@@ -241,7 +241,7 @@ export function checkLiveBudgets(opts: LiveBudgetOptions): LiveBudgetResult {
       findings.push({ kind: "file-size", root: opts.dataDir, file, bytes: buf.length, limit: maxFileBytes });
     const kind = kindOfFile(file);
     if (kind === null) {
-      // Approved public transcript files (flag on only) count toward files and have their own budget.
+      // Public transcript files count toward files and have their own budget.
       if (isTranscriptDataFile(file)) {
         const br = brotliSize(buf);
         if (br > TRANSCRIPT_BUDGET.brBytes || buf.length > TRANSCRIPT_BUDGET.rawBytes)
