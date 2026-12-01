@@ -4,8 +4,8 @@
  * written by the transcript gate; its shape, the paragraph grouping and the active-phrase rule are the
  * shared, browser-safe module `@emunas/corpus/transcript-view`, re-exported here.
  *
- * The literal tab id lives here, used only behind `TRANSCRIPT_VIEW`: `?tab=` parsing in the room is
- * generic (`tabs.includes(value)`).
+ * `TRANSCRIPT_TAB` is the tab id (`?tab=transcript`); `?tab=` parsing in the room is generic
+ * (`tabs.includes(value)`), so every tab gets it.
  */
 export {
   PLAY_LEAD_SEC,
