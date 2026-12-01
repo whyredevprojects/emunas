@@ -46,6 +46,7 @@
     "corpus:aggregate": "tsx scripts/corpus/aggregate.ts",
     "corpus:link": "tsx scripts/corpus/link.ts",
     "corpus:assemble": "tsx scripts/corpus/assemble.ts",
+    "corpus:remap": "tsx scripts/corpus/remap.ts",
     "translate": "tsx scripts/translate.ts",
     "sofer:plan": "tsx scripts/sofer.ts plan",
     "sofer:submit": "tsx scripts/sofer.ts submit",

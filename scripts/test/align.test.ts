@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { CompactTranscript } from "../../src/types.js";
-import { alignSofer, displayTokens, normWord, runChecks, type SoferRaw } from "../lib/align.js";
+import { alignSofer, displayTokens, normWord, runChecks, soferGaps, soferRepeats, type RefWord, type SoferRaw, type TimedWord } from "../lib/align.js";
 
 const TR_DIR = "data/transcripts";
 const FILES = [
@@ -147,6 +147,57 @@ test("speech-rate check: fast segments and long slow stretches only", () => {
   assert.deepEqual(c.slowStretches, [[0, 46]]);
   const ok = runChecks([{ start: 0, end: 10, text: w(8), anchorShare: 1 }], 10, [], 0); // 0.8 w/s: slow but normal
   assert.equal(ok.fastSegments + ok.slowStretches.length, 0);
+});
+
+// Distinct pseudo-words, so the alignment has nothing to confuse.
+const vocab = (n: number, tag: string): string[] => Array.from({ length: n }, (_, i) => `${tag}${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}word`);
+
+test("soferGaps: unmatched Whisper runs of >= 5 s and >= 8 words; unreliable segments excluded", () => {
+  const ref = (n: number, t0: number, step: number, timed = true): RefWord[] =>
+    Array.from({ length: n }, (_, i) => ({ key: `k${t0}-${i}`, start: t0 + i * step, end: t0 + i * step + step * 0.8, timed }));
+  const words = [...ref(10, 0, 0.5), ...ref(12, 5, 0.5), ...ref(20, 11, 0.1), ...ref(6, 13, 1), ...ref(10, 19, 0.5, false), ...ref(4, 24, 0.5)];
+  const matched = words.map((_, i) => i < 10);
+  // 12 words over 5.9 s: a gap. The 20 fast words (1.9 s) and 6 slow words join it only while contiguous:
+  // 12 + 20 + 6 = 38 words, 5 -> 18.8 s. The untimed run ends it; the last 4 words are too few.
+  assert.deepEqual(soferGaps(words, matched), [[5, 18.8, 38]]);
+  // Short: 8 words over 4 s, or 7 words over 7 s.
+  assert.deepEqual(soferGaps(ref(8, 0, 0.5), Array(8).fill(false)), []);
+  assert.deepEqual(soferGaps(ref(7, 0, 1), Array(7).fill(false)), []);
+  // A matched word splits a run.
+  const r = ref(20, 0, 0.6);
+  assert.deepEqual(soferGaps(r, r.map((_, i) => i === 10)), [[0, 5.9, 10], [6.6, 11.9, 9]]);
+});
+
+test("soferRepeats: 3-8 word phrases repeated 3+ times in a row", () => {
+  const timed = (text: string): TimedWord[] => text.split(" ").map((t, i) => ({ text: t, start: i, end: i + 0.8, anchored: false }));
+  assert.deepEqual(soferRepeats(timed("x y א מכה נגד א מאמר, א מכה נגד א מאמר א מכּה נגד א מאמר. א מכה נגד א מאמר z")), [
+    [2, 21.8, "א מכה נגד א מאמר", 4],
+  ]);
+  assert.deepEqual(soferRepeats(timed("a b c a b c d")), []); // twice only
+  assert.deepEqual(soferRepeats(timed("a b a b a b a b a b a b")), []); // 2-word phrase
+  assert.deepEqual(soferRepeats(timed("und und und und und und und und und")), []); // 1-word stutter, not a 3-word phrase
+  assert.deepEqual(soferRepeats(timed("q a b c d a b c d a b c d")), [[1, 12.8, "a b c d", 3]]);
+});
+
+test("alignSofer reports a Sofer gap and a Sofer repeat as warnings, ignoring a Whisper hallucination", () => {
+  const all = vocab(240, "w");
+  // Whisper: 60 segments of 4 words, 2 s each, plus one 40 s hallucination segment at the end.
+  const wsegs: [number, number, string][] = [];
+  for (let s = 0; s < 60; s++) wsegs.push([s * 2, s * 2 + 2, all.slice(s * 4, s * 4 + 4).join(" ")]);
+  wsegs.push([120, 160, vocab(60, "h").join(" ")]);
+  // Sofer drops segments 20-24 (10 s, 20 words) and loops one phrase 4 times after segment 40.
+  const sofer = [...all.slice(0, 80), ...all.slice(100, 164), ...Array(4).fill("p q r s").flatMap((x: string) => x.split(" ")), ...all.slice(164)];
+  const raw: SoferRaw = { text: sofer.join(" "), info: { model: "v1", status: "COMPLETED", created_at: "2026-12-01T00:00:00Z" } };
+  const whisper: CompactTranscript = { recordingId: "x", key: "x.mp3", duration: 160, model: "w", mode: null, transcribedAt: null, language: "en", segments: wsegs };
+  const res = alignSofer(raw, whisper);
+  const c = res.transcript.alignment!.checks;
+  assert.ok(res.ok);
+  assert.deepEqual(c.soferGaps, [[40, 50, 20]]);
+  assert.equal(c.soferRepeats.length, 1);
+  assert.deepEqual(c.soferRepeats[0]!.slice(2), ["p q r s", 4]);
+  assert.ok(c.soferRepeats[0]![0] >= 82 && c.soferRepeats[0]![1] <= 84, JSON.stringify(c.soferRepeats));
+  assert.equal(c.warnings.filter((w) => w.startsWith("Sofer gap")).length, 1);
+  assert.equal(c.warnings.filter((w) => w.startsWith("Sofer repeat")).length, 1);
 });
 
 for (const f of FILES) {

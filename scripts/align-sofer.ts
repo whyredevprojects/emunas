@@ -9,7 +9,8 @@
 //
 // A file whose checks have errors (non-monotonic, out of bounds, segment > 30 s) is not written and
 // the run exits 1. Warnings (speech rate, end gap, unanchored time = needs the MMS pass) are
-// listed and stored in alignment.checks. --dry-run aligns and reports without moving or writing.
+// listed and stored in alignment.checks. Sofer gaps (Whisper words with no Sofer counterpart) and
+// Sofer repeats (a phrase looped 3+ times) are warnings too. --dry-run aligns and reports without moving or writing.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CompactTranscript } from "../src/types.js";
@@ -93,6 +94,8 @@ for (const id of ids) {
     String(c.slowStretches.length),
     c.unanchoredSec.toFixed(0),
     c.longestSpanSec.toFixed(0),
+    String(c.soferGaps.length),
+    String(c.soferRepeats.length),
     `${ms}`,
   ];
   if (!res.ok) {
@@ -112,7 +115,7 @@ for (const id of ids) {
   rows.push({ id, status: c.needsAudioAlignment ? "MMS" : c.warnings.length ? "warn" : "ok", cols, notes: c.warnings });
 }
 
-const head = ["recording", "status", "method", "words", "segs", "anchored", "maxSeg", "endGap", "fast", "slow", "unanchS", "maxSpan", "ms"];
+const head = ["recording", "status", "method", "words", "segs", "anchored", "maxSeg", "endGap", "fast", "slow", "unanchS", "maxSpan", "gaps", "repeats", "ms"];
 const table = rows.map((r) => [r.id, r.status, ...r.cols]);
 const widths = head.map((h, k) => Math.max(h.length, ...table.map((t) => (t[k] ?? "").length)));
 const line = (cells: string[]): string => cells.map((x, k) => (k < 2 ? x.padEnd(widths[k]!) : x.padStart(widths[k]!))).join("  ");
