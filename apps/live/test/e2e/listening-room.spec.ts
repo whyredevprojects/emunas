@@ -1,7 +1,7 @@
 /**
  * W3.7 acceptance in a real browser (integration-plan §8 W3.7): `?t=754` starts within 1 s of 754;
- * audio continues across 5 route changes; chapter next/prev; a catalog-only shiur plays; the client
- * bundle carries no transcript component; axe is clean on the room in en and yi.
+ * audio continues across 5 route changes; chapter next/prev; a catalog-only shiur plays; axe is clean
+ * on the room in en and yi.
  *
  * The fixture recordings point at `https://media.example.invalid/`; this spec serves them as silent
  * WAV files of the recording's length, with Range support, so seeking works like on the media host.
