@@ -4,10 +4,10 @@
 import { readFileSync } from "node:fs";
 
 export const PROMPT_VERSIONS = {
-  p4: "p4-v3",          // prompts/p4-extract.md
-  p4b: "p4b-v2",        // prompts/p4b-writeup.md
-  run: "run-shiur-v1",  // prompts/run-shiur.md (combined P4 + P4b agent)
-  audit: "audit-v1",    // prompts/audit.md
+  p4: "p4-v4",          // prompts/p4-extract.md
+  p4b: "p4b-v3",        // prompts/p4b-writeup.md
+  run: "run-shiur-v2",  // prompts/run-shiur.md (combined P4 + P4b agent)
+  audit: "audit-v2",    // prompts/audit.md
   p4c: "p4c-v1",        // prompts/p4c-translate.md (translation into TRANSLATION_LANGS)
 } as const;
 

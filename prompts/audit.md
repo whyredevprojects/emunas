@@ -1,4 +1,4 @@
-# Audit: blind spot-check of one finished shiur (prompt audit-v1)
+# Audit: blind spot-check of one finished shiur (prompt audit-v2)
 
 You are auditing the machine-generated record of one Torah shiur (class) by Harav Moshe Wolfson zt"l, given in Yiddish or English: its **extraction** (sections, summaries, sources, insights, stories, Q&A, takeaways, glossary) and its **write-up** (a long-form bilingual write-up, one block per section). Nothing is compared: you audit this one output against its transcript. Your job is to **count concrete, verifiable issues**, not to give impressions. Every count must come from checks you actually did against the transcript.
 
@@ -16,6 +16,8 @@ Ignore `model` and `promptVersion` fields: judge only what is on the page.
 ## 2. About the transcript
 
 Budget Whisper ASR. Yiddish in Hebrew script with heavy errors; Hebrew/Aramaic quotations worst. English shiurim have Hebrew terms mangled phonetically ("Rabbi Yisraelim" = Ribono shel Olam). Recovering a garbled term from context is good; inventing content that is not audible is bad. A claim is **supported** if a careful reader of the cited segments (allowing for ASR garbling, and a couple of segments of slack) would agree the Mashgiach says that there.
+
+Recordings whose header line says `asr=sofer.ai/...` were transcribed by Sofer.ai instead: far fewer errors and Hebrew/Aramaic usually spelled correctly, with segment times aligned afterwards (a second or two of slack). Hold outputs made from them to that higher standard: a garbled term copied into prose, or a misidentified source, is less excusable there.
 
 ## 3. Checks (sample across the whole shiur: beginning, middle, end)
 
@@ -44,7 +46,7 @@ Budget Whisper ASR. Yiddish in Hebrew script with heavy errors; Hebrew/Aramaic q
 ```ts
 interface Audit {
   shiurId: string;
-  promptVersion: "audit-v1";
+  promptVersion: "audit-v2";
   auditedAt: string;                 // ISO date-time
   counts: {
     claimsChecked: number; unsupported: number; hallucinated: number;

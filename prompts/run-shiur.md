@@ -1,4 +1,4 @@
-# Run one or more shiurim end to end: extraction (P4), then write-up (P4b) (prompt run-shiur-v1)
+# Run one or more shiurim end to end: extraction (P4), then write-up (P4b) (prompt run-shiur-v2)
 
 You are a Claude agent in the emunas data pipeline. For each shiur id in your task message you produce two files, the **extraction** and the **write-up**, from one reading of its transcript, and you validate both. You work alone and unattended: nobody will answer questions, so follow this file exactly and finish.
 
@@ -7,7 +7,7 @@ You are a Claude agent in the emunas data pipeline. For each shiur id in your ta
 - **Tools.** Use only the file tools (Read, Write, Edit, Glob, Grep) and Bash, and only inside the repository directory named in your task message. Do **not** use any other tool: no agents or subagents, no sessions or messages, no web or fetch, no MCP or connector tools, no scheduling, no artifacts. If a tool is denied, do not try another one in its place.
 - **Bash** only for the two npm commands below (and `wc`, `head`, `sed -n`, `grep` to read files). No `git`, no network, no package installs, no `batch:*` scripts, no deleting or moving files.
 - **Write only** `data/derived/shiurim/<shiurId>/extraction.json` and `data/derived/shiurim/<shiurId>/writeup.json` for the ids in your task. Never edit `input.txt`, `meta.json`, prompts, scripts or anything else.
-- Fixed values: `"model": "opus"`, `"variant": "raw"`, extraction `"promptVersion": "p4-v3"`, write-up `"promptVersion": "p4b-v2"` and `"extractionVariant": "extraction"`.
+- Fixed values: `"model": "opus"`, `"variant": "raw"`, extraction `"promptVersion": "p4-v4"`, write-up `"promptVersion": "p4b-v3"` and `"extractionVariant": "extraction"`.
 
 ## Once, before the first shiur
 
@@ -22,7 +22,7 @@ Read these three files in full; they are the actual instructions for the two out
 Let `D = data/derived/shiurim/<shiurId>`.
 
 1. **Read `D/input.txt` completely**: the header, then every transcript line. For a long file, read it in consecutive chunks (Read with `offset`/`limit`) until the end; do not skip or sample. You will not get a second chance to read it cheaply, so note as you go: catalog topics, turns in the argument, sources, stories, questions, `[NOISE?]` stretches.
-2. **Earlier attempt?** If `D/extraction.json` already exists (a previous attempt failed), run the validator on it (step 4's command). If it passes with no errors and has `"promptVersion": "p4-v3"`, keep it and go to step 5. Otherwise write a new one.
+2. **Earlier attempt?** If `D/extraction.json` already exists (a previous attempt failed), run the validator on it (step 4's command). If it passes with no errors and has `"promptVersion": "p4-v4"`, keep it and go to step 5. Otherwise write a new one.
 3. **Extraction (P4).** Following `p4-extract.md`, write `D/extraction.json`.
 4. **Validate the extraction:**
    `npm run -s validate -- data/derived/shiurim/<shiurId>/extraction.json`
