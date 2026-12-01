@@ -1,7 +1,7 @@
 // Shared helpers for the pilot kit (prepare-pilot.ts, pick-pilot.ts, validate.ts).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CompactTranscript } from "../sync-transcripts.js";
+import type { CompactTranscript } from "../../src/types.js";
 import type { Lang, Recording, Series, Shiur } from "../../src/types.js";
 import type { NoiseFlag } from "./noise.js";
 

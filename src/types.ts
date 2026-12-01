@@ -12,6 +12,22 @@ export interface Localized {
 
 // ---------- P0: ingest ----------
 
+/** One recording's transcript as committed in data/transcripts/<recordingId>.json. */
+export interface CompactTranscript {
+  recordingId: string;
+  key: string;
+  duration: number;
+  model: string;
+  /** Transcription mode ("careful" = re-transcription pass, same model name); null on the original pass. */
+  mode: string | null;
+  /** ISO time the transcript was made (re-transcribed files only); null otherwise. */
+  transcribedAt: string | null;
+  language: string | null;
+  /** [start, end, text] */
+  segments: [number, number, string][];
+}
+
+
 export type CatalogSource = "pocket-guide-2012" | "uncatalogued-guide";
 export type DerivedFrom = "catalog" | "pocket-guide" | "dir-prefix" | "filename" | "source";
 

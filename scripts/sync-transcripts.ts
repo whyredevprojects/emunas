@@ -7,21 +7,8 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
-import type { IngestOutput } from "../src/types.js";
+import type { CompactTranscript, IngestOutput } from "../src/types.js";
 
-export interface CompactTranscript {
-  recordingId: string;
-  key: string;
-  duration: number;
-  model: string;
-  /** Transcription mode ("careful" = re-transcription pass, same model name); null on the original pass. */
-  mode: string | null;
-  /** ISO time the transcript was made (re-transcribed files only); null otherwise. */
-  transcribedAt: string | null;
-  language: string | null;
-  /** [start, end, text] */
-  segments: [number, number, string][];
-}
 
 interface RawTranscript {
   key: string;
