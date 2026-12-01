@@ -15,8 +15,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const appDir = join(here, "..", "..", "..");
 const entry = join(here, "..", "listening-room", "tabs.tsx");
 
-/** The minified entry chunk (the tabs module and everything it pulls in statically) and the other chunks. */
-async function bundle(env: Record<string, string | undefined>): Promise<{ entry: string; lazy: string[] }> {
+/**
+ * The minified entry chunk, the chunks it imports statically (what the room loads), and the chunks it
+ * imports dynamically with their own static imports not already in the room (what a lazy load adds).
+ */
+async function bundle(env: Record<string, string | undefined>): Promise<{ entry: string; room: string; lazy: string[] }> {
   const out = await build({
     configFile: false,
     logLevel: "silent",
@@ -38,9 +41,17 @@ async function bundle(env: Record<string, string | undefined>): Promise<{ entry:
   });
   const outputs = (Array.isArray(out) ? out : [out]) as Rolldown.RolldownOutput[];
   const all = outputs.flatMap((o) => o.output).filter((c): c is Rolldown.OutputChunk => c.type === "chunk");
+  const byName = new Map(all.map((c) => [c.fileName, c]));
   const entries = all.filter((c) => c.isEntry);
   expect(entries).toHaveLength(1);
-  return { entry: entries[0]!.code, lazy: all.filter((c) => !c.isEntry).map((c) => c.code) };
+  const main = entries[0]!;
+  const own = (files: readonly string[]) => files.filter((f) => byName.has(f)); // not the externals
+  const inRoom = new Set([main.fileName, ...own(main.imports)]);
+  const lazy = own(main.dynamicImports).map((f) => {
+    const c = byName.get(f)!;
+    return [c.code, ...own(c.imports).filter((i) => !inRoom.has(i)).map((i) => byName.get(i)!.code)].join("\n");
+  });
+  return { entry: main.code, room: [...inRoom].map((f) => byName.get(f)!.code).join("\n"), lazy };
 }
 
 describe("transcript feature in the client bundle", () => {
@@ -54,13 +65,16 @@ describe("transcript feature in the client bundle", () => {
     for (const marker of ["tx.tab", "tx.heading", "/data/transcript/"]) expect(entry).not.toContain(marker);
   }, 120_000);
 
-  // The design's budget was a lazy chunk of at most 5 KB brotli. The view is compiled into the room
-  // instead (see tabs.tsx), so the budget is on what it adds to the room: about 6.7 KB today.
-  it("with EMUNAS_TRANSCRIPT_VIEW=on: compiled in, adding at most 8 KB brotli to the room", async () => {
+  it("with EMUNAS_TRANSCRIPT_VIEW=on: the view is a lazy chunk of at most 5 KB brotli; the room grows by little", async () => {
     const off = await bundle({});
     const on = await bundle({ EMUNAS_TRANSCRIPT_VIEW: "on" });
-    for (const marker of ["tx.tab", "tx.heading", "data-transcript-tab", "/data/transcript/", "data-cue"]) expect(on.entry).toContain(marker);
     const br = (code: string) => brotliCompressSync(code).length;
-    expect(br(on.entry) - br(off.entry)).toBeLessThanOrEqual(8 * 1024);
+    // The room holds the descriptor, the strings and the loading line only.
+    for (const marker of ["tx.tab", "tx.heading", "data-transcript-tab"]) expect(on.room).toContain(marker);
+    expect(on.room).not.toContain("data-cue");
+    expect(br(on.room) - br(off.room)).toBeLessThanOrEqual(2 * 1024);
+    const view = on.lazy.filter((c) => c.includes("data-cue"));
+    expect(view).toHaveLength(1);
+    expect(br(view[0]!)).toBeLessThanOrEqual(5 * 1024);
   }, 120_000);
 });

@@ -18,7 +18,7 @@
 import { UI_DIR, formatClock, isUiLang, type UiLang } from "@emunas/i18n";
 import { memo, useEffect, useMemo, useRef, type JSX, type MouseEvent } from "react";
 import type { RoomContext } from "../listening-room/context.ts";
-import { roomT, type RoomT } from "../listening-room/strings.ts";
+import type { RoomT } from "../listening-room/strings.ts";
 import {
   PLAY_LEAD_SEC,
   activeCueIndex,
@@ -190,8 +190,8 @@ function ReadAlong({
           ))}
         </div>
         {follow.showBack ? (
-          <button type="button" className={s.back} onClick={follow.backToCurrent} data-tx-back={follow.direction}>
-            <span aria-hidden="true">{follow.direction === "up" ? "↑" : "↓"}</span>
+          <button type="button" className={s.back} onClick={follow.backToCurrent} data-tx-back={follow.direction ?? ""}>
+            {follow.direction ? <span aria-hidden="true">{follow.direction === "up" ? "↑" : "↓"}</span> : null}
             {t("tx.backToCurrent")}
           </button>
         ) : null}
@@ -218,7 +218,7 @@ function PartText({
   actions: Actions;
 }): JSX.Element {
   const { lang, dir } = textDir(part.file!, room.shiur.lang);
-  const playLabel = useMemo(() => roomT(room.ui), [room.ui]);
+  const playLabel = room.rt; // cached per language, so the memoized paragraphs stay put
   let base = part.base;
   return (
     <div className={s.text} lang={lang} dir={dir}>
@@ -272,13 +272,14 @@ const Paragraph = memo(function Paragraph({
     <>
       {gap ? (
         <p className={s.gap} data-tx-gap="" lang={ui} dir={UI_DIR[ui]}>
-          <TimeBtn label={playLabel} at={gap[0]} playable={playable} onPlay={() => actions.playFrom(gap[0], recordingStart, null)} />
+          <TimeBtn ui={ui} label={playLabel} at={gap[0]} playable={playable} onPlay={() => actions.playFrom(gap[0], recordingStart, null)} />
           <span>{gapLabel}</span>
         </p>
       ) : null}
       {paragraph.cues.length > 0 ? (
         <p className={s.paragraph} data-tx-paragraph={first}>
           <TimeBtn
+            ui={ui}
             label={playLabel}
             at={paragraph.start}
             playable={playable}
@@ -302,7 +303,20 @@ const Paragraph = memo(function Paragraph({
   );
 });
 
-function TimeBtn({ label, at, playable, onPlay }: { label: RoomT; at: number; playable: boolean; onPlay: () => void }): JSX.Element {
+/** Its name is in the interface language (`lang`), also inside the recording's text block. */
+function TimeBtn({
+  ui,
+  label,
+  at,
+  playable,
+  onPlay,
+}: {
+  ui: UiLang;
+  label: RoomT;
+  at: number;
+  playable: boolean;
+  onPlay: () => void;
+}): JSX.Element {
   const time = formatClock(at);
   return (
     <button
@@ -314,6 +328,7 @@ function TimeBtn({ label, at, playable, onPlay }: { label: RoomT; at: number; pl
       }}
       disabled={!playable}
       aria-label={label("room.playFrom", { time })}
+      lang={ui}
       data-seek={at}
     >
       <span className={s.clock} dir="ltr">

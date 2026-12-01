@@ -4,8 +4,8 @@
  * is appended last, only behind `TRANSCRIPT_VIEW` (`app/config/feature-flags.ts`, false by default) and
  * only when the shiur file marks a recording as having text; its file is fetched when the tab is first
  * selected. It is reached through `features/transcript/panel.ts`, which the client build replaces with a
- * null stub when the flag is off, so the default bundle has no part of it. (Not a lazy `import()`:
- * the bundler would emit that chunk even when the flag folds the call away.)
+ * null stub when the flag is off, so the default bundle has no part of it; with the flag on, the view
+ * itself is a lazy chunk that panel.ts loads when the tab is first shown.
  *
  * On the corpus layer (concept-live-corpus D, C.1, E.2, F.1), from the shiur file alone: insights in a
  * thread carry a thread mark (a two-shiur thread is one inline line with a play button, never a
