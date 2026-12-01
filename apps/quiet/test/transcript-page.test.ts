@@ -10,10 +10,14 @@
  *   shiur's page in every edition of `UI_LANGS` and on no other page, every other page byte-identical
  *   to the flag-off build, no cue text in any HTML file, the client chunk ≤ 3 KB brotli, and the
  *   guard post-pass over `dist` with 0 findings (one "flag-off" finding when the same output is
- *   checked without the flag).
+ *   checked without the flag);
+ * - flag on without EMUNAS_SITE_POLICY_DIR (a third build, with the gate's files for the repo's
+ *   approved recordings): the gate, bundled into Astro's prerender chunks, still finds the repo's
+ *   `site-policy/` from the working directory and ships exactly those files.
  *
- * The transcript is synthetic (fixture words) and written into a temp copy of the mini corpus; no
- * real transcript is read.
+ * The first two builds use a synthetic transcript (fixture words) written into a temp copy of the
+ * mini corpus. The third reads the repo's approved transcripts only through the gate
+ * (`emitEligibleTranscripts`), as corpus:build does.
  */
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
