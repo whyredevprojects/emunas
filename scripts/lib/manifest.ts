@@ -47,27 +47,41 @@ export interface ManifestEntry {
 export interface AsrInfo {
   /** Distinct "model" or "model/mode" labels over the shiur's transcripts, e.g. "ivrit-ai/yi-whisper-large-v3-ct2/careful". */
   models: string[];
-  /** True when every transcript of the shiur meets config/asr-policy.json for its language. */
+  /** True when every transcript of the shiur meets one of config/asr-policy.json's alternatives for its language. */
   redone: boolean;
 }
 
+/** One acceptable kind of transcript. Every field given must match; `modelPrefix` matches the start of `model`. */
 export interface AsrRequirement {
   model?: string | null;
   mode?: string | null;
+  modelPrefix?: string;
 }
 
-/** Per-language transcript requirement from config/asr-policy.json (null or missing = any transcript is fine). */
-export function asrPolicy(lang: string, path = "config/asr-policy.json"): AsrRequirement | null {
+/**
+ * Per-language transcript requirement from config/asr-policy.json, as a list of alternatives (any one
+ * matching is enough). The file may give a single requirement or an array; null or missing = any transcript is fine.
+ */
+export function asrPolicy(lang: string, path = "config/asr-policy.json"): AsrRequirement[] | null {
   if (!existsSync(path)) return null;
   const p = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   const r = p[lang];
-  return r && typeof r === "object" ? (r as AsrRequirement) : null;
+  const alts = (Array.isArray(r) ? r : [r]).filter((x): x is AsrRequirement => !!x && typeof x === "object");
+  return alts.length ? alts : null;
+}
+
+/** True when a transcript's model/mode meets one requirement. */
+export function meetsAsrRequirement(t: { model?: string | null; mode?: string | null }, req: AsrRequirement): boolean {
+  if (req.model !== undefined && (t.model ?? null) !== req.model) return false;
+  if (req.mode !== undefined && (t.mode ?? null) !== req.mode) return false;
+  if (req.modelPrefix !== undefined && !(t.model ?? "").startsWith(req.modelPrefix)) return false;
+  return true;
 }
 
 /** ASR provenance from the committed compact transcripts (data/transcripts/<recordingId>.json).
- * `redone` is true when every transcript meets the language's requirement in config/asr-policy.json. */
-export function transcriptAsr(recordingIds: string[], lang = "yi", dir = "data/transcripts"): AsrInfo {
-  const req = asrPolicy(lang);
+ * `redone` is true when every transcript meets one of the language's alternatives in config/asr-policy.json. */
+export function transcriptAsr(recordingIds: string[], lang = "yi", dir = "data/transcripts", policyPath = "config/asr-policy.json"): AsrInfo {
+  const alts = asrPolicy(lang, policyPath);
   const labels = new Set<string>();
   let redone = recordingIds.length > 0;
   for (const id of recordingIds) {
@@ -75,10 +89,7 @@ export function transcriptAsr(recordingIds: string[], lang = "yi", dir = "data/t
     if (!existsSync(p)) continue; // untranscribed part: ignore (ingest guarantees at least one transcript)
     const t = JSON.parse(readFileSync(p, "utf8")) as { model?: string | null; mode?: string | null };
     labels.add(`${t.model ?? "unknown"}${t.mode ? `/${t.mode}` : ""}`);
-    if (req) {
-      if (req.model !== undefined && (t.model ?? null) !== req.model) redone = false;
-      if (req.mode !== undefined && (t.mode ?? null) !== req.mode) redone = false;
-    }
+    if (alts && !alts.some((req) => meetsAsrRequirement(t, req))) redone = false;
   }
   if (!labels.size) redone = false;
   return { models: [...labels].sort(), redone };

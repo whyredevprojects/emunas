@@ -160,8 +160,9 @@ function cmdNext(n: number, allowInProgress: boolean, lang?: string): void {
   }
   const ingest = loadIngest();
   const byId = new Map(ingest.shiurim.map((s) => [s.id, s]));
-  // Yiddish hold: only shiurim whose transcripts were all re-done (mode "careful") may be picked.
-  // The transcript files are re-read here so a fresh transcripts:sync is honoured without batch:init.
+  // Yiddish hold: only shiurim whose every transcript meets config/asr-policy.json (re-done in mode
+  // "careful", or transcribed by Sofer.ai) may be picked.
+  // The transcript files are re-read here so newly committed transcripts are honoured without batch:init.
   const dupIds = new Set(ingest.recordings.filter((r) => r.duplicateOf || r.partOf).map((r) => r.id));
   let skippedOld = 0;
   const candidates = m.entries.filter((e) => e.status === "pending" && (lang === undefined || e.lang === lang));
