@@ -105,12 +105,11 @@ export function initTranscript(
   let following = true;
   let autoUntil = 0;
   /**
-   * Whether the reader has started this shiur (a play or a seek, or a position from the address or
-   * the last visit). Until then no phrase is active and nothing follows, as in Analyze, whose view
-   * has no position before the shiur is in the player.
+   * Whether this shiur has been started (playing, or a position past the start). Until then no
+   * phrase is active and nothing follows, as in Analyze, whose view has no position before the
+   * shiur is in the player.
    */
-  let touched = false;
-  const started = () => touched || (player?.audios.some((a) => !a.paused || a.currentTime > 0) ?? false);
+  const started = () => player!.audios.some((a) => !a.paused || a.currentTime);
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] => {
     const e = doc.createElement(tag);
@@ -307,7 +306,6 @@ export function initTranscript(
     pin = cue;
     pinFrom = target;
     following = true;
-    touched = true;
     player.seekGlobal(target, true);
     update();
   }
@@ -362,7 +360,6 @@ export function initTranscript(
   });
 
   for (const a of player?.audios ?? []) {
-    for (const type of ["play", "seeking"]) a.addEventListener(type, () => (touched = true));
     for (const type of ["timeupdate", "play", "pause", "seeking", "seeked"]) a.addEventListener(type, update);
   }
 

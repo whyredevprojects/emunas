@@ -74,7 +74,7 @@ async function openText(page: Page, path: string): Promise<void> {
 test("?tab=transcript opens the tab; play from a phrase; the highlight moves", async ({ page }) => {
   await openText(page, `/en/s/${EN}?tab=transcript`);
   await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible();
-  await expect(page.getByText(/Written down by machine/)).toBeVisible();
+  await expect(page.getByText(/A machine transcript of the recording/)).toBeVisible();
   // The English recording's file has lang null: the text takes the shiur's language.
   await expect(scroller(page).locator("[lang=en][dir=ltr]").first()).toBeVisible();
   const phrase = scroller(page).locator('[data-cue="2"]');

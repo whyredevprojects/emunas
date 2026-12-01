@@ -85,6 +85,10 @@
     contain-intrinsic-size: auto 6rem;
   }
 
+  .flow {
+    min-inline-size: 0;
+  }
+
   .paragraph > .time {
     justify-self: start;
     min-inline-size: var(--tap-min);

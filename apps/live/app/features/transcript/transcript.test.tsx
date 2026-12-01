@@ -140,7 +140,7 @@ describe("Transcript tab", () => {
     await screen.findByText("synthetic one.");
     expect(calls).toEqual([`/data/transcript/${misc.id}.json`]);
     expect(screen.getByRole("heading", { name: "Transcript" })).toBeTruthy();
-    expect(screen.getByText(/Written down by machine/)).toBeTruthy();
+    expect(screen.getByText(/A machine transcript of the recording/)).toBeTruthy();
     const region = screen.getByRole("region", { name: "Transcript" });
     expect(region.getAttribute("tabindex")).toBe("0");
     // One paragraph, one time button, phrases are not buttons.

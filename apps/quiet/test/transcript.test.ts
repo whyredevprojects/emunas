@@ -146,8 +146,10 @@ function fixture(parts: unknown[], body: (url: string) => unknown = () => file("
     now() {
       return player.pos;
     },
-    seekGlobal: vi.fn((g: number, _play: boolean) => {
+    // As the page's player: a seek with `play` starts playback.
+    seekGlobal: vi.fn((g: number, play: boolean) => {
       player.pos = g;
+      if (play && audio.paused) audio.fire("play");
     }),
     audios: [audio],
   };
