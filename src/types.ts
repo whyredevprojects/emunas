@@ -37,6 +37,8 @@ export interface TranscriptAlignment {
   unanchoredSpans: [number, number][];
   /** Per segment (same order as segments): share of its words that are anchored. */
   segmentAnchorShare: number[];
+  /** Owner-verified fixes from data/sofer/corrections.json applied to the Sofer text before aligning; `at` is where `find` was timed (s). Absent when none. */
+  corrections?: { find: string; replace: string; near: number; at: number; note: string }[];
   checks: {
     monotonic: boolean;
     inBounds: boolean;

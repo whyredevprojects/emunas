@@ -209,6 +209,39 @@ test("alignSofer reports a Sofer gap and a Sofer repeat as warnings, ignoring a 
   assert.equal(c.warnings.filter((w) => w.startsWith("Sofer repeat")).length, 1);
 });
 
+test("alignSofer applies owner-verified corrections near the given time, and fails loudly otherwise", () => {
+  const all = vocab(240, "w");
+  const wsegs: [number, number, string][] = [];
+  for (let s = 0; s < 60; s++) wsegs.push([s * 2, s * 2 + 2, all.slice(s * 4, s * 4 + 4).join(" ")]);
+  const whisper: CompactTranscript = { recordingId: "x", key: "x.mp3", duration: 120, model: "w", mode: null, transcribedAt: null, language: "yi", segments: wsegs };
+  // "rambam" is said at about 5 s and at about 100 s; only the one at 100 s is wrong.
+  const sofer = [...all.slice(0, 10), "rambam", ...all.slice(10, 200), "rambam", "brengt", ...all.slice(200)];
+  const raw: SoferRaw = { text: sofer.join(" "), info: { model: "v1", status: "COMPLETED", created_at: "2026-12-01T00:00:00Z" } };
+  const fix = { recordingId: "x", find: "rambam", replace: "magen avraham", near: 100, note: "owner" };
+
+  const plain = alignSofer(raw, whisper);
+  assert.equal(plain.transcript.alignment!.corrections, undefined);
+
+  const res = alignSofer(raw, whisper, [fix]);
+  assert.ok(res.ok);
+  const text = res.transcript.segments.map((x) => x[2]).join(" ");
+  assert.equal(text.split("rambam").length - 1, 1, "the early rambam is kept");
+  assert.ok(text.includes("magen avraham brengt"));
+  assert.ok(text.indexOf("rambam") < text.indexOf("magen avraham"));
+  const applied = res.transcript.alignment!.corrections!;
+  assert.equal(applied.length, 1);
+  assert.deepEqual({ ...applied[0]!, at: undefined }, { find: "rambam", replace: "magen avraham", near: 100, at: undefined, note: "owner" });
+  assert.ok(Math.abs(applied[0]!.at - 100) < 3, `at ${applied[0]!.at}`);
+  // Everything else is as without the correction.
+  assert.equal(res.transcript.segments.length, plain.transcript.segments.length);
+  assert.equal(text.replace("magen avraham", "rambam"), plain.transcript.segments.map((x) => x[2]).join(" "));
+  assert.equal(raw.text, sofer.join(" "), "the raw text is not modified");
+
+  assert.throws(() => alignSofer(raw, whisper, [{ ...fix, near: 50 }]), /matches 0 time\(s\)/);
+  assert.throws(() => alignSofer(raw, whisper, [{ ...fix, find: "word", near: 60 }]), /matches \d+ time\(s\) within ±20 s \(must be exactly 1\)/);
+  assert.equal(alignSofer(raw, whisper, [{ ...fix, near: 15 }]).transcript.alignment!.corrections![0]!.find, "rambam"); // the one at 5 s
+});
+
 for (const f of FILES) {
   const path = join(TR_DIR, `${f.id}.json`);
   test(`synthetic Sofer alignment: ${f.id}`, { skip: !existsSync(path) && `${path} missing` }, () => {
