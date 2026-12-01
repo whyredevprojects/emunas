@@ -32,7 +32,6 @@ function guardedSearchBuild(dataDir: string, policyDir: string) {
     transcriptsDir: transcripts,
     corpusDataDir: corpusDataDir(dataDir),
     siteDir: REAL_POLICY,
-    env: {},
     baseDir: corpus,
   });
   scanner.scanPaths(["docs.ndjson", "moments.ndjson", "entities.ndjson"].map((f) => join(corpus, "search", f)));
@@ -75,7 +74,7 @@ describe("corpus-guard post-pass on the search NDJSON", () => {
     const dir = tmp();
     const f = join(dir, "entities.ndjson");
     writeFileSync(f, `${JSON.stringify({ kind: "person", id: "baal-shem-tov", labels: {}, synonyms: ["the besht", "zzq not a display name"] })}\n`);
-    const s = createLeakScanner({ corpusDataDir: corpusDataDir(MINI_DATA), siteDir: REAL_POLICY, env: {}, baseDir: dir });
+    const s = createLeakScanner({ corpusDataDir: corpusDataDir(MINI_DATA), siteDir: REAL_POLICY, baseDir: dir });
     s.scanPaths([f]);
     expect(s.result().findings.length).toBe(1);
   });

@@ -84,7 +84,6 @@ beforeAll(async () => {
     transcriptsDir: existsSync(transcripts) ? transcripts : null,
     siteDir: join(repo, "site-policy"),
     dataDir,
-    env: {},
   });
   if (!r.written) throw new Error(`guard findings on the Pagefind records: ${JSON.stringify(r.guard.findings.slice(0, 5))}`);
   records = r.records;

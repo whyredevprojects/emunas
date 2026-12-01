@@ -81,7 +81,6 @@ describe.runIf(haveRealData)("Live data emit on real data", () => {
       corpusDir,
       transcriptsDir: haveTranscripts ? transcripts : null,
       siteDir: REAL_POLICY,
-      env: {},
       baseDir: root,
     });
     scanner.scanPaths([dataDir]);

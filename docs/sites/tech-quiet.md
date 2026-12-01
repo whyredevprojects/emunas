@@ -1,6 +1,6 @@
 # Technical plan — Concept A "Quiet" (the catalog as a sefer)
 
-> **Superseded in part by `docs/sites/integration-plan.md` (2026-11-15), which wins on conflict.** Corrections that apply here: the data stage is the shared `corpus:build` CLI writing `.corpus/` (not `apps/quiet/scripts/build-data.ts` reading `data/`); `packages/corpus-maps` is merged into `packages/normalize`; status values are `full`/`catalog-only`; public times are global seconds (`toLocal` builds the `/audio/{rec}.mp3#t=` links); the verbatim guard reports at 12 and auto-suppresses at 20 tokens; eligibility lives in `site-policy/transcript-eligibility.json`; audio uses the shared `@emunas/audio` handler; the hostname is `library.<domain>` (the apex is the home site). See integration-plan §1.4 (C1–C21).
+> **Superseded in part by `docs/sites/integration-plan.md` (2026-11-15), which wins on conflict.** Corrections that apply here: the data stage is the shared `corpus:build` CLI writing `.corpus/` (not `apps/quiet/scripts/build-data.ts` reading `data/`); `packages/corpus-maps` is merged into `packages/normalize`; status values are `full`/`catalog-only`; public times are global seconds (`toLocal` builds the `/audio/{rec}.mp3#t=` links); the verbatim guard reports at 12 and auto-suppresses at 20 tokens; transcript policy lives in `site-policy/transcript-exclusions.json` (an opt-out; every Sofer.ai transcript ships otherwise); audio uses the shared `@emunas/audio` handler; the hostname is `library.<domain>` (the apex is the home site). See integration-plan §1.4 (C1–C21).
 
 Status: implementation plan, nothing built. Companion to `docs/sites/concept-quiet.md`. Site code lives in `apps/quiet/` and `packages/*`. It never writes to `data/`, `scripts/` or `src/`; it only reads `data/` and imports types from `src/types.ts`.
 
@@ -175,9 +175,9 @@ Recommendation: **Workers Paid** ($5/month) for headroom on the file count and f
 
 Design: `docs/sites/transcript-view-design.md`.
 
-- Eligibility lives in `site-policy/transcript-eligibility.json` (`{ policyVersion: 1, eligible: { <recordingId>: { model, mode, transcribedAt, quality, approvedBy, approvedAt, allowSearch: false, note? } } }`). The identity fields must equal the top-level `model`/`mode`/`transcribedAt` of `data/transcripts/<recordingId>.json`, so a changed transcript voids the approval. Only `sofer.ai/` models can be approved.
-- `packages/corpus/src/transcript-gate.ts` is the only build module that reads `data/transcripts`. With `EMUNAS_TRANSCRIPT_VIEW=on`, `corpus:build` writes `.corpus/transcript/<recordingId>.json` for approved recordings (`{ schemaVersion, recordingId, quality, lang, version, cues, gaps }`); with the flag off nothing is read and the folder is removed.
-- Library reads those files back through `readPublishedTranscripts` (flag, entry and identity re-checked; `EMUNAS_SITE_POLICY_DIR` overrides the policy folder for tests), memoized in `components/transcript/published.ts`. With the flag off the map is empty: no page, file or reference changes.
+- Every in-scope recording whose `data/transcripts/<recordingId>.json` has a `sofer.ai/` model is published, unless `site-policy/transcript-exclusions.json` (`{ <recordingId>: { reason, excludedBy, excludedAt } }`, ships `{}`) lists it. There is no flag and no approval list; Whisper and other models never ship.
+- `packages/corpus/src/transcript-gate.ts` is the only build module that reads `data/transcripts`. `corpus:build` writes `.corpus/transcript/<recordingId>.json` for those recordings (`{ schemaVersion, recordingId, lang, cues, gaps }`) and removes every other file there.
+- Library reads those files back through `readPublishedTranscripts` (exclusions and content re-checked against the current source; `EMUNAS_SITE_POLICY_DIR` and `EMUNAS_DATA_DIR` override the policy and data folders for tests), memoized in `components/transcript/published.ts`. A shiur with no published recording gets no page, file or reference change.
 - `src/pages/transcript/[id].json.ts` writes each file to `dist/transcript/<recordingId>.json`. `public/_headers` serves them with `Cache-Control: public, max-age=3600` and `X-Robots-Tag: noindex` (rule `/transcript/*`).
 - The shiur page shows `components/transcript/Transcript.astro` after the notes area when any recording of the shiur has a file: a closed `<details class="transcript">` (hidden in print) with the note on how the transcript was made and the link "Open the transcript in Analyze" (`…/s/<id>?tab=transcript`). The transcript is never in the HTML. The page's script loads `scripts/transcript.ts` with `import()` only when the disclosure is on the page; on the first open it fetches the files and renders the read-along view into a panel of `max-block-size: min(60svh, 30rem)` with its own scroll (paragraphs of phrases, play from here, follow, "Back to the current place", gap markers, a line for a part with no text), and sets `t` on the Analyze link when it is followed. It drives the player through `initPlayer()`'s return value; `scripts/player.ts` is unchanged.
 - The label is "Transcript" (yi and he "תמלול"); its strings are the `transcript.*` keys of `components/shiur/strings.ts`. Tests prove the default build has no transcript feature by its markers (the disclosure, the `/transcript/` path, `tab=transcript`, `data-cue`), not by the word.
@@ -312,7 +312,7 @@ Custom domain: attached to `quiet-site` via `routes`/custom domains. The hostnam
 ```
 apps/quiet/
   astro.config.ts  wrangler.jsonc  tsconfig.json  package.json
-  config/transcript-eligibility.json   ({}), audio-manifest.json (generated by audio-publish, committed)
+  config/audio-manifest.json (generated by audio-publish, committed)
   scripts/build-data.ts  build-search.ts  check-budgets.ts
   src/ (layouts, components, pages, i18n, lib, scripts, styles)
   worker/index.ts

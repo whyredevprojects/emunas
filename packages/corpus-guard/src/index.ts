@@ -10,7 +10,7 @@
 import { existsSync } from "node:fs";
 import { readAllowedTexts, readShiurRecordings } from "./corpus.ts";
 import { readVerbatimAllow } from "./policy.ts";
-import { readTranscriptEligibility } from "./eligible.ts";
+import { readTranscriptSources } from "./eligible.ts";
 import { AliasRules } from "./aliases.ts";
 import { LeakScanner } from "./post.ts";
 import { readMetaCommentAllow } from "./meta-comment.ts";
@@ -21,14 +21,15 @@ export { ShingleIndex, Vocabulary, BREAK, UNKNOWN, type Run } from "./shingles.t
 export { TranscriptStore, segmentTexts, transcriptTexts, extraTranscriptDirs, EXTRA_TRANSCRIPT_DIRS, DEFAULT_TRANSCRIPTS_DIR } from "./transcripts.ts";
 export { collectShiurItems, qualifyId, fieldOf, type ShippedItem, type ShiurUnits } from "./items.ts";
 export { readCorpusUnits, readShiurRecordings, readAllowedTexts, listCorpusShiurFiles } from "./corpus.ts";
-export { readVerbatimAllow, readEligibleTranscriptIds } from "./policy.ts";
+export { readVerbatimAllow } from "./policy.ts";
 export {
-  readTranscriptEligibility,
+  readTranscriptSources,
+  readTranscriptExclusions,
   checkTranscriptFile,
-  transcriptIdentityVersion,
+  publicProjection,
   NO_TRANSCRIPTS,
-  type TranscriptEligibility,
-  type TranscriptIdentity,
+  type TranscriptSources,
+  type PublicTranscript,
   type TranscriptRejection,
 } from "./eligible.ts";
 export {
@@ -110,7 +111,6 @@ export interface GuardContextOptions {
   aliasKeys?: readonly string[];
   /** `site-policy/` directory. */
   siteDir: string;
-  env?: Record<string, string | undefined>;
   thresholds?: Thresholds;
   baseDir?: string;
 }
@@ -118,7 +118,7 @@ export interface GuardContextOptions {
 /** A post-pass scanner wired to `.corpus/`, the transcripts and `site-policy/`. */
 export function createLeakScanner(opts: GuardContextOptions): LeakScanner {
   const allow = readVerbatimAllow(opts.siteDir);
-  const transcripts = readTranscriptEligibility(opts.siteDir, opts.env ?? process.env, { transcriptsDir: opts.transcriptsDir ?? null });
+  const transcripts = readTranscriptSources(opts.siteDir, { transcriptsDir: opts.transcriptsDir ?? null });
   let matcher: VerbatimMatcher | null = null;
   if (opts.transcriptsDir) {
     if (!existsSync(opts.transcriptsDir)) throw new Error(`transcripts folder not found: ${opts.transcriptsDir}`);

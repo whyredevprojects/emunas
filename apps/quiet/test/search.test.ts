@@ -433,7 +433,7 @@ describe("corpus-guard on the records", () => {
   };
 
   it("is clean on the mini corpus with the alias checks on", () => {
-    const s = createLeakScanner({ corpusDir: corpus, corpusDataDir: MINI_CORPUS_DATA, siteDir: SITE_POLICY, env: {} });
+    const s = createLeakScanner({ corpusDir: corpus, corpusDataDir: MINI_CORPUS_DATA, siteDir: SITE_POLICY });
     const g = guardRecords(items, s);
     expect(g.records).toBe(items.length);
     expect(g.findings).toEqual([]);
@@ -443,7 +443,7 @@ describe("corpus-guard on the records", () => {
   });
 
   it.runIf(haveTranscripts)("is clean on the mini corpus with the verbatim scan on", () => {
-    const s = createLeakScanner({ corpusDir: corpus, transcriptsDir: transcripts, corpusDataDir: MINI_CORPUS_DATA, siteDir: SITE_POLICY, env: {} });
+    const s = createLeakScanner({ corpusDir: corpus, transcriptsDir: transcripts, corpusDataDir: MINI_CORPUS_DATA, siteDir: SITE_POLICY });
     const g = guardRecords(items, s);
     expect(g.findings).toEqual([]);
     expect(s.result().verbatimChecked).toBe(true);
@@ -503,7 +503,7 @@ describe("corpus-guard on the records", () => {
 describe("buildSearch", () => {
   it("writes a Pagefind bundle with shiur and entity records, the synonym table and no prebuilt UI", async () => {
     const out = join(tmp(), "pagefind");
-    const r = await buildSearch({ corpusDir: corpus, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: MINI_CORPUS_DATA, env: {} });
+    const r = await buildSearch({ corpusDir: corpus, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: MINI_CORPUS_DATA });
     expect(r).toMatchObject({ records: docs.length + entityRecords.length, entityRecords: entityRecords.length, rebuiltDocs: false, written: true });
     expect(r.guard.findings).toEqual([]);
     const entry = JSON.parse(readFileSync(join(out, "pagefind-entry.json"), "utf8")) as {
@@ -518,7 +518,7 @@ describe("buildSearch", () => {
     expect(syn).toEqual(synonymRows);
     expect(parseSynonymRows(syn)).toHaveLength(synonymRows.length);
     // the post-pass reads the table like any published file: clean
-    const post = createLeakScanner({ corpusDataDir: MINI_CORPUS_DATA, siteDir: SITE_POLICY, env: {}, baseDir: out });
+    const post = createLeakScanner({ corpusDataDir: MINI_CORPUS_DATA, siteDir: SITE_POLICY, baseDir: out });
     post.scanPaths([join(out, SYNONYMS_FILE)]);
     expect(post.result().findings).toEqual([]);
     expect(post.result().counts.aliasTermsChecked).toBeGreaterThan(0);
@@ -526,7 +526,7 @@ describe("buildSearch", () => {
 
   it("refuses entity records without the corpus data folder: nothing written", async () => {
     const out = join(tmp(), "pagefind");
-    const r = await buildSearch({ corpusDir: corpus, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: null, env: {} });
+    const r = await buildSearch({ corpusDir: corpus, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: null });
     expect(r.written).toBe(false);
     expect(r.guard.findings.length).toBe(entityRecords.length + 1);
     expect(existsSync(out)).toBe(false);
@@ -537,7 +537,7 @@ describe("buildSearch", () => {
     buildCorpus({ dataDir: MINI_DATA, outDir: c, policyDir: join(MINI, "site-policy"), dataSha: null });
     const out = join(tmp(), "pagefind");
     await expect(
-      buildSearch({ corpusDir: c, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: null, env: {} }),
+      buildSearch({ corpusDir: c, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: null }),
     ).rejects.toThrow(/the corpus layer is required/);
     expect(existsSync(out)).toBe(false);
   }, 60_000);
@@ -551,7 +551,7 @@ describe("buildSearch", () => {
     const later = new Date(Date.now() + 60_000);
     utimesSync(docsFile, later, later); // newer than index.json: not rebuilt
     const out = join(tmp(), "pagefind");
-    const r = await buildSearch({ corpusDir: c2, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: MINI_CORPUS_DATA, env: {} });
+    const r = await buildSearch({ corpusDir: c2, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: MINI_CORPUS_DATA });
     expect(r.written).toBe(false);
     expect(r.guard.findings.map((f) => f.kind)).toContain("substring");
     expect(existsSync(out)).toBe(false);
@@ -566,7 +566,7 @@ describe("buildSearch", () => {
     const later = new Date(Date.now() + 60_000);
     utimesSync(join(c3, "search", "docs.ndjson"), later, later);
     const out = join(tmp(), "pagefind");
-    const r = await buildSearch({ corpusDir: c3, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: MINI_CORPUS_DATA, env: {} });
+    const r = await buildSearch({ corpusDir: c3, outDir: out, transcriptsDir: null, siteDir: SITE_POLICY, dataDir: null, corpusDataDir: MINI_CORPUS_DATA });
     expect(r.written).toBe(false);
     expect(r.guard.findings.some((x) => x.detail.includes("person:baal-shem-tov"))).toBe(true);
     expect(existsSync(out)).toBe(false);

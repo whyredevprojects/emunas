@@ -1,10 +1,7 @@
 /**
- * The room's one seam into the Transcript tab. With EMUNAS_TRANSCRIPT_VIEW off the client build loads this
- * module as `export const transcriptPanel = null` (`transcriptViewPlugin`, app/config/feature-flags.ts),
- * so nothing below is part of the default bundle (not even the lazy chunk). With the flag on, only the
- * descriptor, the strings and the loading line are in the room; the view itself (`TranscriptTab.tsx`)
- * is a lazy chunk fetched when the tab is first shown. Unit tests load it as is; the room still hides
- * the tab there because `TRANSCRIPT_VIEW` is false.
+ * The room's one seam into the Transcript tab. Only the descriptor, the strings and the loading line
+ * are in the room's bundle; the view itself (`TranscriptTab.tsx`) is a lazy chunk fetched when the tab
+ * is first shown.
  */
 import type { UiLang } from "@emunas/i18n";
 import { Suspense, createElement, lazy, type JSX } from "react";
@@ -39,7 +36,7 @@ function Panel({ room }: { room: RoomContext }): JSX.Element {
   return createElement(Suspense, { fallback: createElement(Loading, { ui: room.ui }) }, createElement(LazyTab, { room }));
 }
 
-export const transcriptPanel: TranscriptPanel | null = {
+export const transcriptPanel: TranscriptPanel = {
   tab: TRANSCRIPT_TAB,
   has: hasTranscriptText,
   label: (ui) => transcriptT(ui)("tx.tab"),

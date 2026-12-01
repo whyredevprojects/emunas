@@ -188,20 +188,6 @@ test("a catalog-only shiur plays", async ({ page }) => {
   expect(await playerT(page)).toBeGreaterThan(0.5);
 });
 
-test("the client bundle carries no transcript component", async () => {
-  // By the feature's markers (its string keys, data attributes and file path), not by the word
-  // "transcript", which its label uses and the shiur files' `transcript` descriptor carries.
-  const MARKERS = ["tx.tab", "tx.heading", "data-transcript-tab", "data-cue", "/data/transcript/"];
-  const assets = join(appDir, "build", "client", "assets");
-  const offenders = readdirSync(assets)
-    .filter((f) => f.endsWith(".js"))
-    .flatMap((f) => {
-      const code = readFileSync(join(assets, f), "utf8");
-      return MARKERS.filter((m) => code.includes(m)).map((m) => `${f}: ${m}`);
-    });
-  expect(offenders).toEqual([]);
-});
-
 for (const ui of ["en", "yi"] as const) {
   test(`axe is clean in the listening room (${ui})`, async ({ page }) => {
     for (const path of ["s/yi-zmanim-tv-bb-04?t=300", "s/yi-tanya-1-01"]) {

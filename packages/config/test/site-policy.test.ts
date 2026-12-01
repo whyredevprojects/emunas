@@ -7,25 +7,15 @@ const read = (name: string): unknown =>
   JSON.parse(readFileSync(resolve(repoRoot, "site-policy", name), "utf8"));
 
 describe("site-policy", () => {
-  it("transcript eligibility entries are complete, Sofer-only and never searchable (integration-plan §0.3)", () => {
-    // The identity check (entry equals the current transcript) runs through the gate, the only door
-    // to the transcripts: packages/corpus/test/transcript-gate.test.ts.
-    const policy = read("transcript-eligibility.json") as { policyVersion: unknown; eligible: Record<string, Record<string, unknown>> };
-    expect(Object.keys(policy).sort()).toEqual(["eligible", "policyVersion"]);
-    expect(policy.policyVersion).toBe(1);
-    expect(typeof policy.eligible).toBe("object");
-    const allowed = ["allowSearch", "approvedAt", "approvedBy", "mode", "model", "note", "quality", "transcribedAt"];
-    for (const [id, e] of Object.entries(policy.eligible)) {
+  it("transcript exclusions are complete, dated and keyed by recording id (integration-plan §0.3)", () => {
+    const exclusions = read("transcript-exclusions.json") as Record<string, Record<string, unknown>>;
+    expect(typeof exclusions === "object" && exclusions !== null && !Array.isArray(exclusions)).toBe(true);
+    for (const [id, e] of Object.entries(exclusions)) {
       expect(id).toMatch(/^[a-z0-9][a-z0-9-]*$/);
-      expect(Object.keys(e).every((k) => allowed.includes(k)), id).toBe(true);
-      expect(typeof e["model"] === "string" && e["model"].startsWith("sofer.ai/"), id).toBe(true);
-      expect(e["mode"] === null || typeof e["mode"] === "string", id).toBe(true);
-      expect(e["transcribedAt"] === null || typeof e["transcribedAt"] === "string", id).toBe(true);
-      expect(["reviewed", "high-asr"]).toContain(e["quality"]);
-      expect(typeof e["approvedBy"] === "string" && e["approvedBy"].trim() !== "", id).toBe(true);
-      expect(e["approvedAt"]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(e["allowSearch"], id).toBe(false);
-      expect(e["note"] === undefined || e["note"] === null || typeof e["note"] === "string", id).toBe(true);
+      expect(Object.keys(e).sort(), id).toEqual(["excludedAt", "excludedBy", "reason"]);
+      expect(typeof e["reason"] === "string" && e["reason"].trim() !== "", id).toBe(true);
+      expect(typeof e["excludedBy"] === "string" && e["excludedBy"].trim() !== "", id).toBe(true);
+      expect(e["excludedAt"]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 

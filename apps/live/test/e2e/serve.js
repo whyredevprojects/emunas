@@ -9,7 +9,6 @@
  * `public/data/`, which the build copies into `build/client/data`, and the specs assert on fixture
  * shiurim. Set `LIVE_E2E_DATA=build` to serve the built data instead (a manual smoke run).
  *
- * `LIVE_E2E_CLIENT` serves another build (relative to apps/live; default `build/client`).
  * `LIVE_E2E_READ_ALONG=<dir>` (the read-along e2e, `playwright.read-along.config.ts`) adds a synthetic
  * fixture: `/data/transcript/<recordingId>.json` is served from `<dir>`, and a shiur file is stamped
  * `transcript.eligible` for each of its recordings that has a file there, as the data build does.
@@ -23,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 
 const appDir = resolve(fileURLToPath(new URL("../..", import.meta.url)));
-const clientDir = join(appDir, process.env["LIVE_E2E_CLIENT"] ?? join("build", "client"));
+const clientDir = join(appDir, "build", "client");
 const readAlongDir = process.env["LIVE_E2E_READ_ALONG"] ? resolve(appDir, process.env["LIVE_E2E_READ_ALONG"]) : null;
 const fixtureDir = join(appDir, "app", "data", "fixtures", "data");
 const port = Number(process.argv[2] ?? process.env["PORT"] ?? 4173);

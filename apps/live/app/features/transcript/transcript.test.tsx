@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The Transcript tab (docs/sites/transcript-view-design.md §2, §7 tests), rendered directly: the room never
- * shows it while TRANSCRIPT_VIEW is false (`transcript-room.test.tsx` covers the room with the flag
- * on). Contract, loading, strings, play from here, the pinned phrase, direction, parts, failure and
+ * The Transcript tab (docs/sites/transcript-view-design.md §2, §7 tests), rendered directly
+ * (`transcript-room.test.tsx` covers it inside the room). Contract, loading, strings, play from here, the pinned phrase, direction, parts, failure and
  * retry, follow, reduced motion. Synthetic fixture text only.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -12,7 +11,6 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TRANSCRIPT_VIEW } from "../../config/feature-flags.ts";
 import type { RoomContext } from "../listening-room/context.ts";
 import type { ShiurFile } from "../listening-room/data.ts";
 import { availableTabs } from "../listening-room/tabs.tsx";
@@ -27,9 +25,7 @@ import { configureTranscriptFetch, loadTranscripts } from "./use-transcripts.ts"
 const file = (id: string, cues: [number, number, string][], over: Partial<PublicTranscriptFile> = {}): PublicTranscriptFile => ({
   schemaVersion: 1,
   recordingId: id,
-  quality: "high-asr",
   lang: "yi",
-  version: "0123456789abcdef",
   cues,
   gaps: [],
   ...over,
@@ -127,9 +123,9 @@ describe("strings", () => {
 });
 
 describe("Transcript tab", () => {
-  it("is not offered by the room while the flag is off, even for a stamped shiur", () => {
-    expect(TRANSCRIPT_VIEW).toBe(false);
-    expect(availableTabs(roomOf(withText(tvbb, [rec0.id, rec1.id])))).not.toContain("transcript");
+  it("is offered by the room for a stamped shiur only (not approved: no stamp, no tab)", () => {
+    expect(availableTabs(roomOf(withText(tvbb, [rec0.id, rec1.id])))).toContain("transcript");
+    expect(availableTabs(roomOf(withText(tvbb, [])))).not.toContain("transcript");
   });
 
   it("fetches the stamped recordings only, then shows heading, note and paragraphs", async () => {
@@ -240,11 +236,11 @@ describe("Transcript tab", () => {
 
   it("marks a flagged gap with a muted line and a time button that plays it", async () => {
     const shiur = withText(misc01, [misc.id]);
-    serve({ [misc.id]: file(misc.id, [[0, 5, "synthetic a"], [20, 25, "synthetic b"]], { gaps: [[6, 18]], quality: "reviewed" }) });
+    serve({ [misc.id]: file(misc.id, [[0, 5, "synthetic a"], [20, 25, "synthetic b"]], { gaps: [[6, 18]] }) });
     const room = roomOf(shiur);
     render(<TranscriptTab room={room} />);
     await screen.findByText("synthetic a");
-    expect(screen.getByText(/checked by a person/)).toBeTruthy();
+    expect(screen.getByText(/not checked by a person/)).toBeTruthy();
     const gap = document.querySelector("[data-tx-gap]")!;
     expect(gap.textContent).toContain("A few words are missing here.");
     fireEvent.click(gap.querySelector("button")!);

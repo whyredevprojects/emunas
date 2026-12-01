@@ -105,7 +105,7 @@ export function makeFixture(opts: { shiur?: unknown; allow?: string[] } = {}): F
 
   writeFileSync(join(site, "verbatim-allow.json"), JSON.stringify((opts.allow ?? []).map((id) => ({ id, reason: "test", reviewedBy: "t", reviewedAt: "2026-11-15" }))));
   writeFileSync(join(site, "publish-policy.json"), JSON.stringify({ policyVersion: 1, suppress: [], allowVerbatim: [] }));
-  writeFileSync(join(site, "transcript-eligibility.json"), JSON.stringify({ policyVersion: 1, eligible: {} }));
+  writeFileSync(join(site, "transcript-exclusions.json"), "{}");
 
   return { root, transcripts, corpus, site, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }

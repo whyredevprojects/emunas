@@ -11,7 +11,7 @@ const channel = process.env["PW_CHANNEL"] ?? "chrome";
 export default defineConfig({
   testDir: "test/e2e",
   testMatch: "**/*.spec.ts",
-  // The read-along spec needs the flag-on build (playwright.read-along.config.ts).
+  // The read-along spec adds its own fixture to the server (playwright.read-along.config.ts).
   testIgnore: "**/transcript.spec.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env["CI"]),

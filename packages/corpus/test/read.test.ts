@@ -48,7 +48,7 @@ describe("allow-listed data reader", () => {
 
   it("reads only allowed policy files", () => {
     expect(readPolicyText(REAL_POLICY, "publish-policy.json")).toContain("confidence");
-    expect(() => readPolicyText(REAL_POLICY, "transcript-eligibility.json")).toThrow(ForbiddenPathError);
+    expect(() => readPolicyText(REAL_POLICY, "transcript-exclusions.json")).toThrow(ForbiddenPathError);
   });
 
   it("works on any data root (fixtures)", () => {

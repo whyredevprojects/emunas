@@ -461,7 +461,6 @@ export interface BuildSearchOptions {
    * it: null (or no folder) refuses them.
    */
   corpusDataDir?: string | null;
-  env?: Record<string, string | undefined>;
   log?: (msg: string) => void;
 }
 
@@ -511,7 +510,6 @@ export async function buildSearch(opts: BuildSearchOptions): Promise<BuildSearch
     transcriptsDir: opts.transcriptsDir,
     corpusDataDir: opts.corpusDataDir === undefined ? defaultCorpusDataDir() : opts.corpusDataDir,
     siteDir: opts.siteDir,
-    env: opts.env ?? process.env,
   });
   const guard = guardRecords(items, scanner);
   guard.findings.push(...guardSynonymTable(synonyms, scanner).findings);

@@ -8,8 +8,7 @@
  * (`scripts/transcript.ts`) fetches each part's `/transcript/<recordingId>.json` on the first open.
  * Its strings and the part list ride on `data-*` attributes.
  *
- * Renders nothing when no recording of the shiur has a file (`view` is null), so with the flag off
- * every page is as before.
+ * Renders nothing when no recording of the shiur has a file (`view` is null).
  */
 import { useT } from "../../i18n/index.ts";
 import type { Ed } from "../../lib/edition.ts";
@@ -50,7 +49,7 @@ const analyze = liveHref ? analyzeTranscriptHref(liveHref) : null;
   >
     <summary class="transcript-summary">{t("transcript.summary")}</summary>
     <div class="transcript-body">
-      <p class="transcript-note">{t(view.quality === "high-asr" ? "transcript.note.highAsr" : "transcript.note.reviewed")}</p>
+      <p class="transcript-note">{t("transcript.note")}</p>
       {analyze && (
         <p class="transcript-open"><a class="transcript-analyze" href={analyze} hreflang={ed}>{t("transcript.openInAnalyze")}</a></p>
       )}

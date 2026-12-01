@@ -134,7 +134,7 @@ export async function main(argv: string[]): Promise<number> {
         console.error((e as Error).message);
         return 1;
       }
-      // W5.2: approved public transcript files (none with the defaults; see emit.server.ts). Read
+      // W5.2: the public transcript files the gate published (see emit.server.ts). Read
       // before the emit so the shiur files can say which recordings have text.
       const transcripts = transcriptDataFiles(corpusDir);
       const files = emitLiveData(input, {
@@ -149,7 +149,7 @@ export async function main(argv: string[]): Promise<number> {
         console.error(`data:build: ${invalid.length} emitted files do not match the data contract; nothing written`);
         return 1;
       }
-      if (transcripts.size > 0) console.log(`data:build transcript view ON: ${transcripts.size} file(s)`);
+      if (transcripts.size > 0) console.log(`data:build transcripts: ${transcripts.size} file(s)`);
       const r = writeDataDir(out, new Map<string, unknown>([...files, ...transcripts]));
       const ms = Math.round(performance.now() - t0);
       console.log(

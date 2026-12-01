@@ -40,7 +40,7 @@ function withVersion(v: Version | null): Fixture {
 function postFindings(f: Fixture): string[] {
   const d = join(f.root, "dist");
   writeFile(join(d, "en", "shiur", SHIUR, "index.html"), `<!doctype html><html><body><p>${RUN}</p></body></html>`);
-  const s = createLeakScanner({ corpusDir: f.corpus, transcriptsDir: f.transcripts, siteDir: f.site, env: {}, baseDir: f.root });
+  const s = createLeakScanner({ corpusDir: f.corpus, transcriptsDir: f.transcripts, siteDir: f.site, baseDir: f.root });
   s.scanPaths([d]);
   return s.result().findings.map((x) => x.kind);
 }

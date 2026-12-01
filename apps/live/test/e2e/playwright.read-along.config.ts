@@ -1,11 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * The read-along e2e (`transcript.spec.ts`; docs/sites/transcript-view-design.md §7): a Live build
- * made with EMUNAS_TRANSCRIPT_VIEW=on into `build/flag-on`, served with the contract fixtures plus the
- * synthetic read-along fixture (`read-along/`). Run from apps/live:
+ * The read-along e2e (`transcript.spec.ts`; docs/sites/transcript-view-design.md §7): the normal Live
+ * build (`build/client`), served with the contract fixtures plus the synthetic read-along fixture
+ * (`read-along/`), which stamps the shiur files it covers. A config of its own because that fixture
+ * changes the tab list of those shiurim for every other spec. Run from apps/live:
  *
- *   npm run test:e2e:read-along
+ *   npm run test:e2e:read-along            (builds first)
+ *   npx playwright test -c test/e2e/playwright.read-along.config.ts   (on an existing build; CI)
  *
  * Desktop and phone, system Chrome by default (`PW_CHANNEL=chromium` for Playwright's Chromium).
  */
@@ -29,7 +31,7 @@ export default defineConfig({
   webServer: {
     command: `node serve.js ${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,
-    env: { LIVE_E2E_CLIENT: "build/flag-on/client", LIVE_E2E_READ_ALONG: "test/e2e/read-along" },
+    env: { LIVE_E2E_READ_ALONG: "test/e2e/read-along" },
     reuseExistingServer: false,
   },
 });

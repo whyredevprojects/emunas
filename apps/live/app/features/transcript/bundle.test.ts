@@ -1,32 +1,42 @@
 /**
- * W5.2: TRANSCRIPT_VIEW is a build-time literal and the transcript feature is used only behind it,
- * so the bundler drops it from the client when the flag is off (the default) and keeps it when the
- * build runs with EMUNAS_TRANSCRIPT_VIEW=on. Bundles the listening room's tabs module with Vite (the
- * same `define` and plugin as vite.config.ts; packages external, so only app code is in the output).
+ * W5.2 page weight: the Transcript tab is part of every Analyze build. Bundles the listening room's
+ * tabs module with Vite (packages external, so only app code is in the output) and checks that the
+ * view is one lazy chunk within its budget and that the room itself carries only the tab's
+ * descriptor, strings and loading line. The room's share is measured against the same bundle with
+ * `panel.ts` emptied (a measurement only; the app build has no such variant).
  */
 import { dirname, join } from "node:path";
 import { brotliCompressSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { build, type Rolldown } from "vite";
+import { build, type Plugin, type Rolldown } from "vite";
 import { describe, expect, it } from "vitest";
-import { transcriptViewDefine, transcriptViewPlugin } from "../../config/feature-flags.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appDir = join(here, "..", "..", "..");
 const entry = join(here, "..", "listening-room", "tabs.tsx");
+const PANEL = /[\\/]app[\\/]features[\\/]transcript[\\/]panel\.ts$/;
+
+/** For the baseline only: `panel.ts` as a tab that is never listed, so none of the feature is bundled. */
+const withoutPanel: Plugin = {
+  name: "measure-without-transcript-panel",
+  enforce: "pre",
+  load(id) {
+    if (!PANEL.test(id.split("?")[0]!)) return null;
+    return 'export const transcriptPanel = { tab: "transcript", has: () => false, label: () => "", Panel: () => null };\n';
+  },
+};
 
 /**
  * The minified entry chunk, the chunks it imports statically (what the room loads), and the chunks it
  * imports dynamically with their own static imports not already in the room (what a lazy load adds).
  */
-async function bundle(env: Record<string, string | undefined>): Promise<{ entry: string; room: string; lazy: string[] }> {
+async function bundle(baseline: boolean): Promise<{ entry: string; room: string; lazy: string[] }> {
   const out = await build({
     configFile: false,
     logLevel: "silent",
     mode: "production",
     root: appDir,
-    define: transcriptViewDefine(env),
-    plugins: [transcriptViewPlugin(env)],
+    plugins: baseline ? [withoutPanel] : [],
     // The production JSX runtime, as in the app build (vitest runs with NODE_ENV=test).
     oxc: { jsx: { runtime: "automatic", development: false } },
     build: {
@@ -55,26 +65,18 @@ async function bundle(env: Record<string, string | undefined>): Promise<{ entry:
 }
 
 describe("transcript feature in the client bundle", () => {
-  it("is absent with the default flag", async () => {
-    const { entry, lazy } = await bundle({});
-    expect(entry).toContain("tab.related"); // the tabs module itself is there
-    // Checked by the feature's markers (its string keys, data attributes and file path), not by the
-    // word "transcript": the feature's label uses it, and the shiur files' `transcript` descriptor
-    // (in the data fixtures the tabs module can load) is not part of the feature.
-    for (const c of lazy) for (const marker of ["tx.tab", "tx.heading", "data-transcript-tab", "/data/transcript/", "data-cue"]) expect(c).not.toContain(marker);
-    for (const marker of ["tx.tab", "tx.heading", "/data/transcript/"]) expect(entry).not.toContain(marker);
-  }, 120_000);
-
-  it("with EMUNAS_TRANSCRIPT_VIEW=on: the view is a lazy chunk of at most 5 KB brotli; the room grows by little", async () => {
-    const off = await bundle({});
-    const on = await bundle({ EMUNAS_TRANSCRIPT_VIEW: "on" });
+  it("the view is a lazy chunk of at most 5 KB brotli; the room grows by at most 2 KB", async () => {
+    const without = await bundle(true);
+    const room = await bundle(false);
     const br = (code: string) => brotliCompressSync(code).length;
     // The room holds the descriptor, the strings and the loading line only.
-    for (const marker of ["tx.tab", "tx.heading", "data-transcript-tab"]) expect(on.room).toContain(marker);
-    expect(on.room).not.toContain("data-cue");
-    expect(br(on.room) - br(off.room)).toBeLessThanOrEqual(2 * 1024);
-    const view = on.lazy.filter((c) => c.includes("data-cue"));
+    for (const marker of ["tx.tab", "tx.heading", "data-transcript-tab"]) expect(room.room).toContain(marker);
+    expect(room.room).not.toContain("data-cue");
+    const growth = br(room.room) - br(without.room);
+    const view = room.lazy.filter((c) => c.includes("data-cue"));
     expect(view).toHaveLength(1);
+    console.log(`[transcript bundle] room +${growth} B brotli, view chunk ${br(view[0]!)} B brotli`);
+    expect(growth).toBeLessThanOrEqual(2 * 1024);
     expect(br(view[0]!)).toBeLessThanOrEqual(5 * 1024);
   }, 120_000);
 });

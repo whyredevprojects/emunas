@@ -29,9 +29,8 @@ export const shiurEn = {
   "report.body": "Shiur: {id}\nPage: {url}\n\nWhat is wrong:\n",
 
   "transcript.summary": "Transcript",
-  "transcript.note.highAsr":
+  "transcript.note":
     "A machine transcript of the recording, not checked by a person. It may contain mistakes, and the times are approximate.",
-  "transcript.note.reviewed": "A transcript of the recording, checked by a person. The times are approximate.",
   "transcript.openInAnalyze": "Open the transcript in Analyze",
   "transcript.gap": "A few words are missing here.",
   "transcript.part": "Part {n}",
@@ -59,9 +58,8 @@ export const shiurYi: MessageTable<ShiurKey> = {
   "report.body": "שיעור: {id}\nבלאט: {url}\n\nוואס איז נישט ריכטיג:\n",
 
   "transcript.summary": "תמלול",
-  "transcript.note.highAsr":
+  "transcript.note":
     "א תמלול פון דער רעקארדירונג, געמאכט דורך א מאשין און נישט איבערגעקוקט דורך א מענטש. עס קענען זיין טעותים, און די צייטן זענען בערך.",
-  "transcript.note.reviewed": "א תמלול פון דער רעקארדירונג, איבערגעקוקט דורך א מענטש. די צייטן זענען בערך.",
   "transcript.openInAnalyze": "עפענען דעם תמלול אין עיון",
   "transcript.gap": "דא פעלן עטליכע ווערטער.",
   "transcript.part": "טייל {n}",
@@ -87,8 +85,7 @@ export const shiurHe: MessageTable<ShiurKey> = {
   "report.body": "שיעור: {id}\nדף: {url}\n\nמה אינו נכון:\n",
 
   "transcript.summary": "תמלול",
-  "transcript.note.highAsr": "תמלול ממוחשב של ההקלטה, שלא נבדק בידי אדם. ייתכנו בו טעויות, והזמנים מקורבים.",
-  "transcript.note.reviewed": "תמלול של ההקלטה, שנבדק בידי אדם. הזמנים מקורבים.",
+  "transcript.note": "תמלול ממוחשב של ההקלטה, שלא נבדק בידי אדם. ייתכנו בו טעויות, והזמנים מקורבים.",
   "transcript.openInAnalyze": "פתיחת התמלול בעיון",
   "transcript.gap": "כאן חסרות כמה מילים.",
   "transcript.part": "חלק {n}",

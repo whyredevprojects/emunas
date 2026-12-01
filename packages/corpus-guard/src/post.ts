@@ -38,7 +38,7 @@ import { layerFileOf, layerFileUnits, pathKey, type CorpusUnit } from "./layer.t
 import { findKeysInText, findSubstrings, isForbiddenKey } from "./rules.ts";
 import { NO_RUN, mergeScans, type ScanResult, type VerbatimMatcher } from "./verbatim.ts";
 import { findMetaComments, isMetaCommentAllowed, type CompiledAllow } from "./meta-comment.ts";
-import { NO_TRANSCRIPTS, checkTranscriptFile, type TranscriptEligibility, type TranscriptRejection } from "./eligible.ts";
+import { NO_TRANSCRIPTS, checkTranscriptFile, type TranscriptSources, type TranscriptRejection } from "./eligible.ts";
 
 export type Finding =
   | { kind: "key"; source: string; key: string; field?: string; count: number }
@@ -106,7 +106,7 @@ export interface ScannerOptions {
   /** Item ids a person accepted (verbatim-allow.json + publish-policy allowVerbatim). */
   allow?: ReadonlySet<string>;
   /** Which `/transcript/<id>.json` files may ship (eligible.ts; default: none). */
-  transcripts?: TranscriptEligibility;
+  transcripts?: TranscriptSources;
   /** Paths in findings are shown relative to this directory. */
   baseDir?: string;
   /** Display-field sets and ASR variants; without them the alias checks are off. */
@@ -182,7 +182,7 @@ export class LeakScanner {
   /** Corpus-layer units waiting for the grouped member scan. */
   private pending: { unit: CorpusUnit; source: string }[] = [];
   private readonly allow: ReadonlySet<string>;
-  private readonly transcripts: TranscriptEligibility;
+  private readonly transcripts: TranscriptSources;
   private readonly baseDir: string;
   private readonly metaCommentAllow: readonly CompiledAllow[];
 
@@ -630,8 +630,8 @@ export class LeakScanner {
     const source = relative(this.baseDir, file).split(sep).join("/") || basename(file);
     const tid = transcriptFileId(file);
     if (tid !== null) {
-      // Accepted only for an eligible id with the gate's exact public shape and identity version
-      // (eligible.ts); never scanned as ordinary text, since it is the approved transcript itself.
+      // Accepted only when it equals the gate's projection of a Sofer.ai source that is not
+      // excluded (eligible.ts); never scanned as ordinary text, since it is the transcript itself.
       let reason: TranscriptRejection | "unreadable" | null;
       try {
         reason = checkTranscriptFile(tid, readFileSync(file, "utf8"), this.transcripts);

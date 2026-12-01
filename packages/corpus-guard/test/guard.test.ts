@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { main } from "../src/cli.ts";
-import { createLeakScanner, transcriptIdentityVersion } from "../src/index.ts";
+import { createLeakScanner, publicProjection } from "../src/index.ts";
 import { runPrePass } from "../src/pre.ts";
 import { readVerbatimAllow } from "../src/policy.ts";
 import { checkBudgets } from "../src/budgets.ts";
@@ -114,8 +114,8 @@ describe("pre-pass", () => {
 });
 
 describe("post-pass", () => {
-  function scanner(f: Fixture, env: Record<string, string> = {}) {
-    return createLeakScanner({ corpusDir: f.corpus, transcriptsDir: f.transcripts, siteDir: f.site, env, baseDir: f.root });
+  function scanner(f: Fixture) {
+    return createLeakScanner({ corpusDir: f.corpus, transcriptsDir: f.transcripts, siteDir: f.site, baseDir: f.root });
   }
 
   function dist(f: Fixture): string {
@@ -225,26 +225,29 @@ describe("post-pass", () => {
     expect(s.result().findings.map((f) => f.kind)).toEqual(["verbatim"]);
   });
 
-  it("transcript files are rejected unless eligible and the flag is on", () => {
+  it("a transcript file is accepted only as the gate's projection of a Sofer.ai source that is not excluded", () => {
     fx = makeFixture();
-    // Identity of the fixture transcript (fixtures.ts): model "sofer.ai/m", mode null, transcribedAt null.
-    const identity = { model: "sofer.ai/m", mode: null, transcribedAt: null };
-    const entry = { ...identity, quality: "reviewed", approvedBy: "t", approvedAt: "2026-11-15", allowSearch: false };
-    writeFile(join(fx.site, "transcript-eligibility.json"), JSON.stringify({ policyVersion: 1, eligible: { [REC]: entry } }));
     const d = join(fx.root, "dist7");
-    const body = { schemaVersion: 1, recordingId: REC, quality: "reviewed", lang: null, version: transcriptIdentityVersion(identity), cues: [[0, 1, RUN22]], gaps: [] };
-    writeFile(join(d, "transcript", `${REC}.json`), JSON.stringify(body));
+    const good = publicProjection(fx.transcripts, REC)!;
+    expect(good.cues.length).toBeGreaterThan(0);
+    writeFile(join(d, "transcript", `${REC}.json`), JSON.stringify(good));
     writeFile(join(d, "transcript", "yi-test-rec-02.json"), JSON.stringify({ segments: [] }));
+    writeFile(join(d, "transcript", "yi-unknown-rec.json"), JSON.stringify({ ...good, recordingId: "yi-unknown-rec" }));
 
-    const off = scanner(fx);
-    off.scanPaths([d]);
-    expect(off.result().findings.map((f) => (f.kind === "transcript-file" ? f.recordingId : f.kind)).sort()).toEqual([REC, "yi-test-rec-02"]);
-
-    const on = scanner(fx, { EMUNAS_TRANSCRIPT_VIEW: "on" });
-    on.scanPaths([d]);
-    const r = on.result();
-    expect(r.findings.map((f) => (f.kind === "transcript-file" ? f.recordingId : f.kind))).toEqual(["yi-test-rec-02"]);
+    const s = scanner(fx);
+    s.scanPaths([d]);
+    const r = s.result();
+    expect(r.findings.map((f) => (f.kind === "transcript-file" ? `${f.recordingId}:${f.reason}` : f.kind)).sort()).toEqual([
+      "yi-test-rec-02:bad-shape",
+      "yi-unknown-rec:not-eligible",
+    ]);
     expect(r.counts.transcriptFilesAllowed).toBe(1);
+
+    // Excluded: the same file is now a finding.
+    writeFile(join(fx.site, "transcript-exclusions.json"), JSON.stringify({ [REC]: { reason: "t", excludedBy: "t", excludedAt: "2026-11-15" } }));
+    const ex = scanner(fx);
+    ex.scanPaths([join(d, "transcript", `${REC}.json`)]);
+    expect(ex.result().findings.map((f) => (f.kind === "transcript-file" ? f.reason : f.kind))).toEqual(["excluded"]);
   });
 
   it("CLI exits non-zero on findings and its report holds no transcript text", () => {

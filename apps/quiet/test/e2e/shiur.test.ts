@@ -240,7 +240,7 @@ function walk(dir: string): string[] {
 }
 
 describe("build output", () => {
-  it("has a page per shiur and edition, within the size budget, with no transcript UI", () => {
+  it("has a page per shiur and edition, within the size budget, with no transcript UI without a published transcript", () => {
     const index = JSON.parse(readFileSync(join(corpusDir, "index.json"), "utf8")) as { shiurim: { id: string }[] };
     for (const ed of EDS) {
       for (const { id } of index.shiurim) {
@@ -251,8 +251,8 @@ describe("build output", () => {
         expect(brotliCompressSync(html).length, file).toBeLessThanOrEqual(30 * 1024);
       }
     }
-    // The default build has no transcript feature: no disclosure, no file path, no files (checked by
-    // its markers, not by the word, which the feature's own label and class names use).
+    // The mini corpus has no Sofer.ai transcript, so nothing is published: no disclosure, no file path,
+    // no files (checked by the feature's markers, not by the word, which its label and class names use).
     expect(existsSync(join(outDir, "transcript"))).toBe(false);
     for (const f of walk(outDir).filter((x) => /\.(html|js|css)$/.test(x))) {
       const text = readFileSync(f, "utf8");

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The Transcript tab inside the listening room with TRANSCRIPT_VIEW on (mocked here; the build-time literal
- * is false in unit tests): the tab is listed from the shiur file's stamp with no fetch, the file is
+ * The Transcript tab inside the listening room: the tab is listed from the shiur file's stamp with no fetch, the file is
  * fetched when the tab is first selected, `?tab=transcript` opens it (and scrolls the tab list up),
  * and a shiur without text shows no tab, fetches nothing and drops the parameter. Synthetic text only.
  */
@@ -18,17 +17,13 @@ import { clone, fixtureFetch, tvbb } from "../listening-room/test-fixtures.ts";
 import type { PublicTranscriptFile } from "./contract.ts";
 import { configureTranscriptFetch } from "./use-transcripts.ts";
 
-vi.mock("../../config/feature-flags.ts", () => ({ TRANSCRIPT_VIEW: true, transcriptViewDefine: () => ({}) }));
-
 const rec1 = tvbb.recordings[1]!;
 const stamped: ShiurFile = clone(tvbb);
 for (const r of stamped.recordings) r.transcript = { eligible: r.id === rec1.id };
 const body: PublicTranscriptFile = {
   schemaVersion: 1,
   recordingId: rec1.id,
-  quality: "high-asr",
   lang: "yi",
-  version: "0123456789abcdef",
   cues: [[0, 4, "synthetic room phrase"]],
   gaps: [],
 };
@@ -93,7 +88,7 @@ async function openAt(path: string) {
   return { router, ...utils };
 }
 
-describe("Transcript tab in the room (flag on)", () => {
+describe("Transcript tab in the room", () => {
   it("is listed at once from the shiur file, fetched only when first selected", async () => {
     const { router } = await openAt(`/en/s/${tvbb.id}`);
     const names = within(screen.getByRole("tablist")).getAllByRole("tab").map((t) => t.textContent);

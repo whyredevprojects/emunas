@@ -3,33 +3,26 @@
 Human-edited policy files read by the site build (`@emunas/corpus`, `@emunas/corpus-guard`).
 Every change here is reviewed in a pull request. See `docs/sites/integration-plan.md` §0, §1.4 (C7, C8, C11, C17), §4 and §6.
 
-## transcript-eligibility.json
+## transcript-exclusions.json
 
-Lists the recordings whose Sofer.ai text may be shown in the read-along view
-(`docs/sites/transcript-view-design.md`). It currently holds three `high-asr` entries for the
-staging preview (§8 there). With the flag off, which is the production default, neither the gate nor
-the guard reads this file, so the entries change nothing there.
-
-A transcript view for a recording needs **both** an entry here **and** the build flag
-`EMUNAS_TRANSCRIPT_VIEW=on` (default off). Entries are keyed by `recordingId`:
+The read-along view (`docs/sites/transcript-view-design.md`) shows the transcript of every
+in-scope recording whose pipeline transcript (the `transcripts` folder of `data/`) is a Sofer.ai
+transcript (`model` starts with `sofer.ai/`). There is no flag and no per-recording approval.
+Whisper and every other model are never shown. This file is the opt-out for a specific bad transcript. It ships empty
+(`{}`); entries are keyed by `recordingId`:
 
 ```json
 {
-  "model": "…", "mode": "…", "transcribedAt": "…",
-  "quality": "reviewed",
-  "approvedBy": "…", "approvedAt": "YYYY-MM-DD",
-  "allowSearch": false,
-  "note": "…"
+  "<recordingId>": { "reason": "…", "excludedBy": "…", "excludedAt": "YYYY-MM-DD" }
 }
 ```
 
-`model`, `mode` and `transcribedAt` must equal the compact transcript's top-level fields, so a
-re-transcription voids the approval (`packages/corpus/test/transcript-gate.test.ts` fails until the
-entry is updated or removed). `model` must start with `sofer.ai/`: Whisper text is never eligible.
-`quality` is `"reviewed"` (checked by a person) or `"high-asr"` (Sofer.ai output nobody has
-proofread); it picks the note shown above the text. `allowSearch` stays `false` (owner decision O1).
-Only `packages/corpus/src/transcript-gate.ts` reads this together with the transcript. How to
-approve a recording: `docs/sites/ops-runbook.md`.
+All three fields are required and non-empty; an unknown field, a bad id or malformed JSON fails the
+build (a typo must not silently publish an excluded transcript). An excluded recording ships no
+transcript file and shows no transcript UI. Search over transcript text stays off (owner decision
+O1); no field here can turn it on. Only `packages/corpus/src/transcript-gate.ts` and
+`@emunas/corpus-guard` read this together with the transcripts. How to exclude a recording:
+`docs/sites/ops-runbook.md` §13.
 
 ## publish-policy.json
 

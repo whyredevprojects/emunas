@@ -4,10 +4,10 @@
  *
  * Returns the data files `transcript/<recordingId>.json` (under `public/data/`) for exactly the
  * public transcript files the transcript gate wrote to `.corpus/transcript/` and that
- * `readPublishedTranscripts` still accepts: EMUNAS_TRANSCRIPT_VIEW=on, an eligibility entry, the same
- * identity version. With the defaults the map is empty, so the data writer removes any stale
- * `transcript/` folder and the build output has none. The files are copied unchanged (the guard
- * accepts only the gate's exact shape).
+ * `readPublishedTranscripts` still accepts: the recording is not excluded and the file equals what the
+ * gate writes from the current Sofer.ai transcript. When the map is empty the data writer removes any
+ * stale `transcript/` folder and the build output has none. The files are copied unchanged (the guard
+ * accepts only the gate's exact projection).
  */
 import { readPublishedTranscripts, type PublicTranscriptFile } from "@emunas/corpus/transcript-gate";
 
@@ -20,7 +20,7 @@ export function isTranscriptDataFile(rel: string): boolean {
 
 export function transcriptDataFiles(
   corpusDir: string,
-  opts: { env?: Readonly<Record<string, string | undefined>>; eligibilityFile?: string } = {},
+  opts: { env?: Readonly<Record<string, string | undefined>>; exclusionsFile?: string; transcriptsDir?: string } = {},
 ): Map<string, PublicTranscriptFile> {
   const out = new Map<string, PublicTranscriptFile>();
   for (const [id, file] of readPublishedTranscripts(corpusDir, opts)) out.set(`transcript/${id}.json`, file);

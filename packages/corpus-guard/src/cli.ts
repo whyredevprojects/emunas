@@ -149,7 +149,6 @@ function post(args: ParsedArgs, log: (s: string) => void): number {
     corpusDataDir: corpusData,
     transcriptsDir: transcripts,
     siteDir,
-    env: process.env,
     thresholds: thresholds(args),
     baseDir: CWD,
   });

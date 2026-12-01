@@ -3,10 +3,11 @@
  * "Library placement", §5). Node only: used in page frontmatter and `getStaticPaths`, never shipped.
  *
  * Which recordings have text comes from `readPublishedTranscripts` (the gate's site-side re-check:
- * the flag, the eligibility entry and the identity version), never from `data/`. The gate finds the
- * eligibility file itself (`$EMUNAS_SITE_POLICY_DIR`, else the repo's, found from the working
- * directory), so it is right inside Astro's bundled prerender chunks too. With the flag off
- * the map is empty, so no page gets the disclosure and the endpoint has no paths.
+ * not excluded, and the file still equals the gate's projection of the current Sofer.ai transcript).
+ * The gate finds its inputs itself (`$EMUNAS_SITE_POLICY_DIR` and `$EMUNAS_DATA_DIR`, else the repo's,
+ * found from the working directory), so it is right inside Astro's bundled prerender chunks too.
+ * When nothing is published the map is empty, so no page gets the disclosure and the endpoint has
+ * no paths.
  */
 import { UI_DIR, isUiLang, type UiLang } from "@emunas/i18n";
 import type { PublicShiur } from "@emunas/corpus/public";
@@ -47,8 +48,6 @@ export interface TranscriptPart {
 
 export interface TranscriptView {
   parts: TranscriptPart[];
-  /** "high-asr" when any part is unchecked machine text: the note then says so. */
-  quality: PublicTranscriptFile["quality"];
 }
 
 function textLang(file: PublicTranscriptFile | undefined, shiurLang: UiLang): UiLang {
@@ -70,9 +69,8 @@ export function eligibleParts(
     const lang = textLang(file, shiur.lang);
     return { n: i + 1, id: r.id, offset: r.offset, has: file !== undefined, lang, dir: UI_DIR[lang] };
   });
-  const files = parts.filter((p) => p.has).map((p) => published.get(p.id)!);
-  if (files.length === 0) return null;
-  return { parts, quality: files.some((f) => f.quality === "high-asr") ? "high-asr" : "reviewed" };
+  if (!parts.some((p) => p.has)) return null;
+  return { parts };
 }
 
 /** The Analyze shiur URL opened on the Transcript tab (`…/s/<id>?tab=transcript`), keeping any query it has. */
