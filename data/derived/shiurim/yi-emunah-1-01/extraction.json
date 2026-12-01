@@ -1,0 +1,515 @@
+{
+  "shiurId": "yi-emunah-1-01",
+  "model": "opus",
+  "variant": "raw",
+  "promptVersion": "p4-v4",
+  "summary": {
+    "oneLiner": {
+      "en": "The Mashgiach explains why emunah, the first of the mitzvos of the heart, is the foundation on which all the mitzvos stand.",
+      "yi": "דער משגיח ערקלערט פארוואס אמונה, די ערשטע פון די מצוות התלויות בלב, איז דער יסוד וואס אלע מצוות שטייען אויף אים."
+    },
+    "abstract": {
+      "en": "The Mashgiach recalls that his weekly shiurim on the reasons for the mitzvos followed the Sefer Charedim, which orders the mitzvos by the limbs of the body and opens with the heart and the mitzvah of emunah. Each of the 248 limbs and 365 sinews corresponds to a mitzvah, and a person rises at techiyas hameisim with the limbs whose mitzvos he fulfilled; without emunah, a mitzvah of the heart, there is no rising at all. Torah is the soul's food in Gan Eden and the mitzvos its garments, which is what Yaakov asked for. A missing mitzvah brings a gilgul, and in galus the mitzvos one cannot do are fulfilled through thought and speech. He then brings the dispute of the Rambam and the Ramban whether emunah is counted among the 613, explains the Ramban with the mashal of a basement, and asks why 'Anochi' is not a command and why it mentions the Exodus.",
+      "yi": "דער משגיח דערציילט אז זיינע וועכנטליכע שיעורים אויף טעמי המצוות זענען געגאנגען לויט'ן ספר חרדים, וואס שטעלט אוועק די מצוות לויט די איברים פון א מענטש, און הייבט אן מיט'ן לב און מיט דער מצוה פון אמונה. יעדער פון די רמ\"ח איברים און שס\"ה גידים איז קעגן א מצוה, און א מענטש שטייט אויף תחיית המתים מיט די איברים וואס ער האט מקיים געווען זייערע מצוות; אן אמונה, וואס איז תלוי בלב, שטייט מען בכלל נישט אויף. די תורה איז די שפייז פון דער נשמה אין גן עדן און די מצוות זענען אירע מלבושים, און דאס האט יעקב אבינו געבעטן. ווער ס'פעלט אים א מצוה קומט צוריק אלס גלגול, און אין גלות איז מען מקיים די מצוות וואס מ'קען נישט טאן מיט מחשבה און דיבור. דערנאך ברענגט ער די מחלוקת פונעם רמב\"ם און רמב\"ן צי אמונה איז גערעכנט צווישן די תרי\"ג מצוות, ערקלערט דעם רמב\"ן מיט א משל פון א קעלער, און פרעגט פארוואס \"אנכי\" איז נישט געזאגט אלס א ציווי און פארוואס עס דערמאנט יציאת מצרים."
+    },
+    "keyPoints": [
+      {
+        "text": {
+          "en": "The Sefer Charedim orders the mitzvos by the limbs of the body, and the first and most important limb is the heart, whose foremost mitzvah is emunah.",
+          "yi": "דער ספר חרדים שטעלט אוועק די מצוות לויט די איברים, און דער ערשטער און וויכטיגסטער איבר איז דער לב, וואס זיין הויפט מצוה איז אמונה."
+        },
+        "evidence": { "segs": [8, 10, 11, 12, 13], "confidence": 0.95 }
+      },
+      {
+        "text": {
+          "en": "A person rises at techiyas hameisim with each limb whose mitzvah he fulfilled, and a Jew without emunah does not rise at all, since emunah belongs to the heart.",
+          "yi": "א מענטש שטייט אויף תחיית המתים מיט יעדן איבר וואס ער האט מקיים געווען זיין מצוה, און א איד אן אמונה שטייט בכלל נישט אויף, ווייל אמונה איז שייך צום לב."
+        },
+        "evidence": { "segs": [23, 24, 27, 28], "confidence": 0.95 }
+      },
+      {
+        "text": {
+          "en": "Torah is the soul's food in Gan Eden and the mitzvos are its garments.",
+          "yi": "די תורה איז די שפייז פון דער נשמה אין גן עדן, און די מצוות זענען אירע מלבושים."
+        },
+        "evidence": { "segs": [41, 42, 43, 44], "confidence": 0.95 }
+      },
+      {
+        "text": {
+          "en": "Mitzvos that cannot be done in galus are fulfilled through thought and speech, by learning about them, and this is counted as if they were done in deed.",
+          "yi": "די מצוות וואס מ'קען נישט טאן אין גלות איז מען מקיים מיט מחשבה און דיבור, דורך לערנען וועגן זיי, און דאס ווערט גערעכנט גלייך ווי מ'וואלט זיי געטון במעשה."
+        },
+        "evidence": { "segs": [61, 62, 63, 64], "confidence": 0.9 }
+      },
+      {
+        "text": {
+          "en": "The Rambam counts emunah among the 613 mitzvos, while the Ramban holds it is not counted because it is the foundation of all the mitzvos.",
+          "yi": "דער רמב\"ם רעכנט אמונה צווישן די תרי\"ג מצוות, און דער רמב\"ן האלט אז מ'רעכנט עס נישט ווייל עס איז דער יסוד פון אלע מצוות."
+        },
+        "evidence": { "segs": [80, 82, 100, 108], "confidence": 0.95 }
+      },
+      {
+        "text": {
+          "en": "Every mitzvah in the Torah is given as a command, but 'Anochi Hashem Elokecha' is a statement in which Hashem reveals Himself.",
+          "yi": "יעדע מצוה אין דער תורה איז געזאגט בלשון ציווי, אבער \"אנכי ה' אלהיך\" איז א הכרזה וואו דער אייבערשטער אנטפלעקט זיך."
+        },
+        "evidence": { "segs": [115, 123, 132, 135, 136], "confidence": 0.9 }
+      },
+      {
+        "text": {
+          "en": "Emunah is built on yetzias Mitzrayim, where the whole Jewish people saw Hashem control nature, and the ten makkos stood against the ten utterances of creation.",
+          "yi": "אמונה איז געבויט אויף יציאת מצרים, וואו גאנץ כלל ישראל האט געזען ווי דער רבונו של עולם פירט די טבע, און די צען מכות זענען געווען קעגן די עשרה מאמרות."
+        },
+        "evidence": { "segs": [141, 142, 143, 148, 149], "confidence": 0.9 }
+      }
+    ]
+  },
+  "sections": [
+    {
+      "recordingId": "y-sets-emunah-01-a-emunah-yiddish",
+      "startSeg": 0,
+      "endSeg": 28,
+      "title": {
+        "en": "The Sefer Charedim's order and the mitzvah of emunah",
+        "yi": "דער סדר פונעם ספר חרדים און די מצוה פון אמונה"
+      },
+      "summary": {
+        "en": "The Mashgiach explains that the Sefer Charedim orders the mitzvos by the limbs, beginning with the heart and emunah. Each limb rises at techiyas hameisim through its mitzvah, and without emunah a person cannot rise at all.",
+        "yi": "דער משגיח ערקלערט אז דער ספר חרדים שטעלט אוועק די מצוות לויט די איברים, אנהייבנדיג מיט'ן לב און מיט אמונה. יעדער איבר שטייט אויף תחיית המתים דורך זיין מצוה, און אן אמונה קען מען בכלל נישט אויפשטיין."
+      },
+      "kind": "intro",
+      "catalogTopicIdx": [0],
+      "subsections": []
+    },
+    {
+      "recordingId": "y-sets-emunah-01-a-emunah-yiddish",
+      "startSeg": 29,
+      "endSeg": 55,
+      "title": {
+        "en": "Torah as food, mitzvos as garments",
+        "yi": "תורה איז שפייז, מצוות זענען מלבושים"
+      },
+      "summary": {
+        "en": "The Mashgiach explains Yaakov's request for bread and clothing: Torah is the soul's food in Gan Eden and the mitzvos are its garments. A mitzvah left unfulfilled brings a gilgul, but a mitzvah done even once completes it.",
+        "yi": "דער משגיח טייטשט יעקב אבינו'ס בקשה אויף לחם און בגד: די תורה איז די שפייז פון דער נשמה אין גן עדן און די מצוות זענען אירע מלבושים. א מצוה וואס מ'האט נישט מקיים געווען ברענגט א גלגול, אבער אפילו איינמאל מקיים געווען איז שוין די השלמה."
+      },
+      "kind": "main",
+      "catalogTopicIdx": [],
+      "subsections": []
+    },
+    {
+      "recordingId": "y-sets-emunah-01-a-emunah-yiddish",
+      "startSeg": 56,
+      "endSeg": 78,
+      "title": {
+        "en": "Mitzvos in galus, and the plan of the shiurim",
+        "yi": "מצוות אין גלות, און דער סדר פון די שיעורים"
+      },
+      "summary": {
+        "en": "The Mashgiach explains that in galus only about 270 mitzvos can be kept, and the rest are fulfilled by thought and speech. He returns to emunah and tells how the shiurim came to dwell on this one mitzvah alone.",
+        "yi": "דער משגיח ערקלערט אז אין גלות קען מען מקיים זיין בלויז ארום צוויי הונדערט און זיבעציג מצוות, און די איבעריגע איז מען מקיים מיט מחשבה און דיבור. ער קומט צוריק צו אמונה און דערציילט ווי אזוי די שיעורים זענען געבליבן ביי דער איינער מצוה."
+      },
+      "kind": "main",
+      "catalogTopicIdx": [0],
+      "subsections": []
+    },
+    {
+      "recordingId": "y-sets-emunah-01-a-emunah-yiddish",
+      "startSeg": 79,
+      "endSeg": 112,
+      "title": {
+        "en": "Rambam and Ramban: emunah as the foundation",
+        "yi": "רמב\"ם און רמב\"ן: אמונה אלס יסוד"
+      },
+      "summary": {
+        "en": "The Mashgiach brings the Rambam, who counts emunah as a mitzvah, and the Ramban, who does not, along with the Gemara that Chavakuk founded all the mitzvos on emunah. He explains the Ramban with the mashal of a basement that is not a room but carries the whole building.",
+        "yi": "דער משגיח ברענגט דעם רמב\"ם, וואס רעכנט אמונה אלס א מצוה, און דעם רמב\"ן וואס רעכנט עס נישט, מיט דער גמרא אז חבקוק האט אוועקגעשטעלט אלע מצוות אויף אמונה. ער ערקלערט דעם רמב\"ן מיט א משל פון א קעלער, וואס איז נישט קיין צימער נאר דער יסוד פונעם גאנצן בנין."
+      },
+      "kind": "main",
+      "catalogTopicIdx": [0],
+      "subsections": []
+    },
+    {
+      "recordingId": "y-sets-emunah-01-a-emunah-yiddish",
+      "startSeg": 113,
+      "endSeg": 155,
+      "title": {
+        "en": "Anochi is a statement, and yetzias Mitzrayim",
+        "yi": "\"אנכי\" איז נישט קיין ציווי, און יציאת מצרים"
+      },
+      "summary": {
+        "en": "The Mashgiach shows that every mitzvah, even love and fear of Hashem, is given as a command, while 'Anochi' is a statement. He asks why the mitzvah of emunah is tied to yetzias Mitzrayim and begins to answer: the ten makkos showed that Hashem created the world with ten utterances.",
+        "yi": "דער משגיח ווייזט אז יעדע מצוה, אפילו אהבת ה' און יראת ה', איז געזאגט בלשון ציווי, און \"אנכי\" איז נאר א הכרזה. ער פרעגט פארוואס די מצוה פון אמונה איז תלוי אין יציאת מצרים, און הייבט אן צו ענטפערן אז די צען מכות האבן געוויזן אז דער אייבערשטער האט באשאפן די וועלט מיט עשרה מאמרות."
+      },
+      "kind": "main",
+      "catalogTopicIdx": [0],
+      "subsections": []
+    }
+  ],
+  "sources": [
+    {
+      "heardAs": "דער ספר החרדים, זיין סדר איז לויט די איברים",
+      "work": "Sefer Charedim",
+      "ref": null,
+      "sefariaRef": null,
+      "resolution": "unresolved",
+      "mention": "paraphrased",
+      "evidence": { "segs": [4, 6, 8, 10, 11], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "אנכי ה' אלוהיך אשר הוצאתיך מארץ מצרים",
+      "work": "Shemos",
+      "ref": "Shemos 20:2",
+      "sefariaRef": "Exodus 20:2",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [12, 79, 134, 136], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "ונתן לי לחם לאכול ובגד ללבוש",
+      "work": "Bereishis",
+      "ref": "Bereishis 28:20",
+      "sefariaRef": "Genesis 28:20",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [31, 37], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "ואוהב גר לתת לו לחם ושמלה",
+      "work": "Devarim",
+      "ref": "Devarim 10:18",
+      "sefariaRef": "Deuteronomy 10:18",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [33, 34], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "עס שטייט אין מדרש, רש\"י ברענגט א שטיקל פון א מדרש",
+      "work": "Midrash",
+      "ref": null,
+      "sefariaRef": null,
+      "resolution": "unresolved",
+      "mention": "paraphrased",
+      "evidence": { "segs": [35, 36, 37], "confidence": 0.9 }
+    },
+    {
+      "heardAs": "דער חפץ חיים ברענגט דאס אין זיין ספר המצוות",
+      "work": "Sefer HaMitzvos HaKatzar",
+      "ref": null,
+      "sefariaRef": null,
+      "resolution": "unresolved",
+      "mention": "paraphrased",
+      "evidence": { "segs": [58, 59], "confidence": 0.85 }
+    },
+    {
+      "heardAs": "דער רמב\"ם רעכנט דאס אלס די מצוה פון גלויבן",
+      "work": "Rambam, Sefer HaMitzvos",
+      "ref": "Sefer HaMitzvos, Positive Commandment 1",
+      "sefariaRef": null,
+      "resolution": "inferred",
+      "mention": "paraphrased",
+      "evidence": { "segs": [80, 100], "confidence": 0.9 }
+    },
+    {
+      "heardAs": "דער רמב\"ן, רבנו משה בן נחמן, קריגט זיך אויפ'ן רמב\"ם",
+      "work": "Ramban's glosses on Sefer HaMitzvos",
+      "ref": "Ramban's glosses on Sefer HaMitzvos, Positive Commandment 1",
+      "sefariaRef": null,
+      "resolution": "inferred",
+      "mention": "paraphrased",
+      "evidence": { "segs": [81, 82, 100, 108], "confidence": 0.85 }
+    },
+    {
+      "heardAs": "די גמרא זאגט מכות אז תרי\"ג מצוות ניתנו למשה רבינו בסיני",
+      "work": "Gemara Makkos",
+      "ref": "Makkos 23b-24a",
+      "sefariaRef": null,
+      "resolution": "inferred",
+      "mention": "paraphrased",
+      "evidence": { "segs": [83, 84, 85, 93], "confidence": 0.9 }
+    },
+    {
+      "heardAs": "וצדיק באמונתו יחיה",
+      "work": "Chavakuk",
+      "ref": "Chavakuk 2:4",
+      "sefariaRef": "Habakkuk 2:4",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [86, 87, 93], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "דעם סמ\"ג",
+      "work": "Sefer Mitzvos Gadol",
+      "ref": null,
+      "sefariaRef": null,
+      "resolution": "unresolved",
+      "mention": "alluded",
+      "evidence": { "segs": [97], "confidence": 0.9 }
+    },
+    {
+      "heardAs": "זכור את יום השבת לקדשו",
+      "work": "Shemos",
+      "ref": "Shemos 20:8",
+      "sefariaRef": "Exodus 20:8",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [117], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "לא תאכל כל תועבה",
+      "work": "Devarim",
+      "ref": "Devarim 14:3",
+      "sefariaRef": "Deuteronomy 14:3",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [121, 122], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "ואהבת את ה'",
+      "work": "Devarim",
+      "ref": "Devarim 6:5",
+      "sefariaRef": "Deuteronomy 6:5",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [125, 131], "confidence": 0.95 }
+    },
+    {
+      "heardAs": "את ה' אלהיך תירא",
+      "work": "Devarim",
+      "ref": "Devarim 6:13",
+      "sefariaRef": null,
+      "resolution": "inferred",
+      "mention": "quoted",
+      "evidence": { "segs": [131], "confidence": 0.9 }
+    },
+    {
+      "heardAs": "דער זוהר הקדוש זאגט מער וועגן דעם ביי וישמע יתרו",
+      "work": "Zohar",
+      "ref": null,
+      "sefariaRef": null,
+      "resolution": "unresolved",
+      "mention": "alluded",
+      "evidence": { "segs": [142], "confidence": 0.85 }
+    },
+    {
+      "heardAs": "עשרה מאמרות נברא העולם",
+      "work": "Pirkei Avos",
+      "ref": "Avos 5:1",
+      "sefariaRef": "Pirkei Avot 5:1",
+      "resolution": "resolved",
+      "mention": "quoted",
+      "evidence": { "segs": [144], "confidence": 0.9 }
+    },
+    {
+      "heardAs": "די גמרא זאגט בראשית נמי מאמר הוא",
+      "work": "Gemara",
+      "ref": "Rosh Hashanah 32a",
+      "sefariaRef": null,
+      "resolution": "inferred",
+      "mention": "quoted",
+      "evidence": { "segs": [146, 152, 153], "confidence": 0.8 }
+    },
+    {
+      "heardAs": "מדרש זאגט ויאמר אלקים יהי אור איז דער ערשטער מאמר",
+      "work": "Midrash",
+      "ref": null,
+      "sefariaRef": null,
+      "resolution": "unresolved",
+      "mention": "paraphrased",
+      "evidence": { "segs": [151, 152], "confidence": 0.85 }
+    }
+  ],
+  "insights": [
+    {
+      "text": {
+        "en": "The body that rises at techiyas hameisim will be sustained by the holiness of its limbs, not by their physical matter, and each limb gains that holiness through its own mitzvah.",
+        "yi": "דער גוף וואס וועט אויפשטיין תחיית המתים וועט זיך שפייזן פון דער קדושה פון די איברים, נישט פון זייער גשמיות, און יעדער איבר באקומט די קדושה דורך זיין אייגענע מצוה."
+      },
+      "evidence": { "segs": [21, 22, 23], "confidence": 0.9 }
+    },
+    {
+      "text": {
+        "en": "Yaakov, fleeing Esav and heading into Lavan's trials, asked only for bread and clothing because he meant the soul's food and garments: Torah and mitzvos.",
+        "yi": "יעקב אבינו, אנטלויפנדיג פון עשו און גייענדיג צו די נסיונות ביי לבן, האט נאר געבעטן לחם און בגד, ווייל ער האט געמיינט די שפייז און די מלבושים פון דער נשמה: תורה און מצוות."
+      },
+      "evidence": { "segs": [37, 38, 39, 40, 41, 43], "confidence": 0.9 }
+    },
+    {
+      "text": {
+        "en": "Garments cost more than food, and so the mitzvos, which cost money (mezuzah, tefillin, tallis), are dearer than Torah study, which costs nothing.",
+        "yi": "מלבושים זענען טייערער ווי שפייז, און אזוי זענען מצוות, וואס קאסטן געלט (מזוזה, תפילין, טלית), טייערער ווי לערנען תורה, וואס קאסט נישט קיין געלט."
+      },
+      "evidence": { "segs": [44, 45, 46], "confidence": 0.85 }
+    },
+    {
+      "text": {
+        "en": "Chavakuk founding all the mitzvos on emunah does not reduce them to one; it means a person should concentrate on emunah, and through it he will keep all the rest.",
+        "yi": "וואס חבקוק האט אוועקגעשטעלט אלע מצוות אויף אמונה מיינט נישט אז מ'דארף נאר איין מצוה, נאר אז א מענטש זאל זיך קאנצענטרירן אויף אמונה, און דורך דעם וועט ער מקיים זיין אלע מצוות."
+      },
+      "evidence": { "segs": [89, 90, 91, 92], "confidence": 0.9 }
+    },
+    {
+      "text": {
+        "en": "Like a basement that is not counted as a room yet holds the furnace and boiler that make the house livable, emunah is not one of the mitzvos but the foundation of all of them.",
+        "yi": "אזוי ווי א קעלער וואס ווערט נישט גערעכנט אלס א צימער, און דאך איז דארט דער אויוון און דער קעסל וואס מאכן אז מ'זאל קענען וואוינען אין דער הויז, אזוי איז אמונה נישט איינע פון די מצוות נאר דער יסוד פון זיי אלע."
+      },
+      "evidence": { "segs": [103, 105, 106, 108], "confidence": 0.9 }
+    },
+    {
+      "text": {
+        "en": "Love of Hashem can be commanded, unlike a liking for spinach, because every Jew naturally loves Hashem and needs only to bring that love out.",
+        "yi": "מ'קען באפעלן אהבת ה', נישט אזוי ווי מ'קען נישט באפעלן ליב האבן שפינאט, ווייל יעדער איד האט בטבע ליב דעם רבונו של עולם און ער דארף עס נאר ברענגען לידי גילוי."
+      },
+      "evidence": { "segs": [126, 127, 128, 129, 130], "confidence": 0.9 }
+    },
+    {
+      "text": {
+        "en": "At the Exodus Hashem brought down the ten utterances of creation as the ten makkos, each plague against an utterance, showing the Jews that He alone created the world.",
+        "yi": "ביי יציאת מצרים האט דער רבונו של עולם אראפגעברענגט די עשרה מאמרות פון בריאת העולם אלס די צען מכות, א מכה קעגן א מאמר, און געוויזן פאר די אידן אז ער אליין האט באשאפן די וועלט."
+      },
+      "evidence": { "segs": [148, 149, 154, 155], "confidence": 0.85 }
+    }
+  ],
+  "stories": [],
+  "questions": [
+    {
+      "question": {
+        "en": "Yaakov was fleeing Esav and facing Lavan's trials; was bread and clothing all he asked for?",
+        "yi": "יעקב אבינו איז אנטלאפן פון עשו און געגאנגען צו די נסיונות ביי לבן; האט ער נאר געבעטן לחם און בגד?"
+      },
+      "answer": {
+        "en": "He meant the soul's food and garments in Gan Eden: Torah and mitzvos.",
+        "yi": "ער האט געמיינט די שפייז און די מלבושים פון דער נשמה אין גן עדן: תורה און מצוות."
+      },
+      "questionSegs": [37, 38, 39],
+      "answerSegs": [40, 41, 43],
+      "confidence": 0.9
+    },
+    {
+      "question": {
+        "en": "What happens to a person who leaves the world without having fulfilled a certain mitzvah?",
+        "yi": "וואס געשעט מיט א מענטש וואס גייט אוועק פון דער וועלט און האט נישט מקיים געווען א געוויסע מצוה?"
+      },
+      "answer": {
+        "en": "He is given another chance and comes down again as a gilgul to fulfill it.",
+        "yi": "מ'גיט אים נאך א געלעגנהייט, און ער קומט נאכאמאל אראפ אלס גלגול כדי צו מקיים זיין די מצוה."
+      },
+      "questionSegs": [49],
+      "answerSegs": [50, 51],
+      "confidence": 0.9
+    },
+    {
+      "question": {
+        "en": "How can one fulfill all 613 mitzvos when in galus only about 270 can be kept?",
+        "yi": "ווי אזוי קען מען מקיים זיין אלע תרי\"ג מצוות ווען אין גלות קען מען נאר מקיים זיין ארום צוויי הונדערט און זיבעציג?"
+      },
+      "answer": {
+        "en": "One fulfills them with thought and speech, by learning about them, and that is counted as if done in deed.",
+        "yi": "מ'איז זיי מקיים מיט מחשבה און דיבור, דורך לערנען וועגן זיי, און דאס ווערט גערעכנט ווי מ'וואלט זיי געטון במעשה."
+      },
+      "questionSegs": [56, 57],
+      "answerSegs": [62, 63, 64],
+      "confidence": 0.9
+    },
+    {
+      "question": {
+        "en": "Does Chavakuk's founding all the mitzvos on one mean a person need keep only one mitzvah?",
+        "yi": "מיינט דאס וואס חבקוק האט אוועקגעשטעלט אלע מצוות אויף איינע, אז מ'דארף נאר מקיים זיין איין מצוה?"
+      },
+      "answer": {
+        "en": "No; a person must keep all the mitzvos, but he should concentrate on emunah, and through it he will keep them all.",
+        "yi": "ניין; א איד מוז מקיים זיין אלע מצוות, נאר ער זאל זיך קאנצענטרירן אויף אמונה, און דורך דעם וועט ער מקיים זיין אלע."
+      },
+      "questionSegs": [89],
+      "answerSegs": [90, 91, 92],
+      "confidence": 0.9
+    },
+    {
+      "question": {
+        "en": "Why does the Ramban not count emunah among the 613 mitzvos?",
+        "yi": "פארוואס רעכנט דער רמב\"ן נישט אמונה צווישן די תרי\"ג מצוות?"
+      },
+      "answer": {
+        "en": "Because it is the foundation of all the mitzvos, like a basement that is not a room but supports the whole building.",
+        "yi": "ווייל עס איז דער יסוד פון אלע מצוות, אזוי ווי א קעלער וואס איז נישט קיין צימער נאר האלט דעם גאנצן בנין."
+      },
+      "questionSegs": [99, 100],
+      "answerSegs": [105, 108, 109],
+      "confidence": 0.9
+    },
+    {
+      "question": {
+        "en": "If 'Anochi Hashem Elokecha' is a mitzvah, why did Hashem tie it to yetzias Mitzrayim?",
+        "yi": "אויב \"אנכי ה' אלהיך\" איז א מצוה, פארוואס האט דער רבונו של עולם עס תולה געווען אין יציאת מצרים?"
+      },
+      "answer": {
+        "en": "Our emunah is built on the Exodus, where the whole people saw Hashem rule over nature and saw through the ten makkos that He created the world with ten utterances.",
+        "yi": "אונזער אמונה איז געבויט אויף יציאת מצרים, וואו דאס גאנצע פאלק האט געזען ווי דער רבונו של עולם פירט די טבע, און דורך די צען מכות געזען אז ער האט באשאפן די וועלט מיט עשרה מאמרות."
+      },
+      "questionSegs": [139],
+      "answerSegs": [141, 142, 143, 149],
+      "confidence": 0.85
+    }
+  ],
+  "takeaways": [
+    {
+      "text": {
+        "en": "The Mashgiach says every person must fulfill all 613 mitzvos in three ways: in thought, speech and deed.",
+        "yi": "דער משגיח זאגט אז יעדער מענטש מוז מקיים זיין אלע תרי\"ג מצוות אין דריי אופנים: מחשבה, דיבור און מעשה."
+      },
+      "evidence": { "segs": [47], "confidence": 0.9 }
+    },
+    {
+      "text": {
+        "en": "He says that for a mitzvah one cannot do, such as pidyon haben, one should at least learn about it or help another Jew fulfill it.",
+        "yi": "ער זאגט אז א מצוה וואס מ'קען נישט טאן, ווי פדיון הבן, דארף מען כאטש לערנען וועגן איר אדער העלפן אן אנדער איד מקיים זיין."
+      },
+      "evidence": { "segs": [63, 67], "confidence": 0.85 }
+    },
+    {
+      "text": {
+        "en": "He says a person should concentrate on the mitzvah of emunah, and through it he will come to keep all the mitzvos.",
+        "yi": "ער זאגט אז א מענטש זאל זיך קאנצענטרירן אויף דער מצוה פון אמונה, און דורך דעם וועט ער מקיים זיין אלע מצוות."
+      },
+      "evidence": { "segs": [90, 91, 92], "confidence": 0.9 }
+    }
+  ],
+  "candidateTopics": [
+    "emunah",
+    "Sefer Charedim",
+    "613 mitzvos and the limbs of the body",
+    "techiyas hameisim",
+    "Torah and mitzvos as food and garments of the soul",
+    "gilgul",
+    "Rambam and Ramban on counting emunah",
+    "Anochi Hashem Elokecha",
+    "yetzias Mitzrayim",
+    "ten utterances and ten plagues"
+  ],
+  "concepts": [
+    { "he": "אמונה", "heardAs": ["אמונה"] },
+    { "he": "מצוות התלויות בלב", "heardAs": ["מצוות התלויות בלב"] },
+    { "he": "רמ\"ח איברים ושס\"ה גידים", "heardAs": ["רמ\"ח איברים ושס\"ה גידים"] },
+    { "he": "תחיית המתים", "heardAs": ["תחיית המתים"] },
+    { "he": "חלוקא דרבנן", "heardAs": ["חלוקא דרבנן"] },
+    { "he": "גלגול", "heardAs": ["גלגול", "מגולגל"] },
+    { "he": "מחשבה דיבור ומעשה", "heardAs": ["מחשבה דיבור ומעשה"] },
+    { "he": "לשון ציווי", "heardAs": ["בלשון ציווי"] },
+    { "he": "לידי גילוי", "heardAs": ["לידי גילוי"] },
+    { "he": "עשרה מאמרות", "heardAs": ["עשרה מאמרות"] },
+    { "he": "יציאת מצרים", "heardAs": ["יציאת מצרים"] }
+  ],
+  "people": [
+    { "name": "Yaakov Avinu", "heardAs": ["יעקב אבינו"] },
+    { "name": "Esav", "heardAs": ["עשיו"] },
+    { "name": "Lavan", "heardAs": ["לבן"] },
+    { "name": "Rashi", "heardAs": ["רש\"י"] },
+    { "name": "the Chofetz Chaim", "heardAs": ["חפץ חיים"] },
+    { "name": "the Rambam", "heardAs": ["רמב\"ם"] },
+    { "name": "the Ramban", "heardAs": ["רמב\"ן", "רבנו משה בן נחמן"] },
+    { "name": "Moshe Rabbeinu", "heardAs": ["משה רבינו"] },
+    { "name": "Dovid HaMelech", "heardAs": ["דוד המלך"] },
+    { "name": "Chavakuk", "heardAs": ["חבקוק"] }
+  ],
+  "asrNotes": "Sofer.ai transcription, clear throughout. Segment 5 is near-empty and segments 65-66 break off mid-sentence; nothing lost of substance. The 'Rebbe' cited at segment 44 for garments costing more than food is not identified. The shiur ends mid-explanation of the ten makkos against the ten utterances."
+}
