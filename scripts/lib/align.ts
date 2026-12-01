@@ -89,7 +89,7 @@ export const ALIGN_RULES = {
   gapMinSec: 5,
   gapMinWords: 8,
   /** soferRepeats: a phrase of this many normalized words repeated at least repeatMinCount times in a row. */
-  repeatMinWords: 3,
+  repeatMinWords: 1,
   repeatMaxWords: 8,
   repeatMinCount: 3,
 } as const;
@@ -627,7 +627,7 @@ function hasShorterPeriod(keys: string[], i: number, n: number): boolean {
   return false;
 }
 
-/** Phrases of 3-8 normalized words that Sofer repeats 3+ times back to back: [start, end, phrase, count]. */
+/** Phrases of 1-8 normalized words that Sofer repeats 3+ times back to back: [start, end, phrase, count]. */
 export function soferRepeats(words: TimedWord[]): [number, number, string, number][] {
   const R = ALIGN_RULES;
   const idx: number[] = [];

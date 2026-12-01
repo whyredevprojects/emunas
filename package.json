@@ -53,7 +53,8 @@
     "sofer:submit": "tsx scripts/sofer.ts submit",
     "sofer:fetch": "tsx scripts/sofer.ts fetch",
     "sofer:status": "tsx scripts/sofer.ts status",
-    "sofer:align": "tsx scripts/align-sofer.ts"
+    "sofer:align": "tsx scripts/align-sofer.ts",
+    "sofer:repeats": "tsx scripts/sofer-repeats.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
