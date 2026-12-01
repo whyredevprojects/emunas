@@ -284,6 +284,7 @@ jobs:
         if: matrix.browser == 'chromium'
         working-directory: apps/live
         run: npx playwright test -c test/e2e/playwright.read-along.config.ts
+      - name: Keep reports
         if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
