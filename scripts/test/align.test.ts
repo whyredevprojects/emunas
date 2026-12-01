@@ -176,14 +176,15 @@ test("soferGaps: unmatched Whisper runs of >= 5 s and >= 8 words; unreliable seg
   assert.deepEqual(soferGaps(r, r.map((_, i) => i === 10)), [[0, 5.9, 10], [6.6, 11.9, 9]]);
 });
 
-test("soferRepeats: 3-8 word phrases repeated 3+ times in a row", () => {
+test("soferRepeats: 1-8 word phrases repeated 3+ times in a row", () => {
   const timed = (text: string): TimedWord[] => text.split(" ").map((t, i) => ({ text: t, start: i, end: i + 0.8, anchored: false }));
   assert.deepEqual(soferRepeats(timed("x y א מכה נגד א מאמר, א מכה נגד א מאמר א מכּה נגד א מאמר. א מכה נגד א מאמר z")), [
     [2, 21.8, "א מכה נגד א מאמר", 4],
   ]);
   assert.deepEqual(soferRepeats(timed("a b c a b c d")), []); // twice only
-  assert.deepEqual(soferRepeats(timed("a b a b a b a b a b a b")), []); // 2-word phrase
-  assert.deepEqual(soferRepeats(timed("und und und und und und und und und")), []); // 1-word stutter, not a 3-word phrase
+  assert.deepEqual(soferRepeats(timed("a b a b a b a b a b a b")), [[0, 11.8, "a b", 6]]); // 2-word phrase
+  assert.deepEqual(soferRepeats(timed("x und und und y")), [[1, 3.8, "und", 3]]); // 1 word, 3 times
+  assert.deepEqual(soferRepeats(timed("x und und y")), []); // twice only
   assert.deepEqual(soferRepeats(timed("q a b c d a b c d a b c d")), [[1, 12.8, "a b c d", 3]]);
 });
 
