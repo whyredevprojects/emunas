@@ -21,7 +21,8 @@
 //   review; below REVIEW_SIM (or no candidate) the old item is unmatched, unless a new item outside
 //   the time window reaches ACCEPT_SIM (then review too). Two old items accepting one new item:
 //   the higher sim keeps it, the other goes to review (both on a tie).
-// - Sources. Pass 1 pairs old and new sources with equal normalized (work, ref); pass 2 pairs equal
+// - Sources. Pass 1 pairs old and new sources with equal normalized (work, ref) (with no ref on
+//   either side, only when the spans overlap with slack); pass 2 pairs equal
 //   work where one side has no ref and the spans overlap (with slack). Within a key, pairs are taken
 //   by nearest span centre. Sources with no work are not paired (their work id is null anyway).
 import type { Evidence, Extraction, Section } from "../../src/types.js";
@@ -102,8 +103,8 @@ export function tokens(text: string): Set<string> {
   const out = new Set<string>();
   const t = text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’‘`]/g, "");
   for (let w of t.split(/[^a-z0-9]+/)) {
-    if (w.length < 3 || STOP.has(w)) continue;
     if (w.length > 4 && w.endsWith("s")) w = w.slice(0, -1);
+    if (w.length < 3 || STOP.has(w)) continue;
     out.add(w);
   }
   return out;
@@ -266,7 +267,8 @@ export function matchSources(olds: SourceItem[], news: SourceItem[]): (number | 
       usedNew.add(p.ni);
     }
   };
-  pass((oi, ni) => ok[oi]!.r === nk[ni]!.r);
+  // Pass 1: same work and ref. Two mentions with no ref only pair when they are close in time.
+  pass((oi, ni) => ok[oi]!.r === nk[ni]!.r && (ok[oi]!.r !== null || near(ok[oi]!.span, nk[ni]!.span, SLACK_SEC)));
   pass((oi, ni) => (ok[oi]!.r === null || nk[ni]!.r === null) && near(ok[oi]!.span, nk[ni]!.span, SLACK_SEC));
   return out;
 }
