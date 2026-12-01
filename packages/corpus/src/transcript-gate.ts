@@ -2,22 +2,21 @@
  * The one door (integration-plan §0.3, C17, §4 last bullet). The only build module allowed to
  * reference data/transcripts. A transcript is returned only when ALL hold:
  *
- *   1. the build flag EMUNAS_TRANSCRIPT_VIEW is exactly "on" (default off), checked first, so with
- *      the flag off nothing is read at all;
- *   2. site-policy/transcript-eligibility.json is valid and has an entry for the recording whose
+ *   1. site-policy/transcript-eligibility.json is valid and has an entry for the recording whose
  *      model starts with "sofer.ai/" (APPROVABLE_MODEL_PREFIX): a Whisper transcript is never
  *      approvable, and an entry naming one is ignored;
- *   3. the entry's identity fields (model, mode, transcribedAt) equal the compact transcript's
+ *   2. the entry's identity fields (model, mode, transcribedAt) equal the compact transcript's
  *      top-level fields, so a re-transcription voids the approval.
  *
- * Otherwise `null`. It never throws for a missing or malformed file.
+ * Otherwise `null`. It never throws for a missing or malformed file. There is no other switch: a
+ * build with an empty eligibility file ships no transcripts.
  *
  * Three layers use it (W5.2):
  *   - `emitEligibleTranscripts` (called by corpus:build) writes `.corpus/transcript/<recordingId>.json`
- *     for gate-approved, in-scope recordings only, and removes the folder when the flag is off;
- *   - `readPublishedTranscripts` is how the two sites read those files back. It re-checks the flag
- *     and the eligibility entry, so a stale `.corpus/` built with the flag on never leaks into a site
- *     build made with the flag off;
+ *     for gate-approved, in-scope recordings only, and removes every other file there;
+ *   - `readPublishedTranscripts` is how the two sites read those files back. It re-checks the
+ *     eligibility entry and identity version, so a stale `.corpus/` file whose approval was withdrawn
+ *     or whose transcription changed never leaks into a site build;
  *   - `@emunas/corpus-guard` (src/eligible.ts) accepts a shipped `transcript/<id>.json` only for the
  *     same ids and the same identity version, and scans everything else as before.
  *
@@ -29,7 +28,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { dirname, join, resolve } from "node:path";
 import * as v from "valibot";
 
-export const TRANSCRIPT_FLAG = "EMUNAS_TRANSCRIPT_VIEW";
 /** Env override of the `site-policy/` folder the gate and the sites read (tests, fixture builds). */
 export const SITE_POLICY_ENV = "EMUNAS_SITE_POLICY_DIR";
 const SITE_POLICY = "site-policy";
@@ -145,10 +143,6 @@ export interface GateOptions {
   transcriptsDir?: string;
 }
 
-export function transcriptViewEnabled(env: Env = process.env): boolean {
-  return env[TRANSCRIPT_FLAG] === "on";
-}
-
 /**
  * Short id of an approved transcription: sha256 over the identity fields. The guard computes the
  * same value from the eligibility entry (packages/corpus-guard/src/eligible.ts), so a file built
@@ -175,7 +169,7 @@ function readEligibility(file: string): Record<string, EligibilityEntry> | null 
   return r.success ? r.output.eligible : null;
 }
 
-/** The eligibility entry for a recording, or null; an entry for a non-Sofer model is null (flag is not consulted here). */
+/** The eligibility entry for a recording, or null; an entry for a non-Sofer model is null. */
 export function eligibilityEntry(recordingId: string, opts: GateOptions = {}): EligibilityEntry | null {
   const eligible = readEligibility(opts.eligibilityFile ?? defaultEligibilityFile(opts.env ?? process.env));
   if (!eligible || !Object.hasOwn(eligible, recordingId)) return null;
@@ -184,7 +178,6 @@ export function eligibilityEntry(recordingId: string, opts: GateOptions = {}): E
 }
 
 export function readEligibleTranscript(recordingId: string, opts: GateOptions = {}): EligibleTranscript | null {
-  if (!transcriptViewEnabled(opts.env ?? process.env)) return null;
   if (!RECORDING_ID.test(recordingId)) return null;
   const entry = eligibilityEntry(recordingId, opts);
   if (!entry) return null;
@@ -253,7 +246,6 @@ export interface EmitOptions {
 export type EmitSkipReason = "not-in-corpus" | "bad-id" | "model-not-approvable" | "unavailable-or-identity-mismatch";
 
 export interface EmitResult {
-  enabled: boolean;
   /** Recording ids written (sorted). */
   emitted: string[];
   /** Ids only, never text. */
@@ -264,17 +256,11 @@ export interface EmitResult {
 
 /**
  * corpus:build step: writes `<outDir>/transcript/<recordingId>.json` for exactly the recordings the
- * gate approves, and removes every other entry there. With the flag off the folder is removed and
- * neither the eligibility file nor any transcript is read.
+ * gate approves, and removes every other entry there (the folder itself when nothing is approved).
  */
 export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
   const env = opts.env ?? process.env;
   const dir = join(opts.outDir, PUBLIC_TRANSCRIPT_DIR);
-  if (!transcriptViewEnabled(env)) {
-    const removed = existsSync(dir) ? readdirSync(dir).sort() : [];
-    rmSync(dir, { recursive: true, force: true });
-    return { enabled: false, emitted: [], skipped: [], removed };
-  }
   const eligibilityFile = opts.policyDir ? join(opts.policyDir, ELIGIBILITY_NAME) : defaultEligibilityFile(env);
   const transcriptsDir = opts.dataDir ? join(opts.dataDir, "transcripts") : defaultTranscriptsDir();
   const inScope = new Set(opts.recordingIds);
@@ -312,7 +298,7 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
   }
   if (files.size === 0) {
     rmSync(dir, { recursive: true, force: true });
-    return { enabled: true, emitted: [], skipped, removed };
+    return { emitted: [], skipped, removed };
   }
   mkdirSync(dir, { recursive: true });
   for (const [name, text] of files) {
@@ -322,7 +308,7 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
     writeFileSync(tmp, text);
     renameSync(tmp, path);
   }
-  return { enabled: true, emitted: [...files.keys()].map((f) => f.slice(0, -".json".length)), skipped, removed };
+  return { emitted: [...files.keys()].map((f) => f.slice(0, -".json".length)), skipped, removed };
 }
 
 export interface PublishedOptions {
@@ -333,14 +319,13 @@ export interface PublishedOptions {
 
 /**
  * Site-build side: the public transcript files in `<corpusDir>/transcript/` that may ship, keyed by
- * recording id. Empty unless the flag is on. A file is returned only when it has the public shape,
+ * recording id. A file is returned only when it has the public shape,
  * its name matches its `recordingId`, and the recording still has an eligibility entry whose identity
  * version equals the file's. Never reads the pipeline's transcripts.
  */
 export function readPublishedTranscripts(corpusDir: string, opts: PublishedOptions = {}): Map<string, PublicTranscriptFile> {
   const out = new Map<string, PublicTranscriptFile>();
   const env = opts.env ?? process.env;
-  if (!transcriptViewEnabled(env)) return out;
   const dir = join(corpusDir, PUBLIC_TRANSCRIPT_DIR);
   if (!existsSync(dir)) return out;
   const eligible = readEligibility(opts.eligibilityFile ?? defaultEligibilityFile(env));
