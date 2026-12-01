@@ -88,6 +88,13 @@ Facts that shape the design:
 
 ## 4. Labelling
 
+**Decided by the owner after this design (2026-12-01):** the word "transcript" is allowed. The guard's
+meta-comment list no longer holds the transcript words (it still flags judgments of the shiur), and
+both apps label the view "Transcript" (yi and he "תמלול"), with the note reworded to say "transcript".
+The rest of this section is the original reasoning, kept for the record; the table's strings are
+superseded by `apps/live/app/features/transcript/strings.ts` and the `transcript.*` keys of
+`apps/quiet/src/components/shiur/strings.ts`.
+
 The guard's meta-comment rule forbids "transcript" and its Yiddish and Hebrew forms in any built page. Library's label is static HTML, so it would fail on every eligible shiur page. Two ways out:
 
 - **Chosen: wording without those words, the same in both apps.** No allow-list entry, the guard's rule stays as tight as it is, and the existing draft tab label ("Text") is kept.
@@ -141,9 +148,9 @@ guard post-pass accepts exactly those files (eligible.ts) and scans everything e
 
 ## 6. Open points for the owner
 
-1. The label "Text" versus "Transcript" (§4).
+1. The label "Text" versus "Transcript" (§4). Decided: "Transcript".
 2. `soferRepeats`: `y-sets-emunah-01-a-emunah-yiddish` ends with one phrase written four times. The design shows the text as Sofer gave it and relies on the note. If that is not acceptable, the approver should not approve recordings with a `soferRepeats` entry until the pipeline fixes them; the site should not edit the text.
-3. CLAUDE.md says the exception "is planned". Once this ships, that sentence and "Transcripts are never shown on the sites" want a small edit by the owner.
+3. CLAUDE.md says the exception "is planned". Once this ships, that sentence and "Transcripts are never shown on the sites" want a small edit by the owner. Done: the section is now "Transcripts on the sites: only through the transcript gate".
 
 ## 7. Implementation plan
 

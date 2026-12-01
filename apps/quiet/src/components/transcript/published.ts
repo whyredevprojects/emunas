@@ -3,14 +3,14 @@
  * "Library placement", §5). Node only: used in page frontmatter and `getStaticPaths`, never shipped.
  *
  * Which recordings have text comes from `readPublishedTranscripts` (the gate's site-side re-check:
- * the flag, the eligibility entry and the identity version), never from `data/`. With the flag off
+ * the flag, the eligibility entry and the identity version), never from `data/`. The gate finds the
+ * eligibility file itself (`$EMUNAS_SITE_POLICY_DIR`, else the repo's, found from the working
+ * directory), so it is right inside Astro's bundled prerender chunks too. With the flag off
  * the map is empty, so no page gets the disclosure and the endpoint has no paths.
  */
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import { UI_DIR, isUiLang, type UiLang } from "@emunas/i18n";
 import type { PublicShiur } from "@emunas/corpus/public";
-import { SITE_POLICY_ENV, readPublishedTranscripts } from "@emunas/corpus/transcript-gate";
+import { readPublishedTranscripts } from "@emunas/corpus/transcript-gate";
 import type { PublicTranscriptFile } from "@emunas/corpus/transcript-view";
 
 /** Where Library serves a recording's file: `/transcript/<recordingId>.json` (§7 "Contract"). */
@@ -21,32 +21,11 @@ export const ANALYZE_TRANSCRIPT_TAB = "transcript";
 
 const cache = new Map<string, ReadonlyMap<string, PublicTranscriptFile>>();
 
-const ELIGIBILITY = join("site-policy", "transcript-eligibility.json");
-
-/**
- * The eligibility file the re-check reads: `$EMUNAS_SITE_POLICY_DIR`'s, else the first
- * `site-policy/transcript-eligibility.json` walking up from the working directory (`astro build`
- * runs in `apps/quiet`). The gate's own default is resolved from its module's location, which is
- * wrong once Vite has bundled it into Astro's prerender chunks, so it is never relied on here.
- */
-export function eligibilityFile(env: Readonly<Record<string, string | undefined>> = process.env, from = process.cwd()): string | undefined {
-  const policyDir = env[SITE_POLICY_ENV]?.trim();
-  if (policyDir) return join(policyDir, "transcript-eligibility.json");
-  let dir = resolve(from);
-  for (;;) {
-    if (existsSync(join(dir, ELIGIBILITY))) return join(dir, ELIGIBILITY);
-    const up = dirname(dir);
-    if (up === dir) return undefined;
-    dir = up;
-  }
-}
-
 /** The files that may ship, keyed by recording id; read once per corpus directory. */
 export function publishedTranscripts(corpusDir: string): ReadonlyMap<string, PublicTranscriptFile> {
   let hit = cache.get(corpusDir);
   if (!hit) {
-    const file = eligibilityFile();
-    hit = readPublishedTranscripts(corpusDir, file ? { eligibilityFile: file } : {}) as ReadonlyMap<string, PublicTranscriptFile>;
+    hit = readPublishedTranscripts(corpusDir) as ReadonlyMap<string, PublicTranscriptFile>;
     cache.set(corpusDir, hit);
   }
   return hit;

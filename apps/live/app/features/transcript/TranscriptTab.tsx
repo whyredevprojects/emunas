@@ -287,18 +287,21 @@ const Paragraph = memo(function Paragraph({
             playable={playable}
             onPlay={() => actions.playFrom(paragraph.start, recordingStart, first)}
           />
-          {paragraph.cues.map((c, i) => (
-            <span key={i}>
-              {i > 0 ? " " : null}
-              <span
-                className={i === active ? `${s.phrase} ${s.current}` : s.phrase}
-                data-cue={first + i}
-                aria-current={i === active ? "true" : undefined}
-              >
-                {c.text}
+          {" "}
+          <span className={s.flow}>
+            {paragraph.cues.map((c, i) => (
+              <span key={i}>
+                {i > 0 ? " " : null}
+                <span
+                  className={i === active ? `${s.phrase} ${s.current}` : s.phrase}
+                  data-cue={first + i}
+                  aria-current={i === active ? "true" : undefined}
+                >
+                  {c.text}
+                </span>
               </span>
-            </span>
-          ))}
+            ))}
+          </span>
         </p>
       ) : null}
     </>

@@ -23,6 +23,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import { createLeakScanner } from "@emunas/corpus-guard";
+import { emitEligibleTranscripts } from "@emunas/corpus/transcript-gate";
 import { UI_LANGS } from "@emunas/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { astroBuild } from "./astro-build.ts";
@@ -46,6 +47,9 @@ let policy = "";
 let corpus = "";
 let distOff = "";
 let distOn = "";
+let distRepoPolicy = "";
+/** The repo's approved recordings (site-policy/transcript-eligibility.json). */
+let repoApproved: string[] = [];
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -112,7 +116,20 @@ beforeAll(() => {
     if (dir === "dist-off") distOff = out;
     else distOn = out;
   }
-}, 600_000);
+
+  // The same corpus plus the gate's files for the repo's approved recordings, built without
+  // EMUNAS_SITE_POLICY_DIR: the gate inside Astro's bundled prerender chunks must find the repo's
+  // site-policy/ from the working directory, not from its own (bundled) module location.
+  const repoCorpus = join(work, "corpus-repo-policy");
+  cpSync(corpus, repoCorpus, { recursive: true });
+  rmSync(join(repoCorpus, "transcript"), { recursive: true, force: true });
+  const policyFile = JSON.parse(readFileSync(join(repo, "site-policy", "transcript-eligibility.json"), "utf8")) as { eligible: Record<string, unknown> };
+  const emitted = emitEligibleTranscripts({ outDir: repoCorpus, recordingIds: Object.keys(policyFile.eligible), policyDir: join(repo, "site-policy"), env: FLAG_ON });
+  repoApproved = emitted.emitted;
+  distRepoPolicy = join(work, "dist-repo-policy");
+  const b = astroBuild(app, distRepoPolicy, { ...site, EMUNAS_CORPUS_DIR: repoCorpus, EMUNAS_SITE_POLICY_DIR: undefined, ...FLAG_ON });
+  if (b.status !== 0) throw new Error(`astro build failed:\n${b.stdout.slice(-4000)}\n${b.stderr.slice(-4000)}`);
+}, 900_000);
 
 afterAll(() => {
   if (work) rmSync(work, { recursive: true, force: true });
@@ -144,6 +161,13 @@ describe("flag off", () => {
     const g = guard(distOff, {});
     expect(g.findings).toEqual([]);
     expect(g.counts.transcriptFilesAllowed).toBe(0);
+  });
+});
+
+describe("flag on, without EMUNAS_SITE_POLICY_DIR", () => {
+  it("finds the repo's eligibility file from the working directory and ships its approved files", () => {
+    expect(repoApproved.length).toBeGreaterThan(0);
+    expect(readdirSync(join(distRepoPolicy, "transcript")).sort()).toEqual(repoApproved.map((id) => `${id}.json`).sort());
   });
 });
 

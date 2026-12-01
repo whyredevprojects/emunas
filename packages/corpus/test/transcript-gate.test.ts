@@ -1,10 +1,13 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildCorpus } from "../src/build/build.ts";
 import {
-  ELIGIBILITY_FILE,
   PUBLIC_TRANSCRIPT_DIR,
+  defaultEligibilityFile,
+  defaultTranscriptsDir,
+  findRepoRoot,
   eligibilityEntry,
   emitEligibleTranscripts,
   readEligibleTranscript,
@@ -38,6 +41,24 @@ const transcript = {
   language: "yi",
   segments: [[0, 5, "synthetic segment one"], [5, 12, "synthetic segment two"]],
 };
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const ELIGIBILITY_FILE = join(REPO, "site-policy", "transcript-eligibility.json");
+
+describe("default paths", () => {
+  it("find the repo by walking up from the working directory to the folder holding site-policy/", () => {
+    expect(findRepoRoot(join(REPO, "apps", "quiet", "dist", "_astro"))).toBe(REPO);
+    expect(defaultEligibilityFile({}, join(REPO, "packages", "corpus"))).toBe(ELIGIBILITY_FILE);
+    expect(defaultTranscriptsDir(join(REPO, "apps", "live"))).toBe(join(REPO, "data", "transcripts"));
+  });
+
+  it("take $EMUNAS_SITE_POLICY_DIR first, and name no real file outside a repo", () => {
+    expect(defaultEligibilityFile({ EMUNAS_SITE_POLICY_DIR: "/x/policy" }, REPO)).toBe(join("/x/policy", "transcript-eligibility.json"));
+    const outside = tmp();
+    expect(findRepoRoot(outside)).toBeNull();
+    expect(existsSync(defaultEligibilityFile({}, outside))).toBe(false);
+  });
+});
 
 describe("transcript gate", () => {
   it("is off by default and with any value but 'on'", () => {

@@ -38,8 +38,11 @@ function acquire(lock: string): void {
   }
 }
 
-/** `astro build --outDir <outDir>` in `appDir` with extra env, serialized across processes. */
-export function astroBuild(appDir: string, outDir: string, env: Record<string, string>): SpawnSyncReturns<string> {
+/**
+ * `astro build --outDir <outDir>` in `appDir` with extra env, serialized across processes. An
+ * `undefined` value removes that variable from the inherited environment.
+ */
+export function astroBuild(appDir: string, outDir: string, env: Record<string, string | undefined>): SpawnSyncReturns<string> {
   const astro = join(dirname(require.resolve("astro/package.json")), "bin", "astro.mjs");
   const key = createHash("sha256").update(appDir).digest("hex").slice(0, 16);
   const lock = join(tmpdir(), `emunas-astro-build-${key}.lock`);
@@ -47,7 +50,9 @@ export function astroBuild(appDir: string, outDir: string, env: Record<string, s
   try {
     return spawnSync(process.execPath, [astro, "build", "--outDir", outDir], {
       cwd: appDir,
-      env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1", ...env },
+      env: Object.fromEntries(
+        Object.entries({ ...process.env, ASTRO_TELEMETRY_DISABLED: "1", ...env }).filter((e): e is [string, string] => e[1] !== undefined),
+      ),
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });

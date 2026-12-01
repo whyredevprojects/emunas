@@ -107,8 +107,8 @@ describe("apps/quiet/public/_headers", () => {
     // Font file names are not content-hashed, so they must not be immutable.
     expect(get("/fonts/*", "Cache-Control")).not.toMatch(/immutable/);
     expect(get("https://:worker.:subdomain.workers.dev/*", "X-Robots-Tag")).toBe("noindex");
-    // The read-along files: never indexed (the pattern stops short of the word the guard forbids).
-    expect(get("/transcr*", "X-Robots-Tag")).toBe("noindex");
-    expect(get("/transcr*", "Cache-Control")).toBe("public, max-age=3600");
+    // The read-along transcript files: never indexed.
+    expect(get("/transcript/*", "X-Robots-Tag")).toBe("noindex");
+    expect(get("/transcript/*", "Cache-Control")).toBe("public, max-age=3600");
   });
 });

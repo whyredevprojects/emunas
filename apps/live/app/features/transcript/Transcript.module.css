@@ -69,11 +69,27 @@
     max-inline-size: var(--measure-wide);
   }
 
+  /*
+   * The paragraph's time button sits in its own column at the inline start, outside the text, so
+   * its 44 px hit target never makes the first line taller than the rest; the two share their
+   * first baseline. The column flips with the direction (RTL text puts it on the right).
+   */
   .paragraph {
+    display: grid;
+    grid-template-columns: minmax(var(--tap-min), max-content) minmax(0, 1fr);
+    column-gap: var(--space-2xs);
+    align-items: baseline;
     margin-block: 0 var(--space-s);
     line-height: 1.7;
     content-visibility: auto;
     contain-intrinsic-size: auto 6rem;
+  }
+
+  .paragraph > .time {
+    justify-self: start;
+    min-inline-size: var(--tap-min);
+    padding-inline: 0;
+    text-align: start;
   }
 
   .gap {

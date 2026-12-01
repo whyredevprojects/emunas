@@ -12,12 +12,11 @@
  *
  * The script's size budget (≤ 3 KB brotli) is checked on the real build in transcript-page.test.ts.
  */
-import { join, resolve } from "node:path";
 import { findMetaComments } from "@emunas/corpus-guard";
 import type { PublicTranscriptFile } from "@emunas/corpus/transcript-view";
 import { UI_LANGS } from "@emunas/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { ANALYZE_TRANSCRIPT_TAB, analyzeTranscriptHref, eligibilityFile, eligibleParts } from "../src/components/transcript/published.ts";
+import { ANALYZE_TRANSCRIPT_TAB, analyzeTranscriptHref, eligibleParts } from "../src/components/transcript/published.ts";
 import { shiurTables } from "../src/components/shiur/strings.ts";
 import { initTranscript, withTime, type TranscriptPlayer } from "../src/scripts/transcript.ts";
 
@@ -62,18 +61,6 @@ const file = (id: string, over: Partial<PublicTranscriptFile> = {}): PublicTrans
   ],
   gaps: [],
   ...over,
-});
-
-describe("eligibilityFile", () => {
-  // The gate's default is resolved from its module's location, which is wrong inside Astro's
-  // bundled prerender chunks; the real build found no eligibility file and shipped nothing.
-  it("takes $EMUNAS_SITE_POLICY_DIR, else the repo's site-policy file walking up from the working directory", () => {
-    expect(eligibilityFile({ EMUNAS_SITE_POLICY_DIR: "/x/policy" })).toBe("/x/policy/transcript-eligibility.json");
-    const repo = resolve(import.meta.dirname, "..", "..", "..");
-    const want = join(repo, "site-policy", "transcript-eligibility.json");
-    expect(eligibilityFile({}, join(repo, "apps", "quiet"))).toBe(want);
-    expect(eligibilityFile({}, repo)).toBe(want);
-  });
 });
 
 describe("eligibleParts", () => {
@@ -339,6 +326,25 @@ describe("the client module", () => {
     f.player.pos = 40;
     f.audio.fire("timeupdate");
     expect(area.scrollTop).toBe(400 - 60);
+  });
+
+  it("marks nothing and never offers the button before the shiur is started (as in Analyze)", async () => {
+    const cues: [number, number, string][] = Array.from({ length: 40 }, (_, i) => [i * 2, i * 2 + 1.5, `w${i}`]);
+    const f = fixture(PARTS_ONE, () => file("rec-a", { cues }));
+    await open(f);
+    const area = f.root.querySelector<HTMLElement>(".transcript-scroll")!;
+    layout(area);
+    const back = f.root.querySelector<HTMLButtonElement>(".transcript-back")!;
+    area.dispatchEvent(new Event("wheel"));
+    area.scrollTop = 600;
+    area.dispatchEvent(new Event("scroll"));
+    f.audio.fire("timeupdate");
+    expect(back.hidden).toBe(true);
+    expect(area.querySelector("[aria-current]")).toBeNull();
+    // Once it plays, the position counts: the reader's scroll left follow off, so the button shows.
+    f.audio.fire("play");
+    expect(area.querySelector("[aria-current]")?.getAttribute("data-cue")).toBe("0");
+    expect(back.hidden).toBe(false);
   });
 
   it("never scrolls by itself with reduced motion; the button shows when the phrase is out of view", async () => {

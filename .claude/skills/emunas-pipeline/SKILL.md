@@ -25,6 +25,8 @@ Read these before acting: `docs/data-generation-plan.md` (what and why), `docs/p
 | Translations (P4c): further content languages (`TRANSLATION_LANGS` in `src/types.ts`, today `he`) as overlays keyed by text path and pinned to a hash of the en/yi source | `data/derived/shiurim/<shiurId>/i18n/<lang>.json`, `data/derived/corpus/i18n/<lang>/<part>.json` (`npm run translate`, `scripts/translate.ts`; procedure in `docs/translation-runbook.md`) |
 | Which transcripts may be processed | `config/asr-policy.json` |
 
+`data/transcripts-whisper/` is kept on purpose (the owner may use it later). For now it is used only for alignment timing (`sofer:align`), the `soferGaps` check and ingest's duplicate hash (and the site guard reads it to catch leaks), never as content for processing, translation or the sites.
+
 R2 (bucket `emunas`) holds only audio now. `ingest` lists it for audio keys and sizes and needs `.env` with `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. It is gitignored: ask the user for the keys (never commit them, never print them). Batches, Sofer.ai and alignment run from the repo alone. The bucket still has leftover `transcripts/` objects from before; ingest ignores them, and the owner may delete them.
 
 ## Common jobs

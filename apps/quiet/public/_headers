@@ -24,10 +24,9 @@
 /pagefind/*
   Cache-Control: public, max-age=3600
 
-# The per-recording files of the read-along view (docs/sites/tech-quiet.md §3.6): never
-# indexed as the site's own text. The pattern is cut short on purpose: this file ships in dist/ and
-# the guard reads it as prose, so the folder's full name may not appear here (a splat matches the rest).
-/transcr*
+# The per-recording transcript files of the read-along view (docs/sites/tech-quiet.md §3.6): never
+# indexed as the site's own text.
+/transcript/*
   Cache-Control: public, max-age=3600
   X-Robots-Tag: noindex
 

@@ -12,9 +12,10 @@
  *   `start − PLAY_LEAD_SEC` (not before the recording's start) and plays on; the clicked phrase stays
  *   the active one until the position reaches it. A phrase click that ends a selection, has a
  *   modifier key or comes while nothing is playable is ignored;
- * - follow: the active phrase (the last one started) is marked, and while a part plays and the
- *   disclosure is open the area scrolls when the phrase leaves the 20%–65% band, putting it at 30%.
- *   Any scroll or selection by the reader pauses follow and shows "Back to the current place"; with
+ * - follow: once the shiur has been started (a play or a seek), the active phrase (the last one
+ *   started) is marked; before that nothing is, and "Back to the current place" never shows, as in
+ *   Analyze. While a part plays and the disclosure is open the area scrolls when the phrase leaves
+ *   the 20%–65% band, putting it at 30%. Any scroll or selection by the reader pauses follow and shows "Back to the current place"; with
  *   `prefers-reduced-motion: reduce` nothing scrolls by itself and the button shows whenever the
  *   phrase is out of view. Scrolling is always inside the area, never the page;
  * - the link into Analyze carries the current position as `t` when it is followed.
@@ -103,6 +104,13 @@ export function initTranscript(
   let pinFrom = 0;
   let following = true;
   let autoUntil = 0;
+  /**
+   * Whether the reader has started this shiur (a play or a seek, or a position from the address or
+   * the last visit). Until then no phrase is active and nothing follows, as in Analyze, whose view
+   * has no position before the shiur is in the player.
+   */
+  let touched = false;
+  const started = () => touched || (player?.audios.some((a) => !a.paused || a.currentTime > 0) ?? false);
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] => {
     const e = doc.createElement(tag);
@@ -276,7 +284,7 @@ export function initTranscript(
   function update(): void {
     if (!scroll || !player) return;
     const now = player.now();
-    let i = activeCueIndex(starts, now + SLACK);
+    let i = started() ? activeCueIndex(starts, now + SLACK) : -1;
     if (pin !== null) {
       if (now + SLACK >= (starts[pin] ?? 0) || now < pinFrom - 1) pin = null;
       else i = pin;
@@ -299,6 +307,7 @@ export function initTranscript(
     pin = cue;
     pinFrom = target;
     following = true;
+    touched = true;
     player.seekGlobal(target, true);
     update();
   }
@@ -353,6 +362,7 @@ export function initTranscript(
   });
 
   for (const a of player?.audios ?? []) {
+    for (const type of ["play", "seeking"]) a.addEventListener(type, () => (touched = true));
     for (const type of ["timeupdate", "play", "pause", "seeking", "seeked"]) a.addEventListener(type, update);
   }
 

@@ -5,6 +5,7 @@ export const TRANSCRIPT_CLASSES = [
   "back",
   "clock",
   "current",
+  "flow",
   "frame",
   "gap",
   "heading",
