@@ -20,7 +20,7 @@ import { GENERATED_AT, MINI_POLICY, REAL_DATA, REAL_POLICY, buildCorpusTo, miniC
 const REC = "e-parsha-bereshes-02-01-noach-english-the-special-qualities-of-the-teivah";
 const SHIUR = "en-parsha-en-nch-01";
 const SYNTH = "zephyr quokka lantern marmalade synthetic fixture words never spoken in any shiur recording at all";
-const identity = { model: "synthetic/asr", mode: "careful", transcribedAt: "2026-11-01T00:00:00Z" };
+const identity = { model: "sofer.ai/synthetic", mode: "text-anchored", transcribedAt: "2026-11-01T00:00:00Z" };
 
 afterEach(() => {
   vi.unstubAllEnvs();

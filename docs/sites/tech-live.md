@@ -25,7 +25,7 @@ Owner boundaries: this app lives in `apps/live/`. Code meant to be shared lives 
 | Zman strings | 61 distinct values with spelling variants (`ל"ג בעומר` / `ל”ג בעומר`, `יו”כ` / `יום הכיפורים`); 56 parsha strings | ingest |
 | Years | 377 shiurim have no `hebrewYears` | ingest |
 | Catalog provenance | `derived`: catalog 786, filename 186, dir-prefix 25 | ingest |
-| Audio | 1,129 recordings, about 12.6 GB for in-scope shiurim, private R2 bucket `emunas` (S3 endpoint, `R2_BUCKET` default `emunas`). Keys are human paths with spaces. **The same bucket holds `transcripts/…` objects** | `scripts/sync-transcripts.ts`, ingest `stats["bucket.objects"]=4556` |
+| Audio | 1,129 recordings, about 12.6 GB for in-scope shiurim, private R2 bucket `emunas` (S3 endpoint, `R2_BUCKET` default `emunas`). Keys are human paths with spaces. The bucket still holds leftover `transcripts/…` objects from before the repo became the transcripts' only home; ingest ignores them | `scripts/ingest.ts` |
 | Transcripts | 1,125 files in `data/transcripts`, 63 MB, `segments: [start,end,text][]` | files |
 | Verbatim overlap in derived text | Over all 518 done shiurim (38,942 generated paragraphs and items), **7** contain a run of ≥14 consecutive tokens that also appears in that shiur's ASR, and **1** a run of ≥20. At ≥10 tokens it was 27 hits in a 120-shiur sample | ad-hoc scan (§3.4) |
 

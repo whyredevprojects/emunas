@@ -520,7 +520,7 @@ debugging from scratch.
 ## 10. Transcoding the `.WMA` recordings to MP3
 
 Three in-scope recordings exist only as `.WMA`, which browsers do not play. One command (repo root,
-R2 credentials in `.env` as for `transcripts:sync`, `ffmpeg`/`ffprobe` on PATH) converts each to MP3
+R2 credentials in `.env` as for `ingest`, `ffmpeg`/`ffprobe` on PATH) converts each to MP3
 and uploads it next to the original (same key, `.mp3`; the WMA stays):
 
 ```sh

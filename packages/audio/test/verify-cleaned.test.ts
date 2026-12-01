@@ -24,7 +24,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const rec = (id: string, audioKey: string, duplicateOf: string | null = null, durationSec: number | null = 60) => ({
   id,
   audioKey,
-  transcriptKey: null,
+  hasTranscript: false,
   durationSec,
   asrModel: null,
   sizeBytes: 1,

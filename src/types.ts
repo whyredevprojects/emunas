@@ -12,15 +12,64 @@ export interface Localized {
 
 // ---------- P0: ingest ----------
 
+/** One recording's transcript as committed in data/transcripts/<recordingId>.json. */
+export interface CompactTranscript {
+  recordingId: string;
+  key: string;
+  duration: number;
+  model: string;
+  /** Transcription mode ("careful" = re-transcription pass, same model name); null on the original pass. */
+  mode: string | null;
+  /** ISO time the transcript was made (re-transcribed files only); null otherwise. */
+  transcribedAt: string | null;
+  language: string | null;
+  /** [start, end, text] */
+  segments: [number, number, string][];
+  /** Sofer text timed by scripts/lib/align.ts; absent on Whisper transcripts. */
+  alignment?: TranscriptAlignment;
+}
+
+export interface TranscriptAlignment {
+  method: "text-anchored" | "sofer-timestamps";
+  /** Share of words that took their time from a reliable reference word (information only: text agreement, not timing quality). */
+  anchoredShare: number;
+  /** [start, end] stretches timed by interpolation only. */
+  unanchoredSpans: [number, number][];
+  /** Per segment (same order as segments): share of its words that are anchored. */
+  segmentAnchorShare: number[];
+  checks: {
+    monotonic: boolean;
+    inBounds: boolean;
+    maxSegmentSec: number;
+    endGapSec: number;
+    /** Segments faster than 5 words/s. */
+    fastSegments: number;
+    /** [start, end] runs of segments under 0.5 words/s lasting over 30 s. */
+    slowStretches: [number, number][];
+    /** Total and longest unanchoredSpans. */
+    unanchoredSec: number;
+    longestSpanSec: number;
+    /** Unanchored time over 5% of the duration or one span over 60 s: needs the later audio-alignment (MMS) pass. */
+    needsAudioAlignment: boolean;
+    /** [start, end, whisperWordCount] stretches of Whisper words that matched nothing in Sofer (Sofer probably dropped audio). */
+    soferGaps: [number, number, number][];
+    /** [start, end, phrase, count] phrases of 3-8 words that Sofer repeats 3+ times in a row (a Sofer loop). */
+    soferRepeats: [number, number, string, number][];
+    errors: string[];
+    warnings: string[];
+  };
+}
+
+
 export type CatalogSource = "pocket-guide-2012" | "uncatalogued-guide";
 export type DerivedFrom = "catalog" | "pocket-guide" | "dir-prefix" | "filename" | "source";
 
-/** One audio file + its transcript in R2. */
+/** One audio file in R2, and whether data/transcripts/<id>.json holds its transcript. */
 export interface Recording {
   id: string;                 // stable slug, e.g. "y-parsha-bereishis-02-03-noach"
   audioKey: string;           // R2 key of the mp3
-  transcriptKey: string | null; // R2 key prefix without extension: "transcripts/<path>" (has .json/.txt/.vtt), null if untranscribed
-  durationSec: number | null; // from transcript json when available
+  hasTranscript: boolean;     // data/transcripts/<id>.json exists
+  durationSec: number | null; // from the transcript when there is one
   asrModel: string | null;
   sizeBytes: number;
   /** recording ids that are byte-for-byte / catalog-declared duplicates of this one (whole file vs parts). */
@@ -116,7 +165,7 @@ export interface Extraction {
   shiurId: string;
   model: string;              // "sonnet" | "opus" | "haiku"
   variant: string;            // e.g. "raw" | "cleaned"
-  /** Version of prompts/p4-extract.md that produced it ("p4-v3"); absent in pilot outputs. */
+  /** Version of prompts/p4-extract.md that produced it ("p4-v4"); absent in pilot outputs. */
   promptVersion?: string;
   summary: {
     oneLiner: Localized;
@@ -140,7 +189,7 @@ export interface Writeup {
   shiurId: string;
   model: string;              // "opus" | "sonnet" | ...
   variant: string;            // e.g. "raw"
-  /** Version of prompts/p4b-writeup.md that produced it ("p4b-v2"); absent in pilot outputs. */
+  /** Version of prompts/p4b-writeup.md that produced it ("p4b-v3"); absent in pilot outputs. */
   promptVersion?: string;
   /** File stem of the extraction this write-up was built on, in the same directory
    *  (production: "extraction" -> data/derived/shiurim/<shiurId>/extraction.json).

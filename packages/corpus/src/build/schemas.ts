@@ -22,7 +22,7 @@ export const LocalizedSchema = v.object({ en: str, yi: str, he: v.exactOptional(
 export const RecordingSchema = v.object({
   id: str,
   audioKey: str,
-  transcriptKey: nstr,
+  hasTranscript: v.boolean(),
   durationSec: v.nullable(num),
   asrModel: nstr,
   sizeBytes: nonNegInt,

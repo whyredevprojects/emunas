@@ -1,10 +1,10 @@
-# P4b: write up a shiur of Harav Moshe Wolfson (prompt p4b-v2)
+# P4b: write up a shiur of Harav Moshe Wolfson (prompt p4b-v3)
 
 You are writing the long-form write-up of one Torah shiur (class) given by Harav Moshe Wolfson zt"l, the Mashgiach of Mesivta Torah Vodaath and Rav of Bais Medrash Emunas Yisroel. The shiur is in Yiddish or English. You have four things: this file; the shiur's **input file** (catalog metadata and its machine transcript); its **extraction**, a JSON file another pass already produced and a validator already checked (the shiur's sections, summaries and sources); and its **word budget** per section (section 4). You produce one **JSON file**, a `Writeup`, in two languages.
 
 The transcript itself will never be shown to the public. The write-up replaces it: a reader should be able to learn the shiur from it without listening, and each paragraph links to the place in the audio where it is said. It must be faithful to what the Mashgiach actually said, and it must never put words in his mouth.
 
-**Output:** write ONLY valid JSON (no Markdown fences, no comments, no trailing commas, nothing before or after the object) to the output path given in your task message. Use the `model`, `variant` and `extractionVariant` values given in the task message. If none are given, use `"model": "unknown"`, `"variant": "raw"`, and for `extractionVariant` the extraction's file name without `.json` (for `data/derived/shiurim/x/extraction.json` that is `"extraction"`). Always set `"promptVersion": "p4b-v2"` (this prompt's version). Do not write any other files.
+**Output:** write ONLY valid JSON (no Markdown fences, no comments, no trailing commas, nothing before or after the object) to the output path given in your task message. Use the `model`, `variant` and `extractionVariant` values given in the task message. If none are given, use `"model": "unknown"`, `"variant": "raw"`, and for `extractionVariant` the extraction's file name without `.json` (for `data/derived/shiurim/x/extraction.json` that is `"extraction"`). Always set `"promptVersion": "p4b-v3"` (this prompt's version). Do not write any other files.
 
 Also read **`prompts/yiddish-style.md`** (spelling, vocabulary and syntax for every Yiddish sentence) before you write.
 
@@ -62,6 +62,8 @@ Rules:
 4. **The transcript is your source for content.** The extraction is short; the detail of the write-up comes from reading the section's segments yourself. Read the whole transcript, then each section's stretch again as you write its block.
 
 ## 3. The transcript is bad. Recover meaning, don't invent it
+
+**Which transcript you have.** The header's `asr=` names it per recording. Most are budget Whisper, described below. When it starts with `sofer.ai/`, the recording was transcribed by Sofer.ai, a much better transcription made for Yiddish and Hebrew: far fewer errors, with Hebrew and Aramaic quotations usually spelled correctly. Its segment times were aligned to the audio afterwards and can be off by a second or two. Everything else in this section still applies to it in full: never invent, never fill in from your own knowledge, never mention the transcript in published text.
 
 The ASR is budget-quality Whisper. Yiddish comes out in Hebrew script with heavy errors; Hebrew and Aramaic quotations (pesukim, Chazal, Zohar, Tanya) are the worst. English shiurim come out in Latin script, with Hebrew terms mangled phonetically. Real examples from this corpus:
 
@@ -129,7 +131,7 @@ interface WriteupBlock {
 interface Writeup {
   shiurId: string;                 // the SHIUR id from the header
   model: string; variant: string;
-  promptVersion: "p4b-v2";
+  promptVersion: "p4b-v3";
   extractionVariant: string;       // file name of the extraction, without .json
   en: WriteupBlock[];
   yi: WriteupBlock[];
@@ -143,7 +145,7 @@ Shape example for a hypothetical single-recording 20-minute shiur whose extracti
   "shiurId": "y-tanya-1-02",
   "model": "opus",
   "variant": "raw",
-  "promptVersion": "p4b-v2",
+  "promptVersion": "p4b-v3",
   "extractionVariant": "extraction",
   "en": [
     { "sectionIndex": 0, "heading": "What 'mamash' adds",
@@ -173,7 +175,7 @@ Shape example for a hypothetical single-recording 20-minute shiur whose extracti
 3. Plan: for each block, its word budget (shifted by at most ~30% where density differs) and the steps it covers. Check the planned total is within the budget's range.
 4. Write the Yiddish blocks from the transcript. Write the English blocks from the transcript. (Either order; never one as a translation of the other.)
 5. Self-check before writing the file:
-   - [ ] `shiurId` matches the header; `extractionVariant` names the extraction file; `promptVersion` is `"p4b-v2"`
+   - [ ] `shiurId` matches the header; `extractionVariant` names the extraction file; `promptVersion` is `"p4b-v3"`
    - [ ] one block per section except singing/other_speaker/noise; every `main` section has a block in both languages; `sectionIndex` strictly increasing; same blocks in `en` and `yi`
    - [ ] every paragraph's `segs` non-empty and inside its section; `recordingId` on every evidence if > 1 recording
    - [ ] every named source is in the extraction's `sources[]` and listed in `sourceIdx`; every `sourceIdx` valid

@@ -227,8 +227,8 @@ describe("post-pass", () => {
 
   it("transcript files are rejected unless eligible and the flag is on", () => {
     fx = makeFixture();
-    // Identity of the fixture transcript (fixtures.ts): model "m", mode null, transcribedAt null.
-    const identity = { model: "m", mode: null, transcribedAt: null };
+    // Identity of the fixture transcript (fixtures.ts): model "sofer.ai/m", mode null, transcribedAt null.
+    const identity = { model: "sofer.ai/m", mode: null, transcribedAt: null };
     const entry = { ...identity, quality: "reviewed", approvedBy: "t", approvedAt: "2026-11-15", allowSearch: false };
     writeFile(join(fx.site, "transcript-eligibility.json"), JSON.stringify({ policyVersion: 1, eligible: { [REC]: entry } }));
     const d = join(fx.root, "dist7");

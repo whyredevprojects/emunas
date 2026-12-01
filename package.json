@@ -9,11 +9,11 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "scripts:test": "tsx --test scripts/test/*.test.ts",
     "pilot:prepare": "tsx scripts/prepare-pilot.ts",
     "pilot:validate": "tsx scripts/validate.ts",
     "pilot:summary": "tsx scripts/validate.ts --summary",
     "ingest": "tsx scripts/ingest.ts",
-    "transcripts:sync": "tsx scripts/sync-transcripts.ts",
     "pilot:pick": "tsx scripts/pick-pilot.ts",
     "pilot:check-cleaned": "tsx scripts/check-cleaned.ts",
     "validate": "tsx scripts/validate.ts",
@@ -47,7 +47,13 @@
     "corpus:aggregate": "tsx scripts/corpus/aggregate.ts",
     "corpus:link": "tsx scripts/corpus/link.ts",
     "corpus:assemble": "tsx scripts/corpus/assemble.ts",
-    "translate": "tsx scripts/translate.ts"
+    "corpus:remap": "tsx scripts/corpus/remap.ts",
+    "translate": "tsx scripts/translate.ts",
+    "sofer:plan": "tsx scripts/sofer.ts plan",
+    "sofer:submit": "tsx scripts/sofer.ts submit",
+    "sofer:fetch": "tsx scripts/sofer.ts fetch",
+    "sofer:status": "tsx scripts/sofer.ts status",
+    "sofer:align": "tsx scripts/align-sofer.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

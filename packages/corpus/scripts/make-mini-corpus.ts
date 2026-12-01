@@ -54,7 +54,7 @@ function scrubExtraction(e: Json): Json {
 }
 
 function scrubRecording(r: Json): Json {
-  return { ...r, audioKey: `fixture/${String(r["id"])}.mp3`, transcriptKey: null };
+  return { ...r, audioKey: `fixture/${String(r["id"])}.mp3` };
 }
 
 function makeMini(): void {

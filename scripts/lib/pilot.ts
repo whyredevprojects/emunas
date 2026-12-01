@@ -1,11 +1,11 @@
 // Shared helpers for the pilot kit (prepare-pilot.ts, pick-pilot.ts, validate.ts).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CompactTranscript } from "../sync-transcripts.js";
+import type { CompactTranscript } from "../../src/types.js";
 import type { Lang, Recording, Series, Shiur } from "../../src/types.js";
 import type { NoiseFlag } from "./noise.js";
 
-/** One ASR segment as stored in the transcript JSON in R2 (faster-whisper output). */
+/** One ASR segment, as loadTranscript expands it from a compact transcript in data/transcripts. */
 export interface TranscriptSegment {
   start: number;
   end: number;
@@ -92,13 +92,13 @@ export function wordCount(text: string): number {
 
 // ---------------- transcripts (committed in the repo) ----------------
 
-/** Compact transcripts mirrored from R2 by scripts/sync-transcripts.ts (npm run transcripts:sync). */
+/** Compact transcripts, committed in the repo: the only copy of the transcripts. */
 export const TRANSCRIPT_DIR = "data/transcripts";
 
 /** Load data/transcripts/<recordingId>.json. No network, no credentials. */
 export function loadTranscript(recordingId: string): TranscriptJson {
   const path = join(TRANSCRIPT_DIR, `${recordingId}.json`);
-  if (!existsSync(path)) throw new Error(`${path} missing (run npm run transcripts:sync)`);
+  if (!existsSync(path)) throw new Error(`${path} missing (no transcript for ${recordingId} in the repo)`);
   const c = JSON.parse(readFileSync(path, "utf8")) as CompactTranscript;
   if (!Array.isArray(c.segments)) throw new Error(`${path}: no segments[]`);
   return {

@@ -2,20 +2,19 @@
 //
 //   npx tsx scripts/ingest.ts
 //
-// Idempotent: transcripts are cached under out/transcripts/, output order is deterministic, and
+// Transcripts come from the repo (data/transcripts/<recordingId>.json), never from R2; the bucket
+// supplies only the audio keys and sizes. Idempotent: output order is deterministic, and
 // `generatedAt` is kept from the previous run when nothing else in the output changed.
 
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
+import { ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import type { CatalogSource, DerivedFrom, IngestOutput, Lang, Recording, Series, Shiur } from "../src/types.js";
+import { readTranscripts, TRANSCRIPTS_DIR, type TranscriptInfo } from "./lib/transcripts.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_CACHE = join(ROOT, "out", "transcripts");
 const OUT_FILE = join(ROOT, "data", "derived", "ingest.json");
-const CONCURRENCY = 16;
 
 type Category = Shiur["category"];
 type Raw = Record<string, unknown>;
@@ -70,61 +69,6 @@ async function listBucket(s3: S3Client, bucket: string): Promise<BucketObject[]>
     token = res.IsTruncated ? res.NextContinuationToken : undefined;
   } while (token);
   return out.sort((a, b) => cmp(a.key, b.key));
-}
-
-interface TranscriptInfo {
-  duration: number | null;
-  model: string | null;
-  textHash: string | null;
-  textLen: number;
-}
-
-async function fetchTranscripts(s3: S3Client, bucket: string, keys: string[]): Promise<Map<string, TranscriptInfo>> {
-  const todo = keys.filter((k) => !existsSync(cachePath(k)));
-  let done = 0;
-  if (todo.length) console.log(`downloading ${todo.length} transcript json files (${keys.length - todo.length} cached)...`);
-  let next = 0;
-  async function worker(): Promise<void> {
-    while (next < todo.length) {
-      const key = todo[next++]!;
-      let attempt = 0;
-      for (;;) {
-        try {
-          const res = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-          const body = await res.Body!.transformToString("utf8");
-          JSON.parse(body); // validate before caching
-          const p = cachePath(key);
-          mkdirSync(dirname(p), { recursive: true });
-          writeFileSync(p + ".tmp", body);
-          writeFileSync(p, body);
-          break;
-        } catch (e) {
-          if (++attempt >= 4) throw e;
-          await new Promise((r) => setTimeout(r, 500 * attempt));
-        }
-      }
-      if (++done % 100 === 0) console.log(`  ${done}/${todo.length}`);
-    }
-  }
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  const info = new Map<string, TranscriptInfo>();
-  for (const key of keys) {
-    const j = JSON.parse(readFileSync(cachePath(key), "utf8")) as { duration?: unknown; model?: unknown; text?: unknown; segments?: { text?: unknown }[] };
-    const text = typeof j.text === "string" ? j.text : (j.segments ?? []).map((s) => String(s.text ?? "")).join(" ");
-    const norm = text.replace(/\s+/g, " ").trim();
-    info.set(key, {
-      duration: typeof j.duration === "number" ? Math.round(j.duration * 100) / 100 : null,
-      model: typeof j.model === "string" ? j.model : null,
-      textHash: norm.length ? createHash("sha1").update(norm).digest("hex") : null,
-      textLen: norm.length,
-    });
-  }
-  return info;
-}
-
-/** "transcripts/<path>.json" -> out/transcripts/<path>.json */
-function cachePath(transcriptJsonKey: string): string {
-  return join(OUT_CACHE, transcriptJsonKey.replace(/^transcripts\//, ""));
 }
 
 // ---------------------------------------------------------------- small helpers
@@ -862,31 +806,35 @@ async function main(): Promise<void> {
   const bucket = env.R2_BUCKET!;
 
   // 1. bucket
-  // transcripts/_manifest/ holds the re-transcription job's bookkeeping, not transcripts.
-  const objects = (await listBucket(s3, bucket)).filter((o) => !o.key.startsWith("transcripts/_manifest/"));
+  // Objects under transcripts/ are leftovers from when transcripts lived in R2; they are not read.
+  const objects = (await listBucket(s3, bucket)).filter((o) => !o.key.startsWith("transcripts/"));
   // Derived audio is not catalogued: `fixed/` holds processed copies (fixed/sidon/<key>, the AI-improved
   // versions the sites play), and an .mp3 beside a .WMA is the sites' playback transcode of it
   // (site-policy/audio-transcoded.json). The catalogued original stays the source of truth.
-  const rawAudio = objects.filter((o) => !o.key.startsWith("transcripts/") && AUDIO_RE.test(o.key));
+  const rawAudio = objects.filter((o) => AUDIO_RE.test(o.key));
   const rawKeys = new Set(rawAudio.map((o) => o.key));
   const isTranscode = (k: string) => /\.mp3$/i.test(k) && [".WMA", ".wma"].some((x) => rawKeys.has(k.replace(/\.mp3$/i, x)));
   const derivedAudio = rawAudio.filter((o) => o.key.startsWith("fixed/") || isTranscode(o.key));
   const audioObjs = rawAudio.filter((o) => !derivedAudio.includes(o));
   if (derivedAudio.length) warn("derived-audio", `ignored ${derivedAudio.length} derived audio objects (fixed/ copies and .WMA playback transcodes)`);
-  const otherObjs = objects.filter((o) => !o.key.startsWith("transcripts/") && !AUDIO_RE.test(o.key));
+  const otherObjs = objects.filter((o) => !AUDIO_RE.test(o.key));
   if (otherObjs.length) warn("non-audio-object", `ignored ${otherObjs.length} non-audio objects in the bucket (${[...new Set(otherObjs.map((o) => o.key.replace(/^.*\./, ".")))].join(", ")} sidecar files)`);
   const sizeOf = new Map(audioObjs.map((o) => [o.key, o.size]));
-  const transcriptJson = objects.filter((o) => o.key.startsWith("transcripts/") && o.key.endsWith(".json")).map((o) => o.key);
-  const transcriptPrefixes = new Set(objects.filter((o) => o.key.startsWith("transcripts/")).map((o) => stripExt(o.key)));
-  const audioByStem = new Map(audioObjs.map((o) => ["transcripts/" + stripExt(o.key), o.key]));
-  for (const t of transcriptJson) if (!audioByStem.has(stripExt(t))) fail(`transcript ${t} has no audio file`);
-  for (const p of transcriptPrefixes) {
-    for (const ext of [".json", ".txt", ".vtt"]) if (!objects.some((o) => o.key === p + ext)) warn("transcript-incomplete", `${p} is missing ${ext}`);
-  }
 
-  // 2. transcripts
-  const tinfo = await fetchTranscripts(s3, bucket, transcriptJson);
-  const transcriptOf = (audio: string): TranscriptInfo | null => tinfo.get("transcripts/" + stripExt(audio) + ".json") ?? null;
+  // 2. recording ids + transcripts (data/transcripts/<recordingId>.json; a file without audio fails)
+  const recIds = new Map<string, string>();
+  for (const o of audioObjs) {
+    const id = recordingId(o.key);
+    if (recIds.has(id)) fail(`recording id collision ${id}: ${recIds.get(id)} / ${o.key}`);
+    recIds.set(id, o.key);
+  }
+  let tinfo: Map<string, TranscriptInfo>;
+  try {
+    tinfo = readTranscripts(join(ROOT, TRANSCRIPTS_DIR), [...recIds].map(([id, audioKey]) => ({ id, audioKey })));
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
+  const transcriptOf = (audio: string): TranscriptInfo | null => tinfo.get(audio) ?? null;
 
   // 3. catalogs
   for (const sec of pocket.sections) for (const r of sec.rows) for (const p of strArr(r, "parts")) pocketWholeByPart.set(p, String(r.file));
@@ -906,16 +854,12 @@ async function main(): Promise<void> {
 
   // 4. recordings
   const recByKey = new Map<string, Recording>();
-  const recIds = new Map<string, string>();
   for (const o of audioObjs) {
-    const id = recordingId(o.key);
-    if (recIds.has(id)) fail(`recording id collision ${id}: ${recIds.get(id)} / ${o.key}`);
-    recIds.set(id, o.key);
     const t = transcriptOf(o.key);
     recByKey.set(o.key, {
-      id,
+      id: recordingId(o.key),
       audioKey: o.key,
-      transcriptKey: t ? "transcripts/" + stripExt(o.key) : null,
+      hasTranscript: t !== null,
       durationSec: t?.duration ?? null,
       asrModel: t?.model ?? null,
       sizeBytes: o.size,
@@ -942,7 +886,7 @@ async function main(): Promise<void> {
       continue;
     }
     if (rel.kind === "duplicate") {
-      if (!C.transcriptKey && R.transcriptKey) {
+      if (!C.hasTranscript && R.hasTranscript) {
         replace.set(rel.canonical, [rel.redundant]);
         C.duplicateOf = R.id;
         warn("dup-prefer-transcribed", `${basename(rel.redundant)} (transcribed) preferred over its untranscribed original ${basename(rel.canonical)}`);
@@ -961,7 +905,7 @@ async function main(): Promise<void> {
   for (const [whole, parts] of partsByWhole) {
     const W = recByKey.get(whole);
     const P = parts.map((p) => recByKey.get(p));
-    if (W && !W.transcriptKey && P.length && P.every((p) => p?.transcriptKey)) {
+    if (W && !W.hasTranscript && P.length && P.every((p) => p?.hasTranscript)) {
       for (const p of P) p!.partOf = null;
       W.duplicateOf = P[0]!.id;
       replace.set(whole, parts);
@@ -1019,7 +963,7 @@ async function main(): Promise<void> {
     if (droppedDrafts.has(d)) continue;
     const keys = recsOf.get(d)!;
     const recIdsArr = keys.map((k) => rec(k).id);
-    const transcribed = keys.filter((k) => rec(k).transcriptKey);
+    const transcribed = keys.filter((k) => rec(k).hasTranscript);
     let reason: string | null = d.forcedOut;
     if (!reason && !keys.length) reason = d.fileless ? "not on disk (listed in the 2012 guide, no audio)" : "audio not in R2 bucket";
     if (!reason && !transcribed.length) reason = "untranscribed";
@@ -1134,7 +1078,7 @@ async function main(): Promise<void> {
   let attachedTranscripts = 0;
   let redundantTranscripts = 0;
   for (const r of recordings) {
-    if (!r.transcriptKey) continue;
+    if (!r.hasTranscript) continue;
     if (r.duplicateOf || r.partOf) {
       redundantTranscripts++;
       continue;
@@ -1145,8 +1089,8 @@ async function main(): Promise<void> {
     else assert(s.inScope, `transcribed recording ${r.id} attached to out-of-scope shiur ${s.id} (${s.outOfScopeReason})`);
     attachedTranscripts++;
   }
-  assert(attachedTranscripts + redundantTranscripts === transcriptJson.length, "every transcript accounted for");
-  for (const s of shiurim) if (s.inScope) assert(s.recordingIds.some((id) => recById.get(id)!.transcriptKey), `in-scope ${s.id} has a transcript`);
+  assert(attachedTranscripts + redundantTranscripts === tinfo.size, "every transcript accounted for");
+  for (const s of shiurim) if (s.inScope) assert(s.recordingIds.some((id) => recById.get(id)!.hasTranscript), `in-scope ${s.id} has a transcript`);
   for (const ser of series) for (const id of ser.shiurIds) assert(shiurById.get(id)?.seriesId === ser.id, `series ${ser.id} member ${id}`);
 
   // 12. stats
@@ -1154,9 +1098,9 @@ async function main(): Promise<void> {
   const inc = (k: string, by = 1) => (stats[k] = (stats[k] ?? 0) + by);
   stats["bucket.objects"] = objects.length;
   stats["bucket.audio"] = audioObjs.length;
-  stats["bucket.transcripts"] = transcriptJson.length;
+  stats["transcripts"] = tinfo.size;
   stats["recordings"] = recordings.length;
-  stats["recordings.transcribed"] = recordings.filter((r) => r.transcriptKey).length;
+  stats["recordings.transcribed"] = recordings.filter((r) => r.hasTranscript).length;
   stats["recordings.duplicateOf"] = recordings.filter((r) => r.duplicateOf).length;
   stats["recordings.partOf"] = recordings.filter((r) => r.partOf).length;
   stats["transcripts.attachedInScope"] = attachedTranscripts;
@@ -1199,7 +1143,7 @@ async function main(): Promise<void> {
   console.log(`\nwrote ${OUT_FILE}`);
   console.log(`  shiurim: ${shiurim.length} (${stats["shiurim.inScope"]} in scope, ${stats["shiurim.inScope.hours"]} h)`);
   console.log(`  recordings: ${recordings.length} (${stats["recordings.transcribed"]} transcribed, ${stats["recordings.duplicateOf"]} duplicateOf, ${stats["recordings.partOf"]} partOf)`);
-  console.log(`  transcripts: ${transcriptJson.length} = ${attachedTranscripts} attached to exactly one in-scope shiur + ${redundantTranscripts} declared duplicates/parts`);
+  console.log(`  transcripts: ${tinfo.size} = ${attachedTranscripts} attached to exactly one in-scope shiur + ${redundantTranscripts} declared duplicates/parts`);
   console.log(`  series: ${series.length}`);
   console.log("\nstats:");
   for (const [k, v] of Object.entries(sortedStats)) if (!k.startsWith("warnings.")) console.log(`  ${k.padEnd(52)} ${v}`);

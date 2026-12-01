@@ -2,11 +2,11 @@
 
 Instructions for the Claude session that processes the next batch of shiurim. Follow the steps in order. Don't improvise around a failure: when a step says stop, stop and report.
 
-**What a batch is.** Each in-scope shiur (959) has an entry in `data/derived/manifest.json` with a status: `pending`, `in_progress`, `done`, `failed` (2 failed attempts) or `needs_review` (flagged by an audit or by hand). One Opus agent per **group** reads the shiur's transcript once and writes both outputs, extraction (P4) and write-up (P4b), into `data/derived/shiurim/<shiurId>/`, following `prompts/run-shiur.md`. Shiurim under 15 minutes are grouped up to 3 per agent. Code prepares the inputs (with ASR noise marked `[NOISE?]`), validates the outputs and keeps the manifest. There is no cleanup pass.
+**What a batch is.** Each in-scope shiur (about 1,050) has an entry in `data/derived/manifest.json` with a status: `pending`, `in_progress`, `done`, `failed` (2 failed attempts) or `needs_review` (flagged by an audit or by hand). One Opus agent per **group** reads the shiur's transcript once and writes both outputs, extraction (P4) and write-up (P4b), into `data/derived/shiurim/<shiurId>/`, following `prompts/run-shiur.md`. Shiurim under 15 minutes are grouped up to 3 per agent. Code prepares the inputs (with ASR noise marked `[NOISE?]`), validates the outputs and keeps the manifest. There is no cleanup pass.
 
 **Batch size.** Default **N = 135** shiurim per run (Max 10x plan from 2026-11-15: ~90% of the doubled session window; ~175k subagent tokens per shiur, so ~24M per run, waves of up to 18 concurrent agents). Use a different N if the user says so.
 
-**Yiddish re-transcription (2026-11-13):** the hold is lifted. `batch:next` itself skips any Yiddish shiur whose transcript is not yet re-transcribed (`mode: careful`). When new transcripts are in R2, run `transcripts:sync`, `ingest` and `batch:init` before the batch (needs `.env`). Run `batch:next` without `--lang`.
+**Which transcripts may be processed.** `batch:next` skips any shiur whose transcripts don't meet `config/asr-policy.json` (Yiddish: the careful Whisper re-transcription or a Sofer.ai transcript). Transcripts live only in the repo (`data/transcripts/`). After new ones are committed, run `ingest` and `batch:init` before the batch (ingest needs `.env` for the R2 audio listing). Run `batch:next` without `--lang`.
 
 ## Steps
 
@@ -23,7 +23,7 @@ If it fails (conflict), **stop** and report the error. Don't resolve it yourself
 ```
 npm run -s batch:reset-stale
 ```
-Shiurim left `in_progress` for more than 12 hours (a crashed session) go back to `pending`. If `npm run -s batch:status` still shows `in_progress` shiurim after this, another session or an unfinished batch may be running: **stop** and report (don't start a second batch on top).
+Shiurim left `in_progress` for more than 12 hours (a crashed session) go back to `pending`. If `npm run -s batch:status` still shows `in_progress` shiurim after this, an unfinished batch from an earlier session may still be open: **stop** and report (don't start a second batch on top).
 
 ### 3. Pick the batch
 ```
@@ -110,7 +110,7 @@ git push -u origin HEAD
 Push to the session's own branch only; it reaches `main` through a pull request. If the push is rejected because the remote moved, run `git pull --rebase` once and push again. On a conflict, `git rebase --abort` and report. Never force-push.
 
 ### 8. Report
-One paragraph: batch id; shiurim done / back to pending / failed this run; overall status counts (done of 959, hours done); total tokens this run (sum of the usage rows) and tokens per audio hour; the audit result (shiur, severity, the worst note); anything that stopped the run.
+One paragraph: batch id; shiurim done / back to pending / failed this run; overall status counts (done of the total, hours done); total tokens this run (sum of the usage rows) and tokens per audio hour; the audit result (shiur, severity, the worst note); anything that stopped the run.
 
 ## Rules for the session
 - Only the commands above, the Agent tool for the agents in steps 4 and 5b, and file reads. Don't edit prompts, scripts or outputs; don't change the manifest except through `npm run batch:*`.

@@ -16,7 +16,7 @@ const ingest = JSON.parse(readFileSync(opt("--ingest", "data/derived/ingest.json
 const nExamples = Number(opt("--examples", "0"));
 
 const recIds = new Set(ingest.shiurim.filter((s) => s.inScope).flatMap((s) => s.recordingIds));
-const recs = ingest.recordings.filter((r) => recIds.has(r.id) && r.transcriptKey);
+const recs = ingest.recordings.filter((r) => recIds.has(r.id) && r.hasTranscript);
 
 const byType = Object.fromEntries(NOISE_TYPES.map((t) => [t, 0])) as Record<NoiseType, number>;
 const secByType = Object.fromEntries(NOISE_TYPES.map((t) => [t, 0])) as Record<NoiseType, number>;

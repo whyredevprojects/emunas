@@ -28,7 +28,7 @@ function setup(entry: Record<string, unknown> | null, transcript: Record<string,
   return { eligibilityFile, transcriptsDir };
 }
 
-const identity = { model: "some/asr-model", mode: "careful", transcribedAt: "2026-11-01T00:00:00Z" };
+const identity = { model: "sofer.ai/v1", mode: "careful", transcribedAt: "2026-11-01T00:00:00Z" };
 const entry = { ...identity, quality: "reviewed", approvedBy: "reviewer", approvedAt: "2026-11-02", allowSearch: false, note: null };
 const transcript = {
   recordingId: REC,
@@ -71,6 +71,13 @@ describe("transcript gate", () => {
     ["transcribedAt", { transcribedAt: "2026-11-03T00:00:00Z" }],
   ])("returns null on identity mismatch (%s): re-transcription voids approval", (_f, change) => {
     const o = setup(entry, { ...transcript, ...change });
+    expect(readEligibleTranscript(REC, { ...o, env: ON })).toBeNull();
+  });
+
+  it("never approves a non-Sofer (Whisper) model, even when flag, entry and identity match", () => {
+    const whisper = { model: "ivrit-ai/yi-whisper-large-v3-ct2", mode: "careful", transcribedAt: null };
+    const o = setup({ ...entry, ...whisper }, { ...transcript, ...whisper });
+    expect(eligibilityEntry(REC, o)).toBeNull();
     expect(readEligibleTranscript(REC, { ...o, env: ON })).toBeNull();
   });
 
@@ -156,6 +163,19 @@ describe("emitEligibleTranscripts / readPublishedTranscripts", () => {
       skipped: [],
       removed: [],
     });
+  });
+
+  it("a Whisper-model entry is never emitted, and a .corpus file for one is never read back", () => {
+    const whisper = { model: "ivrit-ai/yi-whisper-large-v3-ct2", mode: "careful", transcribedAt: null };
+    const f = emitFixture({ entry: { ...entry, ...whisper }, transcript: { ...transcript, ...whisper, recordingId: MINI_REC } });
+    const r = emitEligibleTranscripts({ ...f, recordingIds: [MINI_REC], env: ON });
+    expect(r.emitted).toEqual([]);
+    expect(r.skipped).toEqual([{ recordingId: MINI_REC, reason: "model-not-approvable" }]);
+    // A stale or hand-made public file for it is not served either.
+    const body = { schemaVersion: 1, recordingId: MINI_REC, quality: "reviewed", lang: "yi", version: transcriptVersion(whisper), cues: [[0, 1, SYNTH]] };
+    mkdirSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR), { recursive: true });
+    writeFileSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR, `${MINI_REC}.json`), JSON.stringify(body));
+    expect(readPublishedTranscripts(f.outDir, { env: ON, eligibilityFile: f.eligibilityFile }).size).toBe(0);
   });
 
   it("a site does not re-publish a .corpus file whose approval was withdrawn or changed", () => {

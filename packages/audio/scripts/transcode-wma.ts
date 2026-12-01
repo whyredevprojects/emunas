@@ -9,7 +9,7 @@
  *   ... -- --force                                                  # re-transcode over an existing .mp3
  *
  * R2 credentials come from the repo-root `.env` (R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
- * R2_BUCKET default `emunas`), read the same way as the pipeline's sync-transcripts script. Needs
+ * R2_BUCKET default `emunas`), read as plain KEY=value lines (see `loadEnv`). Needs
  * `ffmpeg` and `ffprobe` on PATH. Never reads or writes keys under `transcripts/`.
  */
 import { execFile } from "node:child_process";
@@ -43,7 +43,10 @@ export interface TranscodedPolicy {
   mp3Siblings: string[];
 }
 
-/** Repo-root `.env` as KEY=value lines (same parsing as the pipeline's sync-transcripts script). */
+/**
+ * Repo-root `.env` as KEY=value lines: one `NAME=value` per line, NAME in [A-Z0-9_], value taken
+ * verbatim (no quote stripping, no `export`). Other lines are ignored; a missing file gives {}.
+ */
 export function loadEnv(root: string = REPO_ROOT): Record<string, string> {
   const env: Record<string, string> = {};
   const p = join(root, ".env");

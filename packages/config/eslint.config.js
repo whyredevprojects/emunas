@@ -7,6 +7,9 @@
  * Enforces integration-plan §0 in code:
  *  - forbidden literals (transcript path, ASR input file, audit folder) anywhere
  *    except packages/corpus/src/transcript-gate.ts and packages/corpus-guard/**;
+ *  - forbidden literals for the other transcript versions (the Sofer folder, its raw/ responses and the
+ *    Whisper transcripts a Sofer one replaced) anywhere except packages/corpus-guard/src/transcripts.ts
+ *    and the guard test that proves it reads them;
  *  - forbidden literals for the corpus raw/ folder and its ASR variant dump (corpus-wave-plan
  *    §1 rule 1, §3.4) anywhere except packages/corpus-guard/** (and the corpus package's own
  *    tests and mini-fixture script, which prove the reader refuses those paths);
@@ -32,6 +35,12 @@ const LEAK_MESSAGE =
 /** Regex sources for esquery selectors. `\W` / `\.` / `\b` keep them from matching this file. */
 const FORBIDDEN_LITERAL_REGEXES = ["data\\Wtranscripts", "input\\.txt", "\\baudits\\b"];
 
+const SOFER_MESSAGE =
+  "The Sofer folder and the replaced Whisper transcripts may only be referenced in packages/corpus-guard/src/transcripts.ts (integration-plan §0.3).";
+
+/** The Sofer folder, its raw responses and the Whisper transcripts a Sofer one replaced. `\W` keeps them from matching this file. */
+const SOFER_LITERAL_REGEXES = ["data\\Wsofer\\b", "sofer\\Wraw\\b", "transcripts\\Wwhisper"];
+
 const RAW_MESSAGE =
   "The corpus data's raw folder (alias maps, ASR variants) may only be referenced in packages/corpus-guard (corpus-wave-plan §1 rule 1, §3.4).";
 
@@ -49,19 +58,25 @@ const literalSelectors = (regexes, message) =>
     { selector: `JSXText[value=/${re}/]`, message },
   ]);
 
-/** @type {import("eslint").Linter.RuleEntry} */
-export const forbiddenLiteralRule = ["error", ...literalSelectors(FORBIDDEN_LITERAL_REGEXES, LEAK_MESSAGE)];
+const FORBIDDEN = literalSelectors(FORBIDDEN_LITERAL_REGEXES, LEAK_MESSAGE);
+const RAW = literalSelectors(RAW_LITERAL_REGEXES, RAW_MESSAGE);
+const SOFER = literalSelectors(SOFER_LITERAL_REGEXES, SOFER_MESSAGE);
 
+/** Transcript literals and Sofer literals (files allowed the corpus raw/ folder). */
 /** @type {import("eslint").Linter.RuleEntry} */
-export const corpusRawLiteralRule = ["error", ...literalSelectors(RAW_LITERAL_REGEXES, RAW_MESSAGE)];
+export const forbiddenLiteralRule = ["error", ...FORBIDDEN, ...SOFER];
 
-/** Both literal lists (one `no-restricted-syntax` entry per file: a later entry would replace an earlier one). */
+/** Corpus raw/ literals and Sofer literals (files allowed the transcripts path, e.g. the transcript gate). */
 /** @type {import("eslint").Linter.RuleEntry} */
-export const allForbiddenLiteralsRule = [
-  "error",
-  ...literalSelectors(FORBIDDEN_LITERAL_REGEXES, LEAK_MESSAGE),
-  ...literalSelectors(RAW_LITERAL_REGEXES, RAW_MESSAGE),
-];
+export const corpusRawLiteralRule = ["error", ...RAW, ...SOFER];
+
+/** Sofer literals only (the guard, which may name the transcripts path and the raw/ folder). */
+/** @type {import("eslint").Linter.RuleEntry} */
+export const soferLiteralRule = ["error", ...SOFER];
+
+/** All three literal lists (one `no-restricted-syntax` entry per file: a later entry would replace an earlier one). */
+/** @type {import("eslint").Linter.RuleEntry} */
+export const allForbiddenLiteralsRule = ["error", ...FORBIDDEN, ...RAW, ...SOFER];
 
 const DATA_MESSAGE = "Site code reads .corpus/ only, never the pipeline's data folder (integration-plan §1.4 C3).";
 
@@ -139,6 +154,15 @@ export const TRANSCRIPT_ALLOWED_FILES = [
 ];
 
 /**
+ * Files allowed to name the Sofer folder or the replaced Whisper transcripts: the guard's transcript
+ * reader, and the guard test that writes those versions to prove they are read.
+ */
+export const SOFER_ALLOWED_FILES = [
+  "packages/corpus-guard/src/transcripts.ts",
+  "packages/corpus-guard/test/transcript-versions.test.ts",
+];
+
+/**
  * Files allowed to name the corpus raw/ folder or its ASR variant dump. Only the guard reads it;
  * the corpus package's tests and mini-fixture script name it to prove the reader refuses it.
  */
@@ -210,7 +234,7 @@ export default defineConfig(
     files: ["workers/**/*.ts", "apps/*/worker/**/*.ts"],
     languageOptions: { globals: { ...globals.serviceworker } },
   },
-  // One `no-restricted-syntax` entry per file, so the two literal lists are combined per exemption set.
+  // One `no-restricted-syntax` entry per file, so the literal lists are combined per exemption set.
   {
     files: ALL_SOURCE,
     ignores: [...TRANSCRIPT_ALLOWED_FILES, ...CORPUS_RAW_ALLOWED_FILES],
@@ -225,6 +249,14 @@ export default defineConfig(
     files: TRANSCRIPT_ALLOWED_FILES.map((f) => (f.endsWith("/**") ? `${f}/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx,astro}` : f)),
     ignores: CORPUS_RAW_ALLOWED_FILES,
     rules: { "no-restricted-syntax": corpusRawLiteralRule },
+  },
+  {
+    // Allowed both the transcripts path and the raw/ folder (the guard): only the Sofer literals apply.
+    files: TRANSCRIPT_ALLOWED_FILES.filter((f) => CORPUS_RAW_ALLOWED_FILES.includes(f)).map((f) =>
+      f.endsWith("/**") ? `${f}/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx,astro}` : f,
+    ),
+    ignores: SOFER_ALLOWED_FILES,
+    rules: { "no-restricted-syntax": soferLiteralRule },
   },
   {
     files: [

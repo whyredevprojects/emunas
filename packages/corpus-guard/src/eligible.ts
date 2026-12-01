@@ -3,7 +3,8 @@
  *
  * A shipped `…/transcript/<recordingId>.json` is accepted only when ALL hold:
  *   1. EMUNAS_TRANSCRIPT_VIEW is exactly "on" (default off: then every such file is a finding);
- *   2. site-policy/transcript-eligibility.json has a valid entry for the id (`allowSearch: false`);
+ *   2. site-policy/transcript-eligibility.json has a valid entry for the id (`allowSearch: false`)
+ *      whose model starts with "sofer.ai/" (a Whisper transcript is never approvable);
  *   3. when the guard has the transcripts folder, the current transcript's identity (model, mode,
  *      transcribedAt) still equals the entry's, so a re-transcription voids the approval here too;
  *   4. the file has exactly the public shape written by the transcript gate
@@ -25,6 +26,8 @@ const RECORDING_ID = /^[a-z0-9][a-z0-9-]*$/;
 const VERSION = /^[0-9a-f]{16}$/;
 const PUBLIC_KEYS = ["cues", "lang", "quality", "recordingId", "schemaVersion", "version"];
 const QUALITY = new Set(["reviewed", "high-asr"]);
+/** Only Sofer transcripts can be approved (same rule as the gate's APPROVABLE_MODEL_PREFIX). */
+export const APPROVABLE_MODEL_PREFIX = "sofer.ai/";
 
 export interface TranscriptIdentity {
   model: string;
@@ -62,6 +65,7 @@ const strOrNull = (x: unknown): x is string | null => x === null || typeof x ===
 function identityOf(e: unknown): TranscriptIdentity | null {
   if (!isRecord(e)) return null;
   if (typeof e["model"] !== "string" || !strOrNull(e["mode"]) || !strOrNull(e["transcribedAt"])) return null;
+  if (!e["model"].startsWith(APPROVABLE_MODEL_PREFIX)) return null;
   if (typeof e["quality"] !== "string" || !QUALITY.has(e["quality"])) return null;
   if (typeof e["approvedBy"] !== "string" || typeof e["approvedAt"] !== "string") return null;
   if (e["allowSearch"] !== false) return null;

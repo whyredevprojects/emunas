@@ -28,7 +28,7 @@ npm run -s translate -- validate <file...>                 # checks translation 
 ## A translation session
 
 1. Check out the working branch, `npm ci`, read this file and `prompts/p4c-translate.md`.
-2. List the work: `npm run -s translate -- status he --missing --shard k/N` (or `corpus-source he` for the corpus). Shards are taken over all shiur ids, so N sessions with shards 1/N … N/N never overlap.
+2. List the work: `npm run -s translate -- status he --missing --shard k/N` (or `corpus-source he` for the corpus). Shards are taken over all shiur ids, so shards 1/N … N/N never overlap; work through them one after another in this session.
 3. Prepare sources for the next groups: `npm run -s translate -- source he <ids...>`.
 4. Launch subagents (Opus), each with one group: 3–4 shiurim, or 1–2 corpus parts. Run several at once. Each gets the prompt below.
 5. When a subagent finishes, run `npm run -s translate -- validate` on its outputs yourself. A file with errors goes into the next group once more; after two failures, leave it and list it in the session's report.
@@ -55,4 +55,4 @@ When done, reply only with the result lines defined at the end of prompts/p4c-tr
 
 1. Add it to `TranslationLang` / `TRANSLATION_LANGS` in `src/types.ts` and its text rules to `RULES` in `scripts/translate.ts`.
 2. Write `prompts/<language>-style.md` and name it in `prompts/p4c-translate.md`.
-3. Add the language to the sites (`UI_LANGS` in `@emunas/i18n`), then run translation sessions as above.
+3. Add the language to the sites (`UI_LANGS` in `@emunas/i18n`), then translate as above.

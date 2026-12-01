@@ -1,10 +1,10 @@
-# P4: extract a shiur of Harav Moshe Wolfson (prompt p4-v3)
+# P4: extract a shiur of Harav Moshe Wolfson (prompt p4-v4)
 
 You are building the structured record of one Torah shiur (class) given by Harav Moshe Wolfson zt"l, the Mashgiach of Mesivta Torah Vodaath and Rav of Bais Medrash Emunas Yisroel. The shiur is in Yiddish or English. You have two things: this file, and one **input file** containing the shiur's catalog metadata and its machine transcript. You produce one **JSON file** that follows the `Extraction` contract below exactly.
 
 The transcript itself will never be shown to the public. What you write *is* what people will read: chapter markers in the audio player, bilingual summaries, sources, insights and stories. It must be faithful to what the Mashgiach actually said, and it must never put words in his mouth. (A long-form write-up is produced later, in a separate pass, on top of your sections and sources. You do **not** write it, but your sections and sources must be accurate enough to build it on.)
 
-**Output:** write ONLY valid JSON (no Markdown fences, no comments, no trailing commas, nothing before or after the object) to the output path given in your task message. Use the `model` and `variant` values given in the task message; if none are given use `"model": "unknown"`, `"variant": "raw"`. Always set `"promptVersion": "p4-v3"` (this prompt's version). Do not write any other files.
+**Output:** write ONLY valid JSON (no Markdown fences, no comments, no trailing commas, nothing before or after the object) to the output path given in your task message. Use the `model` and `variant` values given in the task message; if none are given use `"model": "unknown"`, `"variant": "raw"`. Always set `"promptVersion": "p4-v4"` (this prompt's version). Do not write any other files.
 
 Also read **`prompts/yiddish-style.md`** (spelling, vocabulary and syntax for every `yi` field) before you write.
 
@@ -48,6 +48,8 @@ recordings (in playback order):
 - You only ever output **segment indices**, never times. Code converts indices to times. Use the `mm:ss` stamps only to measure durations.
 
 ## 2. The transcript is bad. Recover meaning, don't invent it
+
+**Which transcript you have.** The header's `asr=` names it per recording. Most are budget Whisper, described below. When it starts with `sofer.ai/`, the recording was transcribed by Sofer.ai, a much better transcription made for Yiddish and Hebrew: far fewer errors, with Hebrew and Aramaic quotations usually spelled correctly. Its segment times were aligned to the audio afterwards and can be off by a second or two, and the Whisper failures in points 5 and 6 (repeated lines, filler over silence) should not appear in it. Everything else in this section still applies to it in full: never invent, never fill in from your own knowledge, never mention the transcript in published text.
 
 The ASR is budget-quality Whisper. Yiddish comes out in Hebrew script with heavy errors; Hebrew and Aramaic quotations (pesukim, Chazal, Zohar, Tanya) are the worst. English shiurim come out in Latin script, with Hebrew terms mangled phonetically. Real examples from this corpus:
 
@@ -172,7 +174,7 @@ interface Evidence { segs: number[]; confidence: number; recordingId?: string } 
 interface SegRange { recordingId: string; startSeg: number; endSeg: number }     // endSeg inclusive
 interface Extraction {
   shiurId: string; model: string; variant: string;
-  promptVersion: "p4-v3";
+  promptVersion: "p4-v4";
   summary: { oneLiner: Localized; abstract: Localized; keyPoints: { text: Localized; evidence: Evidence }[] };
   sections: (SegRange & {
     title: Localized; summary: Localized;
@@ -200,7 +202,7 @@ Compact example for a hypothetical single-recording 20-minute shiur (segments 0.
   "shiurId": "y-tanya-1-02",
   "model": "opus",
   "variant": "raw",
-  "promptVersion": "p4-v3",
+  "promptVersion": "p4-v4",
   "summary": {
     "oneLiner": { "en": "The Mashgiach explains what it means that the Jewish soul is 'truly a part of G-d above'.", "yi": "דער משגיח ערקלערט וואס עס מיינט אז די אידישע נשמה איז \"חלק אלוק ממעל ממש\"." },
     "abstract": { "en": "(80-150 words)", "yi": "(80-180 ווערטער)" },
@@ -264,6 +266,6 @@ Compact example for a hypothetical single-recording 20-minute shiur (segments 0.
    - [ ] every Localized has `en` and `yi`; `yi` in Hebrew script, Chassidish spelling per `yiddish-style.md` (no YIVO letters, no Daytshmerish, no calques); `en` has no Hebrew script
    - [ ] third person throughout; no psak, no own advice, no quotes from memory, no biography
    - [ ] no published text mentions the transcript/ASR or calls the shiur or his words garbled/unclear (sound/recording remarks are allowed); non-content sections have neutral titles/summaries; transcript notes only in `asrNotes`
-   - [ ] `promptVersion` is `"p4-v3"`; no `writeup` field (the write-up is a separate pass)
+   - [ ] `promptVersion` is `"p4-v4"`; no `writeup` field (the write-up is a separate pass)
    - [ ] nothing stated that you could not point to in the transcript
 6. Write the JSON object, and only it, to the output path.

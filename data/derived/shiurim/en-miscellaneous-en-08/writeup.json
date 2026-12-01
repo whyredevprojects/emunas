@@ -2,63 +2,53 @@
   "shiurId": "en-miscellaneous-en-08",
   "model": "opus",
   "variant": "raw",
-  "promptVersion": "p4b-v2",
+  "promptVersion": "p4b-v3",
   "extractionVariant": "extraction",
   "en": [
     {
       "sectionIndex": 0,
-      "heading": "A neighbor's memories of the Satmar Rebbe",
+      "heading": "A neighbor's view of the Satmar Rebbe",
       "paragraphs": [
-        {
-          "text": "The Mashgiach says the sun and earth are unchanged, yet the world is different now that the Satmar Rebbe's voice of Torah and tefillah is silenced. As his neighbor he would look into the lit windows at three or five in the morning and see him immersed in avodas Hashem; except on Shabbos he never went to bed. Rav Reuven Grozovsky, who often consulted him, said the whole Torah was open to him.",
-          "sourceIdx": [],
-          "evidence": { "segs": [0, 1, 3, 6, 8, 18], "confidence": 0.8 }
-        }
+        { "text": "During the shiva of the Satmar Rebbe, the Mashgiach says the sun is dimmed now that the tzaddik's voice of Torah and tefillah is silenced. Living on his block, he would see him at three and five in the morning over his sefarim; apart from Shabbos he never went to bed. Reb Reuven Grozovsky would leave the Rebbe saying he envied him, since the whole Torah was open to him.", "sourceIdx": [], "evidence": { "segs": [2, 5, 10, 13, 18, 19], "confidence": 0.95 } }
       ]
     },
     {
       "sectionIndex": 1,
-      "heading": "His fight for the true geulah",
+      "heading": "Opposed but respected",
       "paragraphs": [
-        {
-          "text": "Turning to the vast funeral, the Mashgiach explains why the Rebbe was controversial: he feared people would take the founding of the state as the geulah and its leader as Moshiach, so he fought like a lion for the truth. What he awaited was the geulah the Rambam describes in Hilchos Melachim: a king from the house of David, toiling in Torah, who compels Israel to follow it and fights Hashem's battles, and who, once successful, gathers the exiles and brings the whole world to serve Hashem together.",
-          "sourceIdx": [0],
-          "evidence": { "segs": [26, 28, 31, 35, 41, 55], "confidence": 0.75 }
-        },
-        {
-          "text": "Even an opponent, Rabbi Soloveitchik, admitted at a Mizrachi conference that the Rebbe kept them in check. The Mashgiach concludes that thanks to his fight Jews still believe in Moshiach's coming.",
-          "sourceIdx": [],
-          "evidence": { "segs": [70, 72, 75, 79, 82], "confidence": 0.7 }
-        }
+        { "text": "Crowds came from distant continents for his brachos, and a hundred thousand attended the levayah. The Rebbe was opposed, yet respected as a man of truth. He fought the State of Israel like a lion because he feared it would be taken for the final geulah; the Mashgiach himself heard Ben-Gurion called Moshiach ben David.", "sourceIdx": [], "evidence": { "segs": [21, 26, 31, 33, 35, 36], "confidence": 0.95 } }
+      ]
+    },
+    {
+      "sectionIndex": 2,
+      "heading": "The Moshiach of the Rambam",
+      "paragraphs": [
+        { "text": "The Rebbe awaited the pure geulah of the Rambam in Hilchos Melachim: a king of the house of David, toiling in Torah, who fights the wars of Hashem and rebuilds the Beis Hamikdash, leading the world, as Tzefaniah says, to serve Hashem together.", "sourceIdx": [0, 1], "evidence": { "segs": [39, 40, 42, 45, 47, 49], "confidence": 0.9 } },
+        { "text": "Even his adversaries admitted he was right: Rabbi Soloveitchik told a Mizrachi conference that the Rebbe kept them in check. Because of him, the Mashgiach concludes, Jews still believe in the coming of Moshiach as the Rambam has it.", "sourceIdx": [2], "evidence": { "segs": [51, 54, 55, 60, 62], "confidence": 0.9 } }
       ]
     }
   ],
   "yi": [
     {
       "sectionIndex": 0,
-      "heading": "זכרונות פון א שכן פונעם סאטמארער רב",
+      "heading": "א שכנ'ס בליק אויפן סאטמארער רבי'ן",
       "paragraphs": [
-        {
-          "text": "דער משגיח זאגט אז די זון און די ערד זענען די זעלבע, אבער די וועלט איז אנדערש זינט דעם סאטמארער רב'ס קול התורה והתפילה איז פארשטומט געווארן. ווי א שכן פלעגט ער ארייננעמען אין די באלויכטענע פענצטער דריי אדער פינף אזייגער פארטאגס, און זען ווי דער רבי איז פארטיפט אין עבודת השם; אחוץ שבת איז ער קיינמאל נישט געגאנגען שלאפן. ר' ראובן גראזאווסקי, וואס איז אפט אריין צו אים, האט געזאגט אז די גאנצע תורה איז אפן פאר אים.",
-          "sourceIdx": [],
-          "evidence": { "segs": [0, 1, 3, 6, 8, 18], "confidence": 0.8 }
-        }
+        { "text": "אין די שבעה פונעם סאטמארער רבי'ן זאגט דער משגיח אז די זון איז פארטונקלט, ווייל דאס קול התורה והתפילה פונעם צדיק איז פארשטומט. ער האט געוואוינט אויף זיין בלאק, און דריי און פינף אזייגער אינדערפרי האט ער אים געזען איבער די ספרים; חוץ שבת איז ער קיינמאל נישט געגאנגען שלאפן. רב ראובן גרוזובסקי פלעגט ארויסגיין פון אים און זאגן אז ער איז אים מקנא, ווייל די גאנצע תורה איז אים אפן.", "sourceIdx": [], "evidence": { "segs": [2, 5, 10, 13, 18, 19], "confidence": 0.95 } }
       ]
     },
     {
       "sectionIndex": 1,
-      "heading": "זיין קאמף פאר דער אמת'ער גאולה",
+      "heading": "א בעל מחלוקת וואס מ'האט רעספעקטירט",
       "paragraphs": [
-        {
-          "text": "נאכן דערמאנען די ריזיגע לויה ערקלערט דער משגיח פארוואס דער רבי איז געווען מחלוקת'דיג: ער האט מורא געהאט אז מ'וועט האלטן די גרינדונג פון דער מדינה פאר די גאולה און איר פירער פאר משיח, דערפאר האט ער געקעמפט ווי א לייב פארן אמת. ער האט געווארט אויף דער גאולה וואס דער רמב\"ם באשרייבט אין הלכות מלכים: א מלך פון בית דוד, הוגה בתורה, וואס צווינגט כלל ישראל צו גיין אין איר וועג און פירט די מלחמות פון השם, און ווען ער איז מצליח, קלייבט ער צונויף די גלות'ן און ברענגט די גאנצע וועלט צו דינען השם יתברך צוזאמען.",
-          "sourceIdx": [0],
-          "evidence": { "segs": [26, 28, 31, 35, 41, 55], "confidence": 0.75 }
-        },
-        {
-          "text": "אפילו א קעגנער, ר' סאלאווייטשיק, האט מודה געווען ביי אן אסיפה פון מזרחי אז דער רבי האט זיי געהאלטן אין צוים. דער משגיח שליסט אז דאנק זיין קאמף גלייבן אידן נאך אלץ אין ביאת המשיח.",
-          "sourceIdx": [],
-          "evidence": { "segs": [70, 72, 75, 79, 82], "confidence": 0.7 }
-        }
+        { "text": "פון ווייטע לענדער זענען אידן געקומען נעמען ברכות, און הונדערט טויזנט זענען געווען ביי דער לויה. מ'האט זיך קעגנגעשטעלט צו אים, אבער מ'האט אים רעספעקטירט אלס א מאן פון אמת. ער האט געקעמפט ווי א לייב קעגן דער מדינה, ווייל ער האט מורא געהאט אז מ'וועט זי האלטן פאר דער גאולה אחרונה; דער משגיח אליין האט געהערט ווי מ'רופט בן גוריון משיח בן דוד.", "sourceIdx": [], "evidence": { "segs": [21, 26, 31, 33, 35, 36], "confidence": 0.95 } }
+      ]
+    },
+    {
+      "sectionIndex": 2,
+      "heading": "דער משיח פונעם רמב\"ם",
+      "paragraphs": [
+        { "text": "דער רבי האט געווארט אויף דער ריינער גאולה פונעם רמב\"ם אין הלכות מלכים: א מלך פון בית דוד, הוגה בתורה, וואס קעמפט די מלחמות ה' און בויט דעם בית המקדש, און ברענגט די וועלט, ווי דער נביא צפניה זאגט, צו דינען השם יתברך צוזאמען.", "sourceIdx": [0, 1], "evidence": { "segs": [39, 40, 42, 45, 47, 49], "confidence": 0.9 } },
+        { "text": "אפילו זיינע קעגנער האבן מודה געווען: ראבי סאלאווייטשיק האט געזאגט ביי א מזרחי כינוס אז דער רבי האלט זיי אפ. צוליב אים, ענדיגט דער משגיח, גלייבן אידן נאך אלץ אין ביאת המשיח ווי דער רמב\"ם האט עס.", "sourceIdx": [2], "evidence": { "segs": [51, 54, 55, 60, 62], "confidence": 0.9 } }
       ]
     }
   ]
