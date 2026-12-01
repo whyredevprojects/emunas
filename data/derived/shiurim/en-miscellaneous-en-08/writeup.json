@@ -1,0 +1,55 @@
+{
+  "shiurId": "en-miscellaneous-en-08",
+  "model": "opus",
+  "variant": "raw",
+  "promptVersion": "p4b-v3",
+  "extractionVariant": "extraction",
+  "en": [
+    {
+      "sectionIndex": 0,
+      "heading": "A neighbor's view of the Satmar Rebbe",
+      "paragraphs": [
+        { "text": "During the shiva of the Satmar Rebbe, the Mashgiach says the sun is dimmed now that the tzaddik's voice of Torah and tefillah is silenced. Living on his block, he would see him at three and five in the morning over his sefarim; apart from Shabbos he never went to bed. Reb Reuven Grozovsky would leave the Rebbe saying he envied him, since the whole Torah was open to him.", "sourceIdx": [], "evidence": { "segs": [2, 5, 10, 13, 18, 19], "confidence": 0.95 } }
+      ]
+    },
+    {
+      "sectionIndex": 1,
+      "heading": "Opposed but respected",
+      "paragraphs": [
+        { "text": "Crowds came from distant continents for his brachos, and a hundred thousand attended the levayah. The Rebbe was opposed, yet respected as a man of truth. He fought the State of Israel like a lion because he feared it would be taken for the final geulah; the Mashgiach himself heard Ben-Gurion called Moshiach ben David.", "sourceIdx": [], "evidence": { "segs": [21, 26, 31, 33, 35, 36], "confidence": 0.95 } }
+      ]
+    },
+    {
+      "sectionIndex": 2,
+      "heading": "The Moshiach of the Rambam",
+      "paragraphs": [
+        { "text": "The Rebbe awaited the pure geulah of the Rambam in Hilchos Melachim: a king of the house of David, toiling in Torah, who fights the wars of Hashem and rebuilds the Beis Hamikdash, leading the world, as Tzefaniah says, to serve Hashem together.", "sourceIdx": [0, 1], "evidence": { "segs": [39, 40, 42, 45, 47, 49], "confidence": 0.9 } },
+        { "text": "Even his adversaries admitted he was right: Rabbi Soloveitchik told a Mizrachi conference that the Rebbe kept them in check. Because of him, the Mashgiach concludes, Jews still believe in the coming of Moshiach as the Rambam has it.", "sourceIdx": [2], "evidence": { "segs": [51, 54, 55, 60, 62], "confidence": 0.9 } }
+      ]
+    }
+  ],
+  "yi": [
+    {
+      "sectionIndex": 0,
+      "heading": "א שכנ'ס בליק אויפן סאטמארער רבי'ן",
+      "paragraphs": [
+        { "text": "אין די שבעה פונעם סאטמארער רבי'ן זאגט דער משגיח אז די זון איז פארטונקלט, ווייל דאס קול התורה והתפילה פונעם צדיק איז פארשטומט. ער האט געוואוינט אויף זיין בלאק, און דריי און פינף אזייגער אינדערפרי האט ער אים געזען איבער די ספרים; חוץ שבת איז ער קיינמאל נישט געגאנגען שלאפן. רב ראובן גרוזובסקי פלעגט ארויסגיין פון אים און זאגן אז ער איז אים מקנא, ווייל די גאנצע תורה איז אים אפן.", "sourceIdx": [], "evidence": { "segs": [2, 5, 10, 13, 18, 19], "confidence": 0.95 } }
+      ]
+    },
+    {
+      "sectionIndex": 1,
+      "heading": "א בעל מחלוקת וואס מ'האט רעספעקטירט",
+      "paragraphs": [
+        { "text": "פון ווייטע לענדער זענען אידן געקומען נעמען ברכות, און הונדערט טויזנט זענען געווען ביי דער לויה. מ'האט זיך קעגנגעשטעלט צו אים, אבער מ'האט אים רעספעקטירט אלס א מאן פון אמת. ער האט געקעמפט ווי א לייב קעגן דער מדינה, ווייל ער האט מורא געהאט אז מ'וועט זי האלטן פאר דער גאולה אחרונה; דער משגיח אליין האט געהערט ווי מ'רופט בן גוריון משיח בן דוד.", "sourceIdx": [], "evidence": { "segs": [21, 26, 31, 33, 35, 36], "confidence": 0.95 } }
+      ]
+    },
+    {
+      "sectionIndex": 2,
+      "heading": "דער משיח פונעם רמב\"ם",
+      "paragraphs": [
+        { "text": "דער רבי האט געווארט אויף דער ריינער גאולה פונעם רמב\"ם אין הלכות מלכים: א מלך פון בית דוד, הוגה בתורה, וואס קעמפט די מלחמות ה' און בויט דעם בית המקדש, און ברענגט די וועלט, ווי דער נביא צפניה זאגט, צו דינען השם יתברך צוזאמען.", "sourceIdx": [0, 1], "evidence": { "segs": [39, 40, 42, 45, 47, 49], "confidence": 0.9 } },
+        { "text": "אפילו זיינע קעגנער האבן מודה געווען: ראבי סאלאווייטשיק האט געזאגט ביי א מזרחי כינוס אז דער רבי האלט זיי אפ. צוליב אים, ענדיגט דער משגיח, גלייבן אידן נאך אלץ אין ביאת המשיח ווי דער רמב\"ם האט עס.", "sourceIdx": [2], "evidence": { "segs": [51, 54, 55, 60, 62], "confidence": 0.9 } }
+      ]
+    }
+  ]
+}
