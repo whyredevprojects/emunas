@@ -162,7 +162,7 @@ async function checkUrls(urls: string[]): Promise<string[]> {
 }
 
 function ledgerDirty(): string {
-  return execFileSync("git", ["status", "--porcelain", "--", LEDGER_PATH], { encoding: "utf8" }).trim();
+  return execFileSync("git", ["status", "--porcelain", "--", LEDGER_PATH], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
 
 function loudCommit(): void {
