@@ -7,8 +7,26 @@ const read = (name: string): unknown =>
   JSON.parse(readFileSync(resolve(repoRoot, "site-policy", name), "utf8"));
 
 describe("site-policy", () => {
-  it("ships an empty transcript eligibility list (integration-plan §0.3)", () => {
-    expect(read("transcript-eligibility.json")).toStrictEqual({ policyVersion: 1, eligible: {} });
+  it("transcript eligibility entries are complete, Sofer-only and never searchable (integration-plan §0.3)", () => {
+    // The identity check (entry equals the current transcript) runs through the gate, the only door
+    // to the transcripts: packages/corpus/test/transcript-gate.test.ts.
+    const policy = read("transcript-eligibility.json") as { policyVersion: unknown; eligible: Record<string, Record<string, unknown>> };
+    expect(Object.keys(policy).sort()).toEqual(["eligible", "policyVersion"]);
+    expect(policy.policyVersion).toBe(1);
+    expect(typeof policy.eligible).toBe("object");
+    const allowed = ["allowSearch", "approvedAt", "approvedBy", "mode", "model", "note", "quality", "transcribedAt"];
+    for (const [id, e] of Object.entries(policy.eligible)) {
+      expect(id).toMatch(/^[a-z0-9][a-z0-9-]*$/);
+      expect(Object.keys(e).every((k) => allowed.includes(k)), id).toBe(true);
+      expect(typeof e["model"] === "string" && e["model"].startsWith("sofer.ai/"), id).toBe(true);
+      expect(e["mode"] === null || typeof e["mode"] === "string", id).toBe(true);
+      expect(e["transcribedAt"] === null || typeof e["transcribedAt"] === "string", id).toBe(true);
+      expect(["reviewed", "high-asr"]).toContain(e["quality"]);
+      expect(typeof e["approvedBy"] === "string" && e["approvedBy"].trim() !== "", id).toBe(true);
+      expect(e["approvedAt"]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(e["allowSearch"], id).toBe(false);
+      expect(e["note"] === undefined || e["note"] === null || typeof e["note"] === "string", id).toBe(true);
+    }
   });
 
   it("ships the default publish policy", () => {

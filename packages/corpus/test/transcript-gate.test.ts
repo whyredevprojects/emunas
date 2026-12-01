@@ -47,10 +47,18 @@ describe("transcript gate", () => {
     expect(transcriptViewEnabled(ON)).toBe(true);
   });
 
-  it("returns null with the shipped (empty) eligibility file, even with the flag on", () => {
+  it("returns null for a recording the shipped eligibility file does not name, even with the flag on", () => {
     expect(eligibilityEntry(REC)).toBeNull();
     expect(readEligibleTranscript(REC, { env: ON })).toBeNull();
     expect(readEligibleTranscript("e-english-sets-emunah-english-01-emunah-english", { env: ON, eligibilityFile: ELIGIBILITY_FILE })).toBeNull();
+  });
+
+  it("every shipped eligibility entry still matches its current transcript (re-approval needed otherwise)", () => {
+    const shipped = (JSON.parse(readFileSync(ELIGIBILITY_FILE, "utf8")) as { eligible: Record<string, unknown> }).eligible;
+    for (const id of Object.keys(shipped)) {
+      expect(eligibilityEntry(id), id).not.toBeNull();
+      expect(readEligibleTranscript(id, { env: ON })?.recordingId, id).toBe(id);
+    }
   });
 
   it("returns null with the flag off even when the entry matches", () => {
@@ -135,13 +143,38 @@ describe("emitEligibleTranscripts / readPublishedTranscripts", () => {
     expect(readdirSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR))).toEqual([`${MINI_REC}.json`]);
     const raw = readFileSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR, `${MINI_REC}.json`), "utf8");
     const body = JSON.parse(raw) as PublicTranscriptFile;
-    expect(Object.keys(body).sort()).toEqual(["cues", "lang", "quality", "recordingId", "schemaVersion", "version"]);
+    expect(Object.keys(body).sort()).toEqual(["cues", "gaps", "lang", "quality", "recordingId", "schemaVersion", "version"]);
+    expect(body.gaps).toEqual([]);
     expect(body.version).toBe(transcriptVersion(identity));
     expect(body.cues).toEqual([[0, 4, SYNTH], [6, 9, "second cue"]]);
     for (const k of ["model", "segments", "transcribedAt", "approvedBy", "key"]) expect(raw).not.toContain(`"${k}"`);
     // The sites read it back only with the flag on.
     expect([...readPublishedTranscripts(f.outDir, { env: ON, eligibilityFile: f.eligibilityFile }).keys()]).toEqual([MINI_REC]);
     expect(readPublishedTranscripts(f.outDir, { env: {}, eligibilityFile: f.eligibilityFile }).size).toBe(0);
+  });
+
+  it("gaps: from alignment.checks.soferGaps, word counts dropped, sorted, merged, clamped", () => {
+    const f = emitFixture({
+      transcript: {
+        ...transcript,
+        recordingId: MINI_REC,
+        segments: [[0, 4, SYNTH]],
+        alignment: {
+          method: "x",
+          checks: { soferGaps: [[8, 10, 7], [1, 2, 3], [9.5, 11, 4], [11.5, 20, 9], [30, 40, 2], [3, 3, 1]], soferRepeats: [] },
+        },
+      },
+    });
+    emitEligibleTranscripts({ ...f, recordingIds: [MINI_REC], env: ON });
+    const raw = readFileSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR, `${MINI_REC}.json`), "utf8");
+    const body = JSON.parse(raw) as PublicTranscriptFile;
+    // duration 12: [11.5, 20] is clamped to [11.5, 12], [30, 40] and the empty [3, 3] drop out.
+    expect(body.gaps).toEqual([[1, 2], [8, 11], [11.5, 12]]);
+    for (const k of ["alignment", "soferGaps", "soferRepeats", "checks"]) expect(raw).not.toContain(`"${k}"`);
+    expect([...readPublishedTranscripts(f.outDir, { env: ON, eligibilityFile: f.eligibilityFile }).keys()]).toEqual([MINI_REC]);
+    // Flag off still writes nothing.
+    expect(emitEligibleTranscripts({ ...f, recordingIds: [MINI_REC], env: {} }).emitted).toEqual([]);
+    expect(existsSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR))).toBe(false);
   });
 
   it("identity mismatch, out-of-scope recording or empty eligibility: nothing emitted", () => {
@@ -172,7 +205,7 @@ describe("emitEligibleTranscripts / readPublishedTranscripts", () => {
     expect(r.emitted).toEqual([]);
     expect(r.skipped).toEqual([{ recordingId: MINI_REC, reason: "model-not-approvable" }]);
     // A stale or hand-made public file for it is not served either.
-    const body = { schemaVersion: 1, recordingId: MINI_REC, quality: "reviewed", lang: "yi", version: transcriptVersion(whisper), cues: [[0, 1, SYNTH]] };
+    const body = { schemaVersion: 1, recordingId: MINI_REC, quality: "reviewed", lang: "yi", version: transcriptVersion(whisper), cues: [[0, 1, SYNTH]], gaps: [] };
     mkdirSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR), { recursive: true });
     writeFileSync(join(f.outDir, PUBLIC_TRANSCRIPT_DIR, `${MINI_REC}.json`), JSON.stringify(body));
     expect(readPublishedTranscripts(f.outDir, { env: ON, eligibilityFile: f.eligibilityFile }).size).toBe(0);
@@ -186,7 +219,7 @@ describe("emitEligibleTranscripts / readPublishedTranscripts", () => {
     expect(readPublishedTranscripts(f.outDir, { env: ON, eligibilityFile: f.eligibilityFile }).size).toBe(0);
     writeFileSync(f.eligibilityFile, JSON.stringify({ policyVersion: 1, eligible: {} }));
     expect(readPublishedTranscripts(f.outDir, { env: ON, eligibilityFile: f.eligibilityFile }).size).toBe(0);
-    // And never with the shipped (empty) eligibility file.
+    // And never with the shipped eligibility file, which does not name this recording.
     expect(readPublishedTranscripts(f.outDir, { env: ON }).size).toBe(0);
   });
 

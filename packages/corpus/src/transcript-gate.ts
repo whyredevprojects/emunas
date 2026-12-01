@@ -72,6 +72,16 @@ const TranscriptSchema = v.object({
   language: v.nullable(v.string()),
   duration: v.number(),
   segments: v.array(v.tuple([v.number(), v.number(), v.string()])),
+  /** Only `checks.soferGaps` is read: `[start, end, wordCount]` stretches Sofer left without text. */
+  alignment: v.exactOptional(
+    v.looseObject({
+      checks: v.exactOptional(
+        v.looseObject({
+          soferGaps: v.exactOptional(v.array(v.tuple([v.number(), v.number(), v.number()]))),
+        }),
+      ),
+    }),
+  ),
 });
 
 const Seconds = v.pipe(v.number(), v.minValue(0));
@@ -84,14 +94,16 @@ const PublicTranscriptSchema = v.strictObject({
   lang: v.nullable(v.string()),
   version: v.pipe(v.string(), v.regex(/^[0-9a-f]{16}$/)),
   cues: v.array(v.tuple([Seconds, Seconds, v.string()])),
+  gaps: v.array(v.tuple([Seconds, Seconds])),
 });
 
 export type EligibilityEntry = v.InferOutput<typeof EntrySchema>;
 export type EligibleTranscript = v.InferOutput<typeof TranscriptSchema>;
 /**
  * `.corpus/transcript/<recordingId>.json` and the sites' `transcript/<recordingId>.json`.
- * `cues` are `[start, end, text]` in recording-local seconds; `version` identifies the approved
- * transcription (see `transcriptVersion`).
+ * `cues` are `[start, end, text]` in recording-local seconds; `gaps` are `[start, end]` stretches
+ * with no text (sorted, merged, clamped to the duration; numbers only); `version` identifies the
+ * approved transcription (see `transcriptVersion`).
  */
 export type PublicTranscriptFile = v.InferOutput<typeof PublicTranscriptSchema>;
 
@@ -154,6 +166,29 @@ export function readEligibleTranscript(recordingId: string, opts: GateOptions = 
   return tr;
 }
 
+/**
+ * Sofer's flagged gaps as public `[start, end]` pairs: the word count is dropped, each stretch is
+ * clamped to `[0, duration]`, empty ones are dropped, and overlapping or touching ones are merged.
+ */
+export function publicGaps(raw: readonly (readonly [number, number, number])[] | undefined, duration: number): [number, number][] {
+  const max = Number.isFinite(duration) && duration > 0 ? duration : Number.POSITIVE_INFINITY;
+  const spans: [number, number][] = [];
+  for (const [a, b] of raw ?? []) {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+    const start = Math.max(0, Math.min(a, max));
+    const end = Math.max(0, Math.min(b, max));
+    if (end > start) spans.push([start, end]);
+  }
+  spans.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const out: [number, number][] = [];
+  for (const s of spans) {
+    const last = out[out.length - 1];
+    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+    else out.push([s[0], s[1]]);
+  }
+  return out;
+}
+
 /** The public projection of an approved transcript (copies allowed fields only). */
 export function toPublicTranscript(tr: EligibleTranscript, entry: EligibilityEntry): PublicTranscriptFile {
   const cues: [number, number, string][] = [];
@@ -169,6 +204,7 @@ export function toPublicTranscript(tr: EligibleTranscript, entry: EligibilityEnt
     lang: tr.language,
     version: transcriptVersion(entry),
     cues,
+    gaps: publicGaps(tr.alignment?.checks?.soferGaps, tr.duration),
   };
 }
 

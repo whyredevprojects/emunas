@@ -99,6 +99,12 @@ export interface EmitOptions {
   neighbors?: { byShiur: ReadonlyMap<string, ShiurRelated["neighbors"]>; fingerprint: string };
   /** Featured-slot policy (corpus-policy `featured`, D7); defaults to the shipped defaults. */
   featured?: FeaturedPolicy;
+  /**
+   * Recording ids whose public transcript file this build writes (`transcript/<id>.json`, flag on
+   * only). Their `recordings[].transcript.eligible` is stamped `true`; every other recording keeps
+   * `false`. Ids only: no transcript content reaches this module.
+   */
+  transcriptIds?: ReadonlySet<string>;
 }
 
 export type EmittedFiles = Map<string, DataFiles[keyof DataFiles]>;
@@ -482,7 +488,7 @@ export function emitLiveData(input: CorpusInput, opts: EmitOptions): EmittedFile
     const file: ShiurFile = {
       schemaVersion: V,
       ...rest,
-      recordings: recordings.map((r) => ({ ...r })),
+      recordings: recordings.map((r) => ({ ...r, transcript: { eligible: opts.transcriptIds?.has(r.id) ?? false } })),
       related: { sameOccasion, prev, next, neighbors, titles },
       seriesTitle: series ? lcopy(series.title) : null,
     };
