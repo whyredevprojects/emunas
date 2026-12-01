@@ -92,10 +92,10 @@ export function makeFixture(opts: { shiur?: unknown; allow?: string[] } = {}): F
     [10, 15, HEBREW],
   ];
   writeFileSync(join(transcripts, `${REC}.json`), JSON.stringify({
-    recordingId: REC, key: "x", duration: 15, model: "m", mode: null, transcribedAt: null, language: null, segments: segs,
+    recordingId: REC, key: "x", duration: 15, model: "sofer.ai/m", mode: null, transcribedAt: null, language: null, segments: segs,
   }));
   writeFileSync(join(transcripts, `${OTHER_REC}.json`), JSON.stringify({
-    recordingId: OTHER_REC, key: "y", duration: 5, model: "m", mode: null, transcribedAt: null, language: null,
+    recordingId: OTHER_REC, key: "y", duration: 5, model: "sofer.ai/m", mode: null, transcribedAt: null, language: null,
     segments: [[0, 5, "completely different words about another subject entirely and nothing else at all here today friends"]],
   }));
 

@@ -12,7 +12,7 @@ import { readEligibleTranscriptIds } from "../src/policy.ts";
 
 const REC = "y-synthetic-rec-01";
 const ON = { EMUNAS_TRANSCRIPT_VIEW: "on" };
-const identity = { model: "synthetic/asr", mode: "careful", transcribedAt: "2026-11-01T00:00:00Z" };
+const identity = { model: "sofer.ai/synthetic", mode: "careful", transcribedAt: "2026-11-01T00:00:00Z" };
 const entry = { ...identity, quality: "reviewed", approvedBy: "reviewer", approvedAt: "2026-11-02", allowSearch: false, note: null };
 const SYNTH = "zephyr quokka lantern synthetic words for the guard eligibility test only";
 
@@ -62,6 +62,16 @@ describe("readTranscriptEligibility", () => {
     expect(readTranscriptEligibility(s.siteDir, ON).versions.size).toBe(0);
     writeFileSync(join(s.siteDir, "transcript-eligibility.json"), JSON.stringify({ policyVersion: 1, eligible: [] }));
     expect(() => readTranscriptEligibility(s.siteDir, ON)).toThrow(/expected/);
+  });
+
+  it("never approves a non-Sofer (Whisper) model, with or without the transcripts folder", () => {
+    const whisper = { ...entry, model: "ivrit-ai/yi-whisper-large-v3-ct2" };
+    const t = { recordingId: REC, model: whisper.model, mode: whisper.mode, transcribedAt: whisper.transcribedAt, segments: [] };
+    const s = site({ [REC]: whisper }, t);
+    expect(readTranscriptEligibility(s.siteDir, ON).versions.size).toBe(0);
+    expect(readTranscriptEligibility(s.siteDir, ON, { transcriptsDir: s.transcripts }).versions.size).toBe(0);
+    const file = publicFile({ version: transcriptIdentityVersion(whisper) });
+    expect(checkTranscriptFile(REC, file, readTranscriptEligibility(s.siteDir, ON))).toBe("not-eligible");
   });
 
   it("with the transcripts folder, keeps an entry only while the identity still matches", () => {
