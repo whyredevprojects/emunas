@@ -31,7 +31,7 @@ export interface CompactTranscript {
 
 export interface TranscriptAlignment {
   method: "text-anchored" | "sofer-timestamps";
-  /** Share of words that took their time from a reliable reference word. */
+  /** Share of words that took their time from a reliable reference word (information only: text agreement, not timing quality). */
   anchoredShare: number;
   /** [start, end] stretches timed by interpolation only. */
   unanchoredSpans: [number, number][];
@@ -42,9 +42,14 @@ export interface TranscriptAlignment {
     inBounds: boolean;
     maxSegmentSec: number;
     endGapSec: number;
-    rateOutOfRange: number;
-    rateOutOfRangeShare: number;
-    /** anchoredShare < 0.85: the file needs the later audio-alignment (MMS) pass. */
+    /** Segments faster than 5 words/s. */
+    fastSegments: number;
+    /** [start, end] runs of segments under 0.5 words/s lasting over 30 s. */
+    slowStretches: [number, number][];
+    /** Total and longest unanchoredSpans. */
+    unanchoredSec: number;
+    longestSpanSec: number;
+    /** Unanchored time over 5% of the duration or one span over 60 s: needs the later audio-alignment (MMS) pass. */
     needsAudioAlignment: boolean;
     errors: string[];
     warnings: string[];

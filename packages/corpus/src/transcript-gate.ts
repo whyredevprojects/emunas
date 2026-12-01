@@ -4,7 +4,9 @@
  *
  *   1. the build flag EMUNAS_TRANSCRIPT_VIEW is exactly "on" (default off), checked first, so with
  *      the flag off nothing is read at all;
- *   2. site-policy/transcript-eligibility.json is valid and has an entry for the recording;
+ *   2. site-policy/transcript-eligibility.json is valid and has an entry for the recording whose
+ *      model starts with "sofer.ai/" (APPROVABLE_MODEL_PREFIX): a Whisper transcript is never
+ *      approvable, and an entry naming one is ignored;
  *   3. the entry's identity fields (model, mode, transcribedAt) equal the compact transcript's
  *      top-level fields, so a re-transcription voids the approval.
  *
@@ -37,6 +39,12 @@ export const PUBLIC_TRANSCRIPT_DIR = "transcript";
 export const PUBLIC_TRANSCRIPT_SCHEMA = 1;
 
 const RECORDING_ID = /^[a-z0-9][a-z0-9-]*$/;
+/** Only Sofer transcripts can be approved (the guard's eligible.ts has the same rule). */
+export const APPROVABLE_MODEL_PREFIX = "sofer.ai/";
+
+export function approvableModel(model: string): boolean {
+  return model.startsWith(APPROVABLE_MODEL_PREFIX);
+}
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -125,11 +133,12 @@ function readEligibility(file: string): Record<string, EligibilityEntry> | null 
   return r.success ? r.output.eligible : null;
 }
 
-/** The eligibility entry for a recording, or null (flag is not consulted here). */
+/** The eligibility entry for a recording, or null; an entry for a non-Sofer model is null (flag is not consulted here). */
 export function eligibilityEntry(recordingId: string, opts: GateOptions = {}): EligibilityEntry | null {
   const eligible = readEligibility(opts.eligibilityFile ?? ELIGIBILITY_FILE);
-  if (!eligible) return null;
-  return Object.hasOwn(eligible, recordingId) ? eligible[recordingId]! : null;
+  if (!eligible || !Object.hasOwn(eligible, recordingId)) return null;
+  const entry = eligible[recordingId]!;
+  return approvableModel(entry.model) ? entry : null;
 }
 
 export function readEligibleTranscript(recordingId: string, opts: GateOptions = {}): EligibleTranscript | null {
@@ -175,7 +184,7 @@ export interface EmitOptions {
   env?: Env;
 }
 
-export type EmitSkipReason = "not-in-corpus" | "bad-id" | "unavailable-or-identity-mismatch";
+export type EmitSkipReason = "not-in-corpus" | "bad-id" | "model-not-approvable" | "unavailable-or-identity-mismatch";
 
 export interface EmitResult {
   enabled: boolean;
@@ -213,6 +222,10 @@ export function emitEligibleTranscripts(opts: EmitOptions): EmitResult {
     }
     if (!inScope.has(id)) {
       skipped.push({ recordingId: id, reason: "not-in-corpus" });
+      continue;
+    }
+    if (!approvableModel(eligible[id]!.model)) {
+      skipped.push({ recordingId: id, reason: "model-not-approvable" });
       continue;
     }
     const tr = readEligibleTranscript(id, { env, eligibilityFile, transcriptsDir });
@@ -275,7 +288,7 @@ export function readPublishedTranscripts(corpusDir: string, opts: PublishedOptio
   for (const name of readdirSync(dir).sort()) {
     if (!name.endsWith(".json")) continue;
     const id = name.slice(0, -".json".length);
-    if (!RECORDING_ID.test(id) || !Object.hasOwn(eligible, id)) continue;
+    if (!RECORDING_ID.test(id) || !Object.hasOwn(eligible, id) || !approvableModel(eligible[id]!.model)) continue;
     const r = v.safeParse(PublicTranscriptSchema, readJson(join(dir, name)));
     if (!r.success || r.output.recordingId !== id) continue;
     if (r.output.version !== transcriptVersion(eligible[id]!)) continue;

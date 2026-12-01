@@ -8,7 +8,7 @@
 // run can be repeated. The result replaces data/transcripts/<recordingId>.json.
 //
 // A file whose checks have errors (non-monotonic, out of bounds, segment > 30 s) is not written and
-// the run exits 1. Warnings (speech rate, end gap, anchoredShare < 0.85 = needs the MMS pass) are
+// the run exits 1. Warnings (speech rate, end gap, unanchored time = needs the MMS pass) are
 // listed and stored in alignment.checks. --dry-run aligns and reports without moving or writing.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,8 +89,10 @@ for (const id of ids) {
     al.anchoredShare.toFixed(3),
     c.maxSegmentSec.toFixed(1),
     c.endGapSec.toFixed(1),
-    String(c.rateOutOfRange),
-    String(al.unanchoredSpans.length),
+    String(c.fastSegments),
+    String(c.slowStretches.length),
+    c.unanchoredSec.toFixed(0),
+    c.longestSpanSec.toFixed(0),
     `${ms}`,
   ];
   if (!res.ok) {
@@ -110,7 +112,7 @@ for (const id of ids) {
   rows.push({ id, status: c.needsAudioAlignment ? "MMS" : c.warnings.length ? "warn" : "ok", cols, notes: c.warnings });
 }
 
-const head = ["recording", "status", "method", "words", "segs", "anchored", "maxSeg", "endGap", "rateOut", "spans", "ms"];
+const head = ["recording", "status", "method", "words", "segs", "anchored", "maxSeg", "endGap", "fast", "slow", "unanchS", "maxSpan", "ms"];
 const table = rows.map((r) => [r.id, r.status, ...r.cols]);
 const widths = head.map((h, k) => Math.max(h.length, ...table.map((t) => (t[k] ?? "").length)));
 const line = (cells: string[]): string => cells.map((x, k) => (k < 2 ? x.padEnd(widths[k]!) : x.padStart(widths[k]!))).join("  ");

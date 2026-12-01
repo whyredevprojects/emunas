@@ -18,7 +18,7 @@ import { VerbatimMatcher, type Thresholds } from "./verbatim.ts";
 
 export { tokenize, normalizeForGuard } from "./tokenize.ts";
 export { ShingleIndex, Vocabulary, BREAK, UNKNOWN, type Run } from "./shingles.ts";
-export { TranscriptStore, segmentTexts, DEFAULT_TRANSCRIPTS_DIR } from "./transcripts.ts";
+export { TranscriptStore, segmentTexts, transcriptTexts, extraTranscriptDirs, EXTRA_TRANSCRIPT_DIRS, DEFAULT_TRANSCRIPTS_DIR } from "./transcripts.ts";
 export { collectShiurItems, qualifyId, fieldOf, type ShippedItem, type ShiurUnits } from "./items.ts";
 export { readCorpusUnits, readShiurRecordings, readAllowedTexts, listCorpusShiurFiles } from "./corpus.ts";
 export { readVerbatimAllow, readEligibleTranscriptIds } from "./policy.ts";

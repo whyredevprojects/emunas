@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { CompactTranscript } from "../../src/types.js";
-import { alignSofer, displayTokens, normWord, type SoferRaw } from "../lib/align.js";
+import { alignSofer, displayTokens, normWord, runChecks, type SoferRaw } from "../lib/align.js";
 
 const TR_DIR = "data/transcripts";
 const FILES = [
@@ -132,6 +132,23 @@ test("Sofer word timestamps are used directly when they cover the text", () => {
   assert.ok(res.ok);
 });
 
+test("needsAudioAlignment follows unanchored time, not text agreement", () => {
+  const segs = [{ start: 0, end: 8, text: "a b c d e f g h i j", anchorShare: 1 }];
+  assert.equal(runChecks(segs, 1000, [[100, 140]], 0).needsAudioAlignment, false); // 4%, 40 s
+  assert.equal(runChecks(segs, 1000, [[100, 140], [500, 515]], 0).needsAudioAlignment, true); // 5.5%
+  assert.equal(runChecks(segs, 10000, [[100, 161]], 0).needsAudioAlignment, true); // one span > 60 s
+});
+
+test("speech-rate check: fast segments and long slow stretches only", () => {
+  const w = (n: number): string => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
+  const slow = [0, 12, 24, 36].map((t) => ({ start: t, end: t + 10, text: w(3), anchorShare: 1 })); // 0.3 w/s for 46 s
+  const c = runChecks([...slow, { start: 50, end: 52, text: w(12), anchorShare: 1 }, { start: 60, end: 70, text: w(10), anchorShare: 1 }], 70, [], 0);
+  assert.equal(c.fastSegments, 1);
+  assert.deepEqual(c.slowStretches, [[0, 46]]);
+  const ok = runChecks([{ start: 0, end: 10, text: w(8), anchorShare: 1 }], 10, [], 0); // 0.8 w/s: slow but normal
+  assert.equal(ok.fastSegments + ok.slowStretches.length, 0);
+});
+
 for (const f of FILES) {
   const path = join(TR_DIR, `${f.id}.json`);
   test(`synthetic Sofer alignment: ${f.id}`, { skip: !existsSync(path) && `${path} missing` }, () => {
@@ -158,11 +175,11 @@ for (const f of FILES) {
     const segLen = tr.segments.map(([s, e]) => e - s);
 
     console.log(
-      `  ${f.id} (${f.lang}, ${(orig.duration / 60).toFixed(0)} min, ${res.words.length} words, ${orig.segments.length} -> ${tr.segments.length} segments, median ${q(segLen, 0.5).toFixed(1)} s): ` +
+      `  ${f.id} (${f.lang}, ${(orig.duration / 60).toFixed(0)} min, ${res.words.length} words, ${orig.segments.length} -> ${tr.segments.length} segments, median ${q(segLen, 0.5).toFixed(1)} s, p90 ${q(segLen, 0.9).toFixed(1)} s, max ${q(segLen, 1).toFixed(1)} s): ` +
         `seg-start error median ${q(segErr, 0.5).toFixed(2)} s, p95 ${q(segErr, 0.95).toFixed(2)} s, max ${q(segErr, 1).toFixed(1)} s; ` +
         `word error median ${q(wordErr, 0.5).toFixed(2)} s, p95 ${q(wordErr, 0.95).toFixed(2)} s; ` +
         `60 s gap: ${gapErr.length} segs, median ${q(gapErr, 0.5).toFixed(1)} s; ` +
-        `anchoredShare ${al.anchoredShare}; spans ${JSON.stringify(al.unanchoredSpans)}; ` +
+        `anchoredShare ${al.anchoredShare}; spans ${JSON.stringify(al.unanchoredSpans)}; MMS ${al.checks.needsAudioAlignment}; ` +
         `warnings ${al.checks.warnings.length}; ${ms.toFixed(0)} ms`,
     );
     for (const w of al.checks.warnings) console.log(`    - ${w}`);
@@ -170,6 +187,8 @@ for (const f of FILES) {
     assert.deepEqual(al.checks.errors, []);
     assert.equal(tr.mode, "text-anchored");
     assert.ok(al.anchoredShare >= 0.85, `anchoredShare ${al.anchoredShare}`);
+    assert.ok(q(segLen, 0.5) >= 3 && q(segLen, 0.5) <= 10, `median segment ${q(segLen, 0.5)} s`);
+    assert.ok(q(segLen, 1) <= 15, `longest segment ${q(segLen, 1)} s`);
     assert.ok(q(segErr, 0.5) < 1, `median seg-start error ${q(segErr, 0.5)}`);
     assert.ok(q(segErr, 0.95) < 5, `p95 seg-start error ${q(segErr, 0.95)}`);
     assert.ok(

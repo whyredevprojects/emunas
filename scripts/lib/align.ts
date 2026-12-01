@@ -14,7 +14,8 @@
 //      Whisper segment). Whisper segments longer than 30 s or flagged by noise.ts give no times.
 //      Anchor times are made monotonic (longest non-decreasing run), and unmatched words are
 //      spread between anchors by character share.
-//   4. Words are grouped into 5-20 s segments, cut at sentence punctuation, else at the largest gap.
+//   4. Words are grouped into ~4-10 s segments (15 s at most to reach a sentence end), cut at
+//      sentence punctuation, else at the largest pause; a pause of 1.5 s always cuts.
 //
 // When Sofer supplied word timestamps that cover the text, the same machinery runs against them
 // instead of Whisper (mode "sofer-timestamps").
@@ -61,17 +62,25 @@ export const ALIGN_RULES = {
   maxAnchorSegSec: 30,
   /** DP is used directly for ranges up to this many cells. */
   dpMaxCells: 600_000,
-  /** Segment target length. */
-  segMinSec: 5,
-  segMaxSec: 20,
+  /** Segment target length; a segment runs past segMaxSec (up to segHardMaxSec) only to reach a sentence end. */
+  segMinSec: 4,
+  segMaxSec: 10,
+  segHardMaxSec: 15,
   /** A pause at least this long between words always ends a segment. */
-  forceCutGapSec: 2.5,
+  forceCutGapSec: 1.5,
   /** Checks. */
   checkMaxSegSec: 30,
   checkEndGapSec: 10,
-  rateMin: 1.2,
+  /** Segments faster than this are flagged; slow speech is normal for the Mashgiach. */
   rateMax: 5,
-  minAnchoredShare: 0.85,
+  /** Stretches of consecutive segments slower than slowRate for longer than slowStretchSec are flagged. */
+  slowRate: 0.5,
+  slowStretchSec: 30,
+  /** needsAudioAlignment: unanchored time over this share of the duration, or one span over maxSpanSec. */
+  maxUnanchoredShare: 0.05,
+  maxSpanSec: 60,
+  /** Sofer word timestamps are used when they cover and align this share of the words. */
+  timestampsMinShare: 0.85,
   /** Unanchored runs reported in unanchoredSpans. */
   spanMinWords: 8,
   spanMergeSec: 5,
@@ -479,7 +488,7 @@ export interface Seg {
   anchorShare: number;
 }
 
-/** Group timed words into ~5-20 s segments. */
+/** Group timed words into ~4-10 s segments (see ALIGN_RULES). */
 export function segmentWords(words: TimedWord[]): Seg[] {
   const R = ALIGN_RULES;
   const segs: Seg[] = [];
@@ -489,26 +498,38 @@ export function segmentWords(words: TimedWord[]): Seg[] {
     const t0 = words[i]!.start;
     let best = -1;
     let bestScore = -Infinity;
+    let bestPunct = -1;
     for (let j = i; j < N; j++) {
       const dur = words[j]!.end - t0;
       const gap = j + 1 < N ? words[j + 1]!.start - words[j]!.end : Infinity;
-      if (dur > R.segMaxSec) {
+      if (dur > R.segHardMaxSec) {
         if (best < 0) best = Math.max(i, j - 1);
         break;
       }
-      if (j === N - 1) {
-        best = j;
+      if (j === N - 1 || gap >= R.forceCutGapSec) {
+        // The end, or a pause: cut here unless we are past the target and already have a sentence end.
+        if (dur <= R.segMaxSec || bestPunct < 3) best = j;
         break;
       }
-      if (gap >= R.forceCutGapSec) {
-        best = j;
-        break;
+      const punct = punctScore(words[j]!.text);
+      if (dur > R.segMaxSec) {
+        // Past the target: only a sentence end (when none was found within it) extends the segment.
+        if (punct >= 3 && bestPunct < 3) {
+          best = j;
+          break;
+        }
+        if (best < 0) {
+          best = j;
+          bestPunct = punct;
+        }
+        continue;
       }
       if (dur >= R.segMinSec) {
-        const score = punctScore(words[j]!.text) * 4 + Math.min(gap, 2) * 2 + dur * 0.05;
+        const score = punct * 4 + Math.min(gap, R.forceCutGapSec) * 2 + dur * 0.05;
         if (score >= bestScore) {
           bestScore = score;
           best = j;
+          bestPunct = punct;
         }
       }
     }
@@ -559,12 +580,14 @@ export function unanchoredSpans(words: TimedWord[]): [number, number][] {
 
 export type AlignmentChecks = TranscriptAlignment["checks"];
 
-export function runChecks(segs: Seg[], duration: number, anchoredShare: number, skippedCells: number): AlignmentChecks {
+export function runChecks(segs: Seg[], duration: number, spans: [number, number][], skippedCells: number): AlignmentChecks {
   const R = ALIGN_RULES;
   let monotonic = true;
   let inBounds = true;
   let maxSegSec = 0;
-  let rateOut = 0;
+  let fast = 0;
+  const slow: [number, number][] = [];
+  let run: [number, number] | null = null;
   segs.forEach((s, k) => {
     const p = segs[k - 1];
     if (p && (s.start < p.start || s.end < p.end)) monotonic = false;
@@ -572,7 +595,14 @@ export function runChecks(segs: Seg[], duration: number, anchoredShare: number, 
     maxSegSec = Math.max(maxSegSec, s.end - s.start);
     const nw = s.text.split(/\s+/u).filter((t) => normWord(t)).length;
     const rate = nw / Math.max(0.5, s.end - s.start);
-    if (rate < R.rateMin || rate > R.rateMax) rateOut++;
+    if (rate > R.rateMax) fast++;
+    if (rate < R.slowRate) run = run ? [run[0], s.end] : [s.start, s.end];
+    else run = null;
+    if (run && run[1] - run[0] > R.slowStretchSec) {
+      const last = slow[slow.length - 1];
+      if (last && last[0] === run[0]) last[1] = run[1];
+      else slow.push([run[0], run[1]]);
+    }
   });
   const lastEnd = segs.length ? segs[segs.length - 1]!.end : 0;
   const endGapSec = Math.round((duration - lastEnd) * 10) / 10;
@@ -583,18 +613,26 @@ export function runChecks(segs: Seg[], duration: number, anchoredShare: number, 
   if (!inBounds) errors.push("segment outside [0, duration] or end < start");
   if (maxSegSec > R.checkMaxSegSec) errors.push(`segment of ${maxSegSec.toFixed(1)} s (> ${R.checkMaxSegSec})`);
   if (Math.abs(endGapSec) > R.checkEndGapSec) warnings.push(`last segment ends ${endGapSec} s before the duration`);
-  const rateShare = segs.length ? rateOut / segs.length : 0;
-  if (rateOut) warnings.push(`${rateOut} segment(s) (${(rateShare * 100).toFixed(1)}%) outside ${R.rateMin}-${R.rateMax} words/s`);
-  const needsAudioAlignment = anchoredShare < R.minAnchoredShare;
-  if (needsAudioAlignment) warnings.push(`anchoredShare ${anchoredShare.toFixed(3)} < ${R.minAnchoredShare}: needs the audio-alignment (MMS) pass`);
+  if (fast) warnings.push(`${fast} segment(s) faster than ${R.rateMax} words/s`);
+  for (const [a, b] of slow) warnings.push(`${(b - a).toFixed(0)} s under ${R.slowRate} words/s at ${a.toFixed(0)}-${b.toFixed(0)} s`);
+  const unanchoredSec = spans.reduce((a, [x, y]) => a + (y - x), 0);
+  const longestSpanSec = spans.reduce((a, [x, y]) => Math.max(a, y - x), 0);
+  const needsAudioAlignment = unanchoredSec > R.maxUnanchoredShare * duration || longestSpanSec > R.maxSpanSec;
+  if (needsAudioAlignment) {
+    warnings.push(
+      `unanchored ${unanchoredSec.toFixed(0)} s (${((unanchoredSec / Math.max(1, duration)) * 100).toFixed(1)}%), longest span ${longestSpanSec.toFixed(0)} s: needs the audio-alignment (MMS) pass`,
+    );
+  }
   if (skippedCells) warnings.push(`a large stretch had no anchors and was left unaligned`);
   return {
     monotonic,
     inBounds,
     maxSegmentSec: Math.round(maxSegSec * 10) / 10,
     endGapSec,
-    rateOutOfRange: rateOut,
-    rateOutOfRangeShare: Math.round(rateShare * 1000) / 1000,
+    fastSegments: fast,
+    slowStretches: slow.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]),
+    unanchoredSec: Math.round(unanchoredSec * 10) / 10,
+    longestSpanSec: Math.round(longestSpanSec * 10) / 10,
     needsAudioAlignment,
     errors,
     warnings,
@@ -627,7 +665,7 @@ export function alignSofer(raw: SoferRaw, whisper: CompactTranscript): AlignResu
   const ts = usableTimestamps(raw, nWords);
   if (ts) {
     const t = timeWords(tokens, timestampRefWords(ts), duration);
-    if (t.anchoredShare >= ALIGN_RULES.minAnchoredShare) {
+    if (t.anchoredShare >= ALIGN_RULES.timestampsMinShare) {
       timing = t;
       method = "sofer-timestamps";
     }
@@ -635,11 +673,12 @@ export function alignSofer(raw: SoferRaw, whisper: CompactTranscript): AlignResu
   timing ??= timeWords(tokens, whisperRefWords(whisper.segments), duration);
 
   const segs = segmentWords(timing.words);
-  const checks = runChecks(segs, duration, timing.anchoredShare, timing.skippedCells);
+  const spans = unanchoredSpans(timing.words);
+  const checks = runChecks(segs, duration, spans, timing.skippedCells);
   const alignment: TranscriptAlignment = {
     method,
     anchoredShare: Math.round(timing.anchoredShare * 1000) / 1000,
-    unanchoredSpans: unanchoredSpans(timing.words),
+    unanchoredSpans: spans,
     segmentAnchorShare: segs.map((s) => Math.round(s.anchorShare * 100) / 100),
     checks,
   };
