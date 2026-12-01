@@ -116,6 +116,7 @@ export function initShiurText(
     b.type = "button";
     b.lang = ed;
     b.dataset["g"] = String(g);
+    b.dataset["floor"] = String(part.offset);
     if (cue !== null) b.dataset["i"] = String(cue);
     const clock = formatClock(Math.max(0, g - part.offset));
     const name = (multi ? label("lPlayPart").replace("{part}", String(part.n)) : label("lPlay")).replace("{time}", `⁦${clock}⁩`);
@@ -127,11 +128,17 @@ export function initShiurText(
     return b;
   }
 
+  /** Whether keyboard focus is inside the panel (so a re-render must put it back somewhere in it). */
+  const focusInPanel = () => panel !== null && panel.contains(doc.activeElement);
+
   function status(text: string, retry: boolean): void {
     if (!panel) return;
+    const refocus = focusInPanel();
     const p = el("p", "shiur-text-status", text);
     p.setAttribute("role", "status");
+    p.tabIndex = -1;
     panel.replaceChildren(p);
+    if (refocus) p.focus({ preventScroll: true });
     panel.toggleAttribute("aria-busy", !retry);
     if (retry) {
       const b = el("button", "shiur-text-retry", label("lRetry"));
@@ -152,6 +159,8 @@ export function initShiurText(
     starts = [];
     floors = [];
     els = [];
+    // The summary is not a heading, so on multi-recording shiurim the parts' headings need one above them.
+    if (multi) area.append(el("h2", "visually-hidden", label("lRegion")));
     for (const part of parts) {
       const box = el(multi ? "section" : "div", "shiur-text-part");
       if (multi) box.append(el("h3", "shiur-text-part-head", label("lPart").replace("{n}", String(part.n))));
@@ -194,8 +203,10 @@ export function initShiurText(
     back.append(el("span", "shiur-text-arrow"), label("lBack"));
     back.querySelector("span")?.setAttribute("aria-hidden", "true");
     area.append(back);
+    const refocus = focusInPanel();
     panel.replaceChildren(area);
     panel.removeAttribute("aria-busy");
+    if (refocus) area.focus({ preventScroll: true });
     scroll = area;
     cur = -1;
     wire(area);
@@ -282,9 +293,8 @@ export function initShiurText(
     follow();
   }
 
-  function playAt(g: number, cue: number | null): void {
+  function playAt(g: number, cue: number | null, floor: number): void {
     if (!player || !playable()) return;
-    const floor = cue !== null ? (floors[cue] ?? 0) : 0;
     const target = Math.max(floor, g - PLAY_LEAD_SEC);
     pin = cue;
     pinFrom = target;
@@ -317,6 +327,8 @@ export function initShiurText(
       if (back && back.contains(t)) {
         const p = place();
         if (p) scrollBy(p.top - PLACE_AT * p.h, !reduced());
+        // The button hides itself next; keep focus in the region rather than dropping it to <body>.
+        if (scroll && back.contains(doc.activeElement)) scroll.focus({ preventScroll: true });
         following = true;
         follow();
         return;
@@ -324,14 +336,14 @@ export function initShiurText(
       const btn = t.closest<HTMLButtonElement>("button.shiur-text-time");
       if (btn) {
         const i = btn.dataset["i"];
-        return playAt(Number(btn.dataset["g"]), i === undefined ? null : Number(i));
+        return playAt(Number(btn.dataset["g"]), i === undefined ? null : Number(i), Number(btn.dataset["floor"] ?? 0));
       }
       const span = t.closest<HTMLElement>("[data-cue]");
       if (!span || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const sel = win.getSelection();
       if (sel && !sel.isCollapsed) return;
       const i = Number(span.dataset["cue"]);
-      playAt(starts[i] ?? 0, i);
+      playAt(starts[i] ?? 0, i, floors[i] ?? 0);
     });
   }
 

@@ -10,10 +10,13 @@
  * - Every generated text surface carries the AI label; the corpus layer's label sits once in the header.
  * - Corpus layer (concept-live-corpus D): topic chips open the topic beside the shiur (`TopicPane`),
  *   and when the shiur ends the room offers what to hear next without playing it.
+ * - `?tab=<id>` opens that companion tab (any tab id; it wins over the tab implied by `m`). Selecting a
+ *   tab rewrites the URL in place (`replace`, no scroll reset), keeping `t` and `m`; the first tab
+ *   removes the parameter, and an unknown value is removed on load.
  */
 import { isUiLang, type UiLang } from "@emunas/i18n";
-import { useEffect, useMemo, useState, type JSX } from "react";
-import { useLocation, useParams } from "react-router";
+import { useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { Text } from "../../components/Text.tsx";
 import type { EntityChip, ShiurFile } from "./data.ts";
 import { tFor } from "../../i18n/index.ts";
@@ -32,11 +35,11 @@ import { EndOfShiur } from "./EndOfShiur.tsx";
 import { TopicPane } from "./TopicPane.tsx";
 import type { RoomContext } from "./context.ts";
 import { RoomHeaderDetails } from "./Header.tsx";
-import { hasPlayableAudio, resolveDeepLink } from "./model.ts";
+import { hasPlayableAudio, resolveDeepLink, searchWithTab, tabFromParam } from "./model.ts";
 import { currentQuietOrigin } from "./quiet-link.ts";
 import { roomT } from "./strings.ts";
 import { roomStyles as s } from "./styles.ts";
-import { CompanionTabs, availableTabs, tabForMoment, type TabId } from "./tabs.tsx";
+import { CompanionTabs, availableTabs, tabForMoment, tabOpensAtTop, type TabId } from "./tabs.tsx";
 import { seriesTitle, useRoomData } from "./use-room-data.ts";
 
 function useUiParam(): UiLang {
@@ -79,7 +82,8 @@ export function ListeningRoomPage(): JSX.Element {
 
 function Room({ ui, shiur }: { ui: UiLang; shiur: ShiurFile }): JSX.Element {
   const rt = roomT(ui);
-  const { search } = useLocation();
+  const { search, pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const settings = useSettings((st) => st.read);
   const reading = readingLang({ read: settings }, ui);
   const state = usePlayerState();
@@ -142,12 +146,35 @@ function Room({ ui, shiur }: { ui: UiLang; shiur: ShiurFile }): JSX.Element {
     openTopic: setPane,
   };
 
-  const initialTab: TabId = tabForMoment(deep.momentId) ?? availableTabs(room)[0]!;
-  const [tab, setTab] = useState<TabId>(initialTab);
+  const tabs = availableTabs(room);
+  const tabParam = params.get("tab");
+  const fromParam = tabFromParam(tabParam, tabs);
+  const [tab, setTab] = useState<TabId>(() => fromParam ?? tabForMoment(deep.momentId) ?? tabs[0]!);
+  // A later `&m=` within the same room opens its tab (the first one is handled above).
+  const lastMoment = useRef(deep.momentId);
   useEffect(() => {
+    if (deep.momentId === lastMoment.current) return;
+    lastMoment.current = deep.momentId;
     const t = tabForMoment(deep.momentId);
     if (t) setTab(t);
   }, [deep.momentId]);
+
+  const rewrite = (next: string) => {
+    if (next !== search) void navigate({ pathname, search: next, hash }, { replace: true, preventScrollReset: true });
+  };
+  // On load: an unknown `?tab=` (or one this shiur does not show) is removed; a valid one may scroll
+  // the tab list to the top.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    if (tabParam !== null && fromParam === null) rewrite(searchWithTab(search, null));
+    if (fromParam !== null && tabOpensAtTop(fromParam)) document.querySelector("[data-room-tabs]")?.scrollIntoView?.({ block: "start" });
+  });
+  const selectTab = (id: TabId) => {
+    setTab(id);
+    rewrite(searchWithTab(search, id === tabs[0] ? null : id));
+  };
 
   return (
     <article className={s.room} data-room={shiur.id} data-status={shiur.status}>
@@ -158,7 +185,7 @@ function Room({ ui, shiur }: { ui: UiLang; shiur: ShiurFile }): JSX.Element {
       {mine && state.status === "ended" ? <EndOfShiur room={room} /> : null}
       <div className={s.body}>
         <Chapters room={room} />
-        <CompanionTabs room={room} selected={tab} onSelect={setTab} />
+        <CompanionTabs room={room} selected={tab} onSelect={selectTab} />
       </div>
       <TopicPane room={room} topic={pane} onClose={() => setPane(null)} />
     </article>

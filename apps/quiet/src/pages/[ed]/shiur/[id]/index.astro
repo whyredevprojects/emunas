@@ -9,7 +9,9 @@
  * - `EMUNAS_CORPUS_DIR`: where `.corpus/` is (default: found walking up from the working dir);
  * - host variables of `@emunas/links` (`EMUNAS_DOMAIN`, …) for "Open in the listening app" and
  *   `EMUNAS_FEEDBACK_EMAIL` for "report an error", both through components/seo/site-env.ts
- *   (dev placeholders outside deploy builds; a deploy build without them fails).
+ *   (dev placeholders outside deploy builds; a deploy build without them fails);
+ * - `EMUNAS_TRANSCRIPT_VIEW` (and `EMUNAS_SITE_POLICY_DIR`): which recordings get the read-along
+ *   disclosure, through `readPublishedTranscripts` (components/transcript/published.ts).
  */
 import type { GetStaticPaths } from "astro";
 import ShiurPage from "../../../../components/shiur/ShiurPage.astro";
@@ -17,6 +19,7 @@ import { currentSiteEnv } from "../../../../components/seo/site-env.ts";
 import { currentCorpus } from "../../../../components/shiur/corpus.ts";
 import { useShiurT } from "../../../../components/shiur/strings.ts";
 import { prevNext, reportHref } from "../../../../components/shiur/view.ts";
+import { eligibleParts, publishedTranscripts } from "../../../../components/transcript/published.ts";
 import { EDS, type Ed } from "../../../../lib/edition.ts";
 
 export const getStaticPaths = (() => {
@@ -31,6 +34,8 @@ const corpus = currentCorpus();
 if (!corpus) throw new Error("shiur page without a corpus");
 const shiur = corpus.shiur(id);
 const neighbours = prevNext(ed, shiur, corpus.neighbours[id], corpus.rows, (sid) => corpus.seriesTitle(sid, ed));
+
+const text = eligibleParts(shiur, publishedTranscripts(corpus.dir));
 
 const { links, feedbackEmail } = currentSiteEnv();
 const t = useShiurT(ed);
@@ -49,4 +54,5 @@ const report = reportHref(
   refs={shiur.status === "full" ? corpus.refs(id) : null}
   liveHref={links.live.shiur(ed, id)}
   reportHref={report}
+  text={text}
 />

@@ -96,6 +96,8 @@ describe("apps/live/public/_headers", () => {
       rules.find((r) => r.pattern === pattern)?.headers.find(([n]) => n === name)?.[1];
     expect(get("/assets/*", "Cache-Control")).toBe("public, max-age=31536000, immutable");
     expect(get("/data/*", "Cache-Control")).toBe("public, max-age=300, stale-while-revalidate=86400");
+    // Data files (the read-along files included) are never indexed.
+    expect(get("/data/*", "X-Robots-Tag")).toBe("noindex");
     expect(get("https://:worker.:subdomain.workers.dev/*", "X-Robots-Tag")).toBe("noindex");
     expect(get("/*", "X-Content-Type-Options")).toBe("nosniff");
   });

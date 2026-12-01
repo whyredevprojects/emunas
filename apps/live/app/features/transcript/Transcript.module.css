@@ -1,0 +1,162 @@
+/*
+ * The Text tab's read-along view (docs/sites/transcript-view-design.md §2). The text scrolls inside
+ * its own area, never the page. Logical properties only: controls follow the interface direction,
+ * the text block takes the recording's language and direction.
+ */
+@layer components {
+  .view {
+    display: grid;
+    gap: var(--space-xs);
+  }
+
+  .heading {
+    font-size: var(--step-1);
+    margin-block: 0;
+  }
+
+  .note {
+    margin-block: 0;
+    max-inline-size: var(--measure-wide);
+    font-size: var(--step--1);
+    color: var(--color-ink-muted);
+  }
+
+  .frame {
+    position: relative;
+  }
+
+  .scroller {
+    block-size: calc(100dvh - var(--header-height) - var(--dock-height) - var(--tap-min) - 2 * var(--space-s));
+    min-block-size: 20rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: var(--space-xs) var(--space-xl);
+    padding-inline: var(--space-2xs);
+    border-block: var(--rule-hairline) solid var(--color-rule);
+  }
+
+  .scroller:focus-visible {
+    outline: var(--rule-focus) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .part {
+    margin-block-end: var(--space-m);
+  }
+
+  .partTitle {
+    font-size: var(--step-0);
+    margin-block: var(--space-s) var(--space-2xs);
+  }
+
+  .muted {
+    margin-block: var(--space-2xs);
+    font-size: var(--step--1);
+    color: var(--color-ink-muted);
+  }
+
+  .text {
+    max-inline-size: var(--measure-wide);
+  }
+
+  .paragraph {
+    margin-block: 0 var(--space-s);
+    line-height: 1.7;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 6rem;
+  }
+
+  .gap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs);
+    margin-block: 0 var(--space-s);
+    font-size: var(--step--1);
+    font-style: italic;
+    color: var(--color-ink-muted);
+  }
+
+  .time {
+    font: inherit;
+    font-size: var(--step--1);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-accent);
+    background: transparent;
+    border: 0;
+    padding-block: 0;
+    padding-inline: 0 var(--space-2xs);
+    min-block-size: var(--tap-min);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .time:disabled {
+    color: var(--color-ink-muted);
+    cursor: default;
+    text-decoration: none;
+  }
+
+  .clock {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  .phrase {
+    border-radius: var(--radius-s);
+    cursor: pointer;
+  }
+
+  .current {
+    background: var(--color-highlight);
+    box-shadow: 0 0 0 0.15em var(--color-highlight);
+  }
+
+  .back {
+    position: absolute;
+    inset-block-end: var(--space-s);
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: fit-content;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-s);
+    font: inherit;
+    font-size: var(--step--1);
+    color: var(--color-on-accent);
+    background: var(--color-accent);
+    border: 0;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+  }
+
+  .back:focus-visible {
+    outline: var(--rule-focus) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .retry {
+    font: inherit;
+    color: var(--color-accent);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    min-block-size: var(--tap-min);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  @media print {
+    .scroller {
+      block-size: auto;
+      overflow: visible;
+    }
+
+    .back {
+      display: none;
+    }
+  }
+}

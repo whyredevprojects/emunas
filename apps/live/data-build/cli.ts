@@ -29,7 +29,7 @@ import { buildNeighbors, DEFAULT_EMBED_MODEL, DirBlobReader, type BuildNeighbors
 import { validateFile, type ValidationIssue } from "./schemas.ts";
 import { writeDataDir } from "./write.ts";
 import { isTranscriptDataFile, transcriptDataFiles } from "../app/features/transcript/emit.server.ts";
-import { parseTranscriptFile } from "../app/features/transcript/contract.ts";
+import { parsePublicTranscript } from "../app/features/transcript/contract.ts";
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(APP, "../..");
@@ -174,7 +174,7 @@ export async function main(argv: string[]): Promise<number> {
         }
         if (isTranscriptDataFile(file)) {
           const id = file.slice("transcript/".length, -".json".length);
-          if (!parseTranscriptFile(body, id)) invalid.push({ file, issues: [{ path: "", message: "not a public transcript file" }] });
+          if (!parsePublicTranscript(body, id)) invalid.push({ file, issues: [{ path: "", message: "not a public transcript file" }] });
           continue;
         }
         const issue = validateFile(file, body);

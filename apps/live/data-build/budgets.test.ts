@@ -8,6 +8,7 @@ import {
   APP_BUILD_FILES,
   BR_TARGETS,
   SOFT_TARGETS,
+  TRANSCRIPT_BUDGET,
   checkLiveBudgets,
   projectedPrerender,
   type PrerenderSets,
@@ -49,6 +50,21 @@ describe("checkLiveBudgets", () => {
     ]);
     expect(r.byKind.shiur?.files).toBe(2);
     expect(r.dataFiles).toBe(5);
+  });
+
+  it("public transcript files have their own budget: 80 KiB br and 400 KB raw", () => {
+    const cues = (n: number) => JSON.stringify({ cues: Array.from({ length: n }, (_, i) => [i, i + 1, "synthetic words again"]) });
+    const { data } = tree({
+      "transcript/y-ok-01.json": cues(1000),
+      "transcript/y-raw-02.json": cues(15_000),
+      "transcript/y-br-03.json": noise(TRANSCRIPT_BUDGET.brBytes + 4096),
+    });
+    const r = checkLiveBudgets({ dataDir: data, clientDir: null });
+    expect(r.findings.map((f) => `${f.kind}:${"file" in f ? f.file : ""}`).sort()).toEqual([
+      "transcript-size:transcript/y-br-03.json",
+      "transcript-size:transcript/y-raw-02.json",
+    ]);
+    expect(r.dataFiles).toBe(3);
   });
 
   it("fires for each corpus-layer budget (plan §4) and for each Today file", () => {

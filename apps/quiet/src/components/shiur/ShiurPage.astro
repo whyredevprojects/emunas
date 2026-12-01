@@ -16,7 +16,9 @@
  * topic, story and index pages) seeks there.
  *
  * Input is the public contract only (`PublicShiur`; integration-plan §5.2): no transcript field
- * exists to render.
+ * exists to render. The read-along disclosure (`components/transcript/ShiurText.astro`) shows only
+ * when `text` names a recording whose file may ship; its client module is loaded with `import()`
+ * only on a page that has it (docs/sites/transcript-view-design.md §2).
  */
 import { notice } from "@emunas/i18n";
 import type { LayerShiurRefs, PublicShiur } from "@emunas/corpus/public";
@@ -33,6 +35,8 @@ import { useT } from "../../i18n/index.ts";
 import PrevNext from "./PrevNext.astro";
 import TopicLine from "./TopicLine.astro";
 import { useShiurT } from "./strings.ts";
+import ShiurText from "../transcript/ShiurText.astro";
+import type { ShiurTextView } from "../transcript/published.ts";
 import { topicLine, type ShiurLayer } from "./refs.ts";
 import { sectionHref, sectionTitle, type PrevNextView } from "./view.ts";
 import "./shiur.css";
@@ -50,9 +54,11 @@ interface Props {
   liveHref?: string | null;
   /** `mailto:` link that pre-fills the shiur id, or null when no address is configured. */
   reportHref?: string | null;
+  /** The recordings with text for the read-along view; null (the default) shows nothing. */
+  text?: ShiurTextView | null;
 }
 
-const { ed, shiur, prevNext, layer, refs = null, liveHref = null, reportHref = null } = Astro.props;
+const { ed, shiur, prevNext, layer, refs = null, liveHref = null, reportHref = null, text = null } = Astro.props;
 const t = useShiurT(ed);
 const ui = useT(ed);
 const c = shiur.catalog;
@@ -100,6 +106,7 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
     ) : (
       <p class="notes-pending" lang={ed}>{notice("notesPending", ed)}</p>
     )}
+    <ShiurText ed={ed} view={text} liveHref={liveHref} />
     {prevNext && <PrevNext ed={ed} view={prevNext} shiurLang={shiur.lang} />}
     {reportHref && (
       <p class="report-error" data-print="hide"><a href={reportHref}>{t("report.link")}</a></p>
@@ -107,6 +114,8 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
   </article>
   <script>
     import { initPlayer } from "../../scripts/player.ts";
-    initPlayer(document, window);
+    const player = initPlayer(document, window);
+    const text = document.querySelector<HTMLDetailsElement>("details.shiur-text");
+    if (text) void import("../../scripts/shiur-text.ts").then((m) => m.initShiurText(text, player, window));
   </script>
 </Base>

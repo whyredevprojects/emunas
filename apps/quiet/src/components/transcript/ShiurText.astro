@@ -1,0 +1,62 @@
+---
+/**
+ * The read-along disclosure on the shiur page (docs/sites/transcript-view-design.md §2 "Library
+ * placement"): a closed `<details>` after the notes area, hidden in print. The static HTML holds the
+ * summary, the note on how the text was made, the link into Analyze (`?tab=transcript`) and an empty
+ * panel. The text itself is never in the page (the guard would rightly flag it): the client module
+ * (`scripts/shiur-text.ts`) fetches each part's `/transcript/<recordingId>.json` on the first open.
+ * Its strings and the part list ride on `data-*` attributes.
+ *
+ * Renders nothing when no recording of the shiur has a file (`view` is null), so with the flag off
+ * every page is as before.
+ *
+ * Class names and labels avoid the word the guard's meta-comment rule forbids (§4): a class value is
+ * scanned as prose, and the default build's CSS must not carry it either.
+ */
+import { useT } from "../../i18n/index.ts";
+import type { Ed } from "../../lib/edition.ts";
+import { TEXT_FILE_DIR, analyzeTextHref, type ShiurTextView } from "./published.ts";
+import { useShiurTextT } from "./strings.ts";
+import "./shiur-text.css";
+
+interface Props {
+  ed: Ed;
+  view: ShiurTextView | null;
+  /** The shiur in Analyze (`@emunas/links`), or null when hosts are not configured. */
+  liveHref: string | null;
+}
+
+const { ed, view, liveHref } = Astro.props;
+const t = useShiurTextT(ed);
+const ui = useT(ed);
+const parts = view ? JSON.stringify(view.parts) : "";
+const analyze = liveHref ? analyzeTextHref(liveHref) : null;
+---
+{view && (
+  <details
+    class="shiur-text"
+    id="text"
+    data-print="hide"
+    data-src={TEXT_FILE_DIR}
+    data-parts={parts}
+    data-l-region={t("transcript.summary")}
+    data-l-gap={t("transcript.gap")}
+    data-l-part={t("transcript.part")}
+    data-l-none={t("transcript.partNoText")}
+    data-l-back={t("transcript.backToCurrent")}
+    data-l-loading={t("transcript.loading")}
+    data-l-failed={t("transcript.failed")}
+    data-l-retry={t("transcript.retry")}
+    data-l-play={ui("time.playFrom")}
+    data-l-play-part={ui("time.playFromPart")}
+  >
+    <summary class="shiur-text-summary">{t("transcript.summary")}</summary>
+    <div class="shiur-text-body">
+      <p class="shiur-text-note">{t(view.quality === "high-asr" ? "transcript.note.highAsr" : "transcript.note.reviewed")}</p>
+      {analyze && (
+        <p class="shiur-text-open"><a class="shiur-text-analyze" href={analyze} hreflang={ed}>{t("transcript.openInAnalyze")}</a></p>
+      )}
+      <div class="shiur-text-panel"></div>
+    </div>
+  </details>
+)}
