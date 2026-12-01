@@ -203,6 +203,10 @@ jobs:
     needs: [build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # Same flag as the build job: with the read-along preview on, build-outputs holds transcript
+      # files, and guard post run flag-off would fail on those whatever the plant, proving nothing.
+      EMUNAS_TRANSCRIPT_VIEW: ${{ vars.EMUNAS_TRANSCRIPT_VIEW_PREVIEW || '' }}
     strategy:
       fail-fast: false
       matrix:

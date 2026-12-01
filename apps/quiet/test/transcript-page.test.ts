@@ -18,7 +18,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import { createLeakScanner } from "@emunas/corpus-guard";
@@ -26,7 +26,8 @@ import { UI_LANGS } from "@emunas/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { astroBuild } from "./astro-build.ts";
 
-const app = fileURLToPath(new URL("..", import.meta.url));
+// No trailing slash: astroBuild keys its build lock on this path, shared with the other build tests.
+const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(app, "..", "..");
 const mini = join(repo, "packages", "corpus", "test", "fixtures", "mini");
 const require = createRequire(import.meta.url);

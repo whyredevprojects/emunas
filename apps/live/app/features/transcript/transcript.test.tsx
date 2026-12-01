@@ -208,10 +208,13 @@ describe("Text tab", () => {
     render(<TranscriptTab room={roomOf(withText(tvbb, [rec1.id]))} />);
     const yi = (await screen.findByText("synthetic yi")).closest("[lang]")!;
     expect([yi.getAttribute("lang"), yi.getAttribute("dir")]).toEqual(["yi", "rtl"]);
+    // The time button's name is English: it is marked as the interface's language, not the text's.
+    expect(screen.getByRole("button", { name: /^Play from/ }).closest("[lang]")!.getAttribute("lang")).toBe("en");
     cleanup();
     render(<TranscriptTab room={roomOf(withText(misc01, [misc.id]), { ui: "he" })} />);
     const en = (await screen.findByText("synthetic en")).closest("[lang]")!;
     expect([en.getAttribute("lang"), en.getAttribute("dir")]).toEqual(["en", "ltr"]);
+    expect(en.querySelector("button")!.getAttribute("lang")).toBe("he");
     expect(screen.getByRole("heading", { name: "טקסט השיעור" })).toBeTruthy();
   });
 
@@ -261,18 +264,32 @@ describe("Text tab", () => {
 });
 
 describe("follow", () => {
-  /** Lays phrases out 50 px apart in a 100 px scroll area. */
+  /** Lays phrases out 50 px apart in a 200 px scroll area (band 40–130 px, target 60 px). */
   function layout(): void {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const cue = this.getAttribute("data-cue");
       const top = this.hasAttribute("data-tx-scroller") ? 0 : cue === null ? 0 : Number(cue) * 50 - (this.closest("[data-tx-scroller]")?.scrollTop ?? 0);
-      const height = this.hasAttribute("data-tx-scroller") ? 100 : 20;
+      const height = this.hasAttribute("data-tx-scroller") ? 200 : 20;
       return { top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
     });
   }
 
-  async function setup(reduced: boolean) {
-    if (reduced) vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q }) as MediaQueryList);
+  async function setup(reduced: boolean | { matches: boolean; listeners: Set<() => void> }) {
+    if (typeof reduced === "object") {
+      const mq = reduced;
+      vi.stubGlobal(
+        "matchMedia",
+        (q: string) =>
+          ({
+            get matches() {
+              return q.includes("reduce") && mq.matches;
+            },
+            media: q,
+            addEventListener: (_: string, f: () => void) => mq.listeners.add(f),
+            removeEventListener: (_: string, f: () => void) => mq.listeners.delete(f),
+          }) as unknown as MediaQueryList,
+      );
+    } else if (reduced) vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q }) as MediaQueryList);
     layout();
     const shiur = withText(misc01, [misc.id]);
     const cues: [number, number, string][] = Array.from({ length: 10 }, (_, i) => [i * 5, i * 5 + 5, `synthetic cue ${i}`]);
@@ -292,10 +309,26 @@ describe("follow", () => {
 
   it("scrolls only when the active phrase leaves the comfort band, then to 30%", async () => {
     const { scrollTo, at } = await setup(false);
-    at(5); // cue 1 at 50 px: inside 20%–65%
+    at(5); // cue 1 at 50 px: inside 40–130 px
     expect(scrollTo).not.toHaveBeenCalled();
-    at(20); // cue 4 at 200 px: below the band
-    expect(scrollTo).toHaveBeenCalledWith({ top: 170, behavior: "smooth" });
+    at(15); // cue 3 at 150 px: below the band, less than one area height away
+    expect(scrollTo).toHaveBeenCalledWith({ top: 90, behavior: "smooth" });
+  });
+
+  it("a jump of more than one area height is instant", async () => {
+    const { scrollTo, at } = await setup(false);
+    at(45); // cue 9 at 450 px: 390 px away
+    expect(scrollTo).toHaveBeenCalledWith({ top: 390, behavior: "auto" });
+  });
+
+  it("scroll events alone (our own scrolls) never pause follow", async () => {
+    const { scroller, at } = await setup(false);
+    at(15);
+    act(() => {
+      fireEvent.scroll(scroller);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("button", { name: "Back to the current place" })).toBeNull();
   });
 
   it("a reader scroll pauses follow; the button scrolls back and resumes", async () => {
@@ -303,17 +336,28 @@ describe("follow", () => {
     act(() => {
       fireEvent.wheel(scroller);
     });
-    at(20);
+    at(15);
     expect(scrollTo).not.toHaveBeenCalled();
     const back = screen.getByRole("button", { name: "Back to the current place" });
     act(() => {
       fireEvent.click(back);
     });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 170, behavior: "smooth" });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 90, behavior: "smooth" });
     expect(screen.queryByRole("button", { name: "Back to the current place" })).toBeNull();
-    at(35); // cue 7 at 350 − 170 px: following again
+    at(25); // cue 5 at 250 − 90 px: following again
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 320, behavior: "smooth" });
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 190, behavior: "smooth" });
+  });
+
+  it("paused with the phrase in view, the button shows no arrow", async () => {
+    const { scroller, at } = await setup(false);
+    act(() => {
+      fireEvent.wheel(scroller);
+    });
+    at(5);
+    const back = screen.getByRole("button", { name: "Back to the current place" });
+    expect(back.getAttribute("data-tx-back")).toBe("");
+    expect(back.textContent).not.toMatch(/[↑↓]/);
   });
 
   it("with reduced motion it never scrolls by itself; the button jumps without animation", async () => {
@@ -323,9 +367,22 @@ describe("follow", () => {
     expect(scrollTo).not.toHaveBeenCalled();
     const back = await waitFor(() => screen.getByRole("button", { name: "Back to the current place" }));
     expect(back.getAttribute("data-tx-back")).toBe("down");
+    expect(back.textContent).toContain("↓");
     act(() => {
       fireEvent.click(back);
     });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 420, behavior: "auto" });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 390, behavior: "auto" });
+  });
+
+  it("switching reduced motion on while the tab is open stops automatic scrolling at once", async () => {
+    const mq = { matches: false, listeners: new Set<() => void>() };
+    const { scrollTo, at } = await setup(mq);
+    act(() => {
+      mq.matches = true;
+      for (const f of mq.listeners) f();
+    });
+    at(45);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await waitFor(() => screen.getByRole("button", { name: "Back to the current place" }));
   });
 });

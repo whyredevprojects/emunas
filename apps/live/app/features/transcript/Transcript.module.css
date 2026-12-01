@@ -26,13 +26,23 @@
   }
 
   .scroller {
-    block-size: calc(100dvh - var(--header-height) - var(--dock-height) - var(--tap-min) - 2 * var(--space-s));
+    /* `--tx-fit` is measured (use-fit.ts); the estimate is for the first frame and for no script. */
+    block-size: var(--tx-fit, calc(100dvh - var(--header-height) - var(--dock-height) - var(--tap-min) - 8rem));
     min-block-size: 20rem;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-block: var(--space-xs) var(--space-xl);
     padding-inline: var(--space-2xs);
     border-block: var(--rule-hairline) solid var(--color-rule);
+  }
+
+  @media (max-width: 48rem) {
+    .scroller {
+      block-size: var(
+        --tx-fit,
+        calc(100dvh - var(--header-height) - var(--dock-height) - var(--rail-bar-height) - var(--tap-min) - 8rem)
+      );
+    }
   }
 
   .scroller:focus-visible {

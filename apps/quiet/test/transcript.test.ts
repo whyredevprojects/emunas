@@ -11,11 +11,12 @@
  *
  * The script's size budget (≤ 3 KB brotli) is checked on the real build in transcript-page.test.ts.
  */
+import { join, resolve } from "node:path";
 import { findMetaComments } from "@emunas/corpus-guard";
 import type { PublicTranscriptFile } from "@emunas/corpus/transcript-view";
 import { UI_LANGS } from "@emunas/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { ANALYZE_TEXT_TAB, analyzeTextHref, eligibleParts } from "../src/components/transcript/published.ts";
+import { ANALYZE_TEXT_TAB, analyzeTextHref, eligibilityFile, eligibleParts } from "../src/components/transcript/published.ts";
 import { shiurTextTables } from "../src/components/transcript/strings.ts";
 import { initShiurText, withTime, type ShiurTextPlayer } from "../src/scripts/shiur-text.ts";
 
@@ -60,6 +61,18 @@ const file = (id: string, over: Partial<PublicTranscriptFile> = {}): PublicTrans
   ],
   gaps: [],
   ...over,
+});
+
+describe("eligibilityFile", () => {
+  // The gate's default is resolved from its module's location, which is wrong inside Astro's
+  // bundled prerender chunks; the real build found no eligibility file and shipped nothing.
+  it("takes $EMUNAS_SITE_POLICY_DIR, else the repo's site-policy file walking up from the working directory", () => {
+    expect(eligibilityFile({ EMUNAS_SITE_POLICY_DIR: "/x/policy" })).toBe("/x/policy/transcript-eligibility.json");
+    const repo = resolve(import.meta.dirname, "..", "..", "..");
+    const want = join(repo, "site-policy", "transcript-eligibility.json");
+    expect(eligibilityFile({}, join(repo, "apps", "quiet"))).toBe(want);
+    expect(eligibilityFile({}, repo)).toBe(want);
+  });
 });
 
 describe("eligibleParts", () => {

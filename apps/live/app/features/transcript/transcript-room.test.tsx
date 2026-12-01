@@ -72,6 +72,7 @@ afterEach(() => {
   configureTranscriptFetch(null);
   withText = true;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 async function settle(): Promise<void> {
@@ -114,11 +115,16 @@ describe("Text tab in the room (flag on)", () => {
 
   it("?tab=transcript opens the tab and scrolls the tab list to the top", async () => {
     const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    vi.stubGlobal("scrollTo", scroll);
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (!this.hasAttribute("data-room-tabs")) return rect.call(this);
+      return { top: 300, bottom: 400, height: 100, left: 0, right: 100, width: 100, x: 0, y: 300, toJSON: () => ({}) } as DOMRect;
+    });
     await openAt(`/en/s/${tvbb.id}?t=30&tab=transcript`);
     expect(screen.getByRole("tab", { name: "Text", selected: true })).toBeTruthy();
     await screen.findByText("synthetic room phrase");
-    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    expect(scroll).toHaveBeenCalledWith({ top: 300, behavior: "auto" });
   });
 
   it("a shiur without text: no tab, no fetch, and ?tab=transcript falls back and is removed", async () => {

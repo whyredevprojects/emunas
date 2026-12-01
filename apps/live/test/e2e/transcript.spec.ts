@@ -14,6 +14,8 @@ import { UI_LANGS } from "@emunas/i18n";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const EN = "en-miscellaneous-en-01";
+/** About 1,330 phrases over an hour (the long read-along fixture). */
+const LONG = "en-parsha-en-nch-01";
 const YI = "yi-zmanim-tv-bb-04";
 const RATE = 8000;
 
@@ -135,6 +137,77 @@ test("a shiur without text has no tab and drops ?tab=", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Text" })).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.has("tab")).toBe(false);
   expect(fetched).toBe(false);
+});
+
+/** Where the active phrase's top sits in the scroll area's visible height (0 top, 1 bottom), or null. */
+function placeOfCurrent(page: Page): Promise<number | null> {
+  return scroller(page).evaluate((sc) => {
+    const el = sc.querySelector("[data-cue][aria-current=true]");
+    if (!el) return null;
+    const s = sc.getBoundingClientRect();
+    return (el.getBoundingClientRect().top - s.top) / s.height;
+  });
+}
+
+/** The viewport below the shell's sticky header and above its fixed bottom bars (dock, rail bar). */
+function band(page: Page): Promise<{ top: number; bottom: number }> {
+  return page.evaluate(() => {
+    const h = window.innerHeight;
+    let top = 0;
+    let bottom = h;
+    for (const el of Array.from(document.querySelector("[data-ui]")?.children ?? [])) {
+      const pos = getComputedStyle(el).position;
+      if (pos !== "fixed" && pos !== "sticky") continue;
+      const r = el.getBoundingClientRect();
+      if (!(r.height > 0)) continue;
+      if (r.top <= 1 && r.bottom < h / 2) top = Math.max(top, r.bottom);
+      else if (r.bottom >= h - 1 && r.top > h / 2) bottom = Math.min(bottom, r.top);
+    }
+    return { top, bottom };
+  });
+}
+
+test("a long jump: opened at ?t= mid-shiur, play keeps the active phrase in the band without pausing follow", async ({ page }) => {
+  await openText(page, `/en/s/${LONG}?t=3000&tab=transcript`);
+  await page.locator("[data-dock-slot]").getByRole("button", { name: "Play", exact: true }).click();
+  await expect(dock(page)).toHaveAttribute("data-player-status", "playing", { timeout: 10_000 });
+  await expect(current(page)).toHaveCount(1);
+  const inBand = async () => {
+    const at = await placeOfCurrent(page);
+    return at !== null && at >= 0.15 && at <= 0.7;
+  };
+  await expect.poll(inBand, { timeout: 10_000 }).toBe(true);
+  // Our own scroll (and the corrections after it) never counts as the reader's.
+  await page.waitForTimeout(2500);
+  await expect(page.getByRole("button", { name: "Back to the current place" })).toBeHidden();
+  await expect.poll(inBand, { timeout: 5_000 }).toBe(true);
+});
+
+test("?tab=transcript: the tab list sits just below the header, the text area and its button above the bottom bars", async ({
+  page,
+}) => {
+  await openText(page, `/en/s/${EN}?tab=transcript`);
+  const list = page.locator("[data-room-tabs] [role=tablist]");
+  await expect
+    .poll(async () => {
+      const b = await band(page);
+      const top = (await list.boundingBox())!.y;
+      return Math.abs(top - b.top) <= 2;
+    })
+    .toBe(true);
+  const b = await band(page);
+  const area = (await scroller(page).boundingBox())!;
+  expect(area.y).toBeGreaterThanOrEqual(b.top);
+  expect(area.y + area.height).toBeLessThanOrEqual(b.bottom + 1);
+  // Show the button: play, then scroll the text away.
+  await scroller(page).locator('[data-cue="1"]').dispatchEvent("click");
+  await expect(dock(page)).toHaveAttribute("data-player-status", "playing", { timeout: 10_000 });
+  await scroller(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true })));
+  const back = page.getByRole("button", { name: "Back to the current place" });
+  await expect(back).toBeVisible();
+  const box = (await back.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(b.top);
+  expect(box.y + box.height).toBeLessThanOrEqual(b.bottom);
 });
 
 for (const ui of UI_LANGS) {

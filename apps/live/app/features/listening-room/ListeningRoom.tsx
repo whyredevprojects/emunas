@@ -38,6 +38,7 @@ import { RoomHeaderDetails } from "./Header.tsx";
 import { hasPlayableAudio, resolveDeepLink, searchWithTab, tabFromParam } from "./model.ts";
 import { currentQuietOrigin } from "./quiet-link.ts";
 import { roomT } from "./strings.ts";
+import { scrollToBandTop } from "./viewport.ts";
 import { roomStyles as s } from "./styles.ts";
 import { CompanionTabs, availableTabs, tabForMoment, tabOpensAtTop, type TabId } from "./tabs.tsx";
 import { seriesTitle, useRoomData } from "./use-room-data.ts";
@@ -165,12 +166,17 @@ function Room({ ui, shiur }: { ui: UiLang; shiur: ShiurFile }): JSX.Element {
   // On load: an unknown `?tab=` (or one this shiur does not show) is removed; a valid one may scroll
   // the tab list to the top.
   const opened = useRef(false);
+  const stopTabScroll = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
     if (tabParam !== null && fromParam === null) rewrite(searchWithTab(search, null));
-    if (fromParam !== null && tabOpensAtTop(fromParam)) document.querySelector("[data-room-tabs]")?.scrollIntoView?.({ block: "start" });
+    if (fromParam === null || !tabOpensAtTop(fromParam)) return;
+    const el = document.querySelector("[data-room-tabs]");
+    // Below the sticky header, and again while the panel fills in (it shows a loading line first).
+    if (el) stopTabScroll.current = scrollToBandTop(el);
   });
+  useEffect(() => () => stopTabScroll.current?.(), []);
   const selectTab = (id: TabId) => {
     setTab(id);
     rewrite(searchWithTab(search, id === tabs[0] ? null : id));

@@ -668,7 +668,10 @@ takes it only for `target: staging`, from the `staging` environment's variable
 `EMUNAS_TRANSCRIPT_VIEW` (Settings → Environments → staging → Variables: `on`). Production never
 gets it from a variable; going live is a one-line change in `deploy.yml`. For PR builds, `ci.yml`'s
 `build` job reads the repository variable `EMUNAS_TRANSCRIPT_VIEW_PREVIEW` (a different name on
-purpose: a repository variable called `EMUNAS_TRANSCRIPT_VIEW` would reach production too).
+purpose: a repository variable called `EMUNAS_TRANSCRIPT_VIEW` would reach production too). The
+`chain-selftest` jobs read the same variable: they run guard post over the `build` job's outputs,
+and with the preview on those hold transcript files that guard post accepts only with the flag on.
+Without it, guard post would fail on them whatever the plant, and the self-test would prove nothing.
 
 **Staging preview.** Actions → `deploy` → Run workflow, pick the branch, `target: staging`. Then check:
 

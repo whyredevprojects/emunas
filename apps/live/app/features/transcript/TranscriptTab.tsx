@@ -28,6 +28,7 @@ import {
 } from "./contract.ts";
 import { transcriptT, type TranscriptT } from "./strings.ts";
 import { transcriptStyles as s } from "./styles.ts";
+import { useFitScroller } from "./use-fit.ts";
 import { useFollow } from "./use-follow.ts";
 import { useTranscripts } from "./use-transcripts.ts";
 
@@ -125,6 +126,7 @@ function ReadAlong({
     if (pinned.current !== null && room.now !== null && room.now >= starts[pinned.current]!) pinned.current = null;
   }, [room.now, starts]);
 
+  useFitScroller(scrollerRef);
   const follow = useFollow(scrollerRef, active, room.playing);
 
   // Stable across ticks so memoized paragraphs do not re-render.
