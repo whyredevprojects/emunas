@@ -284,7 +284,7 @@ export interface TodayFile {
  * One difference from the corpus: `transcript.eligible` is a boolean. The Live data build stamps it
  * `true` for exactly the recordings whose public file `/data/transcript/<recordingId>.json` it wrote
  * in the same run (EMUNAS_TRANSCRIPT_VIEW=on and an approved entry; docs/sites/transcript-view-design.md
- * §5); `.corpus/` keeps the literal `false`. The room lists its Text tab from this flag, with no probe.
+ * §5); `.corpus/` keeps the literal `false`. The room lists its Transcript tab from this flag, with no probe.
  */
 export type LiveRecording = PublicRecording extends infer R
   ? R extends PublicRecording

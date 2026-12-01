@@ -106,8 +106,9 @@ describe("header, chapters and tabs", () => {
 
   it("has no transcript tab or transcript content", async () => {
     const { container } = await openAt("/en/s/yi-zmanim-tv-bb-04");
-    expect(container.innerHTML.toLowerCase()).not.toContain("transcript");
-    for (const tab of screen.getAllByRole("tab")) expect(tab.textContent?.toLowerCase()).not.toContain("transcript");
+    // By the feature's markers, not by the word (the tab's label uses it).
+    expect(container.querySelector('[data-tab="transcript"], [data-transcript-tab], [data-cue]')).toBeNull();
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
   });
 
   it("puts the AI label on every generated-text surface", async () => {

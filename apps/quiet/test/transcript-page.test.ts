@@ -3,8 +3,9 @@
  * Workstream B): a mini corpus with one synthetic transcript approved in a temp policy folder,
  * corpus:build with the flag on, then `astro build` twice, with the flag off and on.
  *
- * - flag off: no `dist/transcript/`, no disclosure, no page references the client module, and the
- *   e2e suite's rule (no `transcri…` in any HTML, JS or CSS file) holds; guard 0 findings;
+ * - flag off: no `dist/transcript/`, no disclosure, no transcript path or Analyze tab link in any
+ *   page (checked by these markers, not by the word), no transcript-bearing field name in any HTML,
+ *   JS or CSS file; guard 0 findings;
  * - flag on: exactly one `dist/transcript/<id>.json` (the gate's file), the closed disclosure on that
  *   shiur's page in every edition of `UI_LANGS` and on no other page, every other page byte-identical
  *   to the flag-off build, no cue text in any HTML file, the client chunk ≤ 3 KB brotli, and the
@@ -127,13 +128,15 @@ describe("flag off", () => {
   it("has no files, no disclosure and no reference to the client module", () => {
     expect(existsSync(join(corpus, "transcript", `${REC}.json`))).toBe(true);
     expect(existsSync(join(distOff, "transcript"))).toBe(false);
+    // By the feature's markers, not the word (its label and class names use it): no disclosure, no
+    // file path, no Analyze tab link, no phrase spans.
     for (const f of htmlFiles(distOff)) {
       const html = readFileSync(f, "utf8");
-      expect(html, f).not.toContain("shiur-text");
+      expect(html, f).not.toMatch(/<details class="transcript"|\/transcript\/|tab=transcript|data-cue/);
     }
     // The rule the e2e shiur suite applies to the default build.
     for (const f of walk(distOff).filter((x) => /\.(html|js|css)$/.test(x))) {
-      expect(readFileSync(f, "utf8"), f).not.toMatch(/transcri|heardAs|asrNotes|audioKey|input\.txt/i);
+      expect(readFileSync(f, "utf8"), f).not.toMatch(/heardAs|asrNotes|audioKey|input\.txt/i);
     }
   });
 
@@ -158,19 +161,19 @@ describe("flag on", () => {
 
   it("puts the closed disclosure on that shiur's page in every edition and nowhere else", () => {
     const withIt = htmlFiles(distOn)
-      .filter((f) => readFileSync(f, "utf8").includes('class="shiur-text"'))
+      .filter((f) => readFileSync(f, "utf8").includes('class="transcript"'))
       .map((f) => relative(distOn, f))
       .sort();
     expect(withIt).toEqual(UI_LANGS.map((ed) => join(ed, "shiur", SHIUR, "index.html")).sort());
     for (const ed of UI_LANGS) {
       const html = readFileSync(join(distOn, ed, "shiur", SHIUR, "index.html"), "utf8");
-      const details = /<details class="shiur-text"[^>]*>/.exec(html)?.[0] ?? "";
+      const details = /<details class="transcript"[^>]*>/.exec(html)?.[0] ?? "";
       expect(details).not.toMatch(/\sopen[\s>=]/);
       expect(details).toContain('data-print="hide"');
       expect(details).toContain('data-src="/transcript/"');
-      expect(html).toMatch(/<a class="shiur-text-analyze" href="[^"]*\/s\/en-parsha-en-nch-01\?tab=transcript"/);
+      expect(html).toMatch(/<a class="transcript-analyze" href="[^"]*\/s\/en-parsha-en-nch-01\?tab=transcript"/);
       // The page loads the client module through the shiur page's script only.
-      expect(html).not.toMatch(/<script[^>]+shiur-text/);
+      expect(html).not.toMatch(/<script[^>]+transcript/);
     }
   });
 
@@ -194,7 +197,7 @@ describe("flag on", () => {
     const page = [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]!).find((s) => s.includes("ShiurPage"));
     expect(page).toBeTruthy();
     const pageJs = readFileSync(join(distOn, page!), "utf8");
-    const chunk = /["'`]\.\/(shiur-text\.[\w-]+\.js)["'`]/.exec(pageJs)?.[1];
+    const chunk = /["'`]\.\/(transcript\.[\w-]+\.js)["'`]/.exec(pageJs)?.[1];
     expect(chunk, "the dynamic import of the client module").toBeTruthy();
     const size = brotliCompressSync(readFileSync(join(distOn, "_astro", chunk!))).length;
     expect(size).toBeLessThanOrEqual(3 * 1024);

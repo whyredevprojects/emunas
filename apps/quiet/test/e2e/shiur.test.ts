@@ -251,8 +251,14 @@ describe("build output", () => {
         expect(brotliCompressSync(html).length, file).toBeLessThanOrEqual(30 * 1024);
       }
     }
+    // The default build has no transcript feature: no disclosure, no file path, no files (checked by
+    // its markers, not by the word, which the feature's own label and class names use).
+    expect(existsSync(join(outDir, "transcript"))).toBe(false);
     for (const f of walk(outDir).filter((x) => /\.(html|js|css)$/.test(x))) {
-      expect(readFileSync(f, "utf8"), f).not.toMatch(/transcri|heardAs|asrNotes|audioKey|input\.txt/i);
+      const text = readFileSync(f, "utf8");
+      expect(text, f).not.toMatch(/heardAs|asrNotes|audioKey|input\.txt/i);
+      if (f.endsWith(".html")) expect(text, f).not.toMatch(/<details class="transcript"|"\/transcript\/|tab=transcript|data-cue/);
+      else expect(text, f).not.toContain("/transcript/");
     }
   });
 

@@ -1,7 +1,7 @@
 /**
  * Hebrew UI copy rules for the Quiet site (the Hebrew edition). Checks every Hebrew string table of
  * the site against its English counterpart: same keys and placeholders, no nikud, the Mashgiach is
- * "המשגיח" and never "הרב" standing for him, never שליט"א, and no remark on the transcript or the
+ * "המשגיח" and never "הרב" standing for him, never שליט"א, and no judgment of the
  * shiur itself. Wording itself is reviewed by a person; this only guards the decisions already made.
  */
 import { describe, expect, it } from "vitest";
@@ -80,7 +80,7 @@ describe("Hebrew UI copy (Quiet)", () => {
     }
   });
 
-  it("never remarks on the transcript or the shiur itself (the guard's term list)", () => {
+  it("never judges the shiur itself (the guard's term list)", () => {
     const tables = Object.entries(PAIRS);
     const all = tables.flatMap(([name, pair]) => strings(pair.he, `${name}.he`));
     expect(all.flatMap(([path, s]) => findMetaComments(s).map((h) => `${path}: ${h.term}`))).toEqual([]);

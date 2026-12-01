@@ -213,27 +213,27 @@ async function open(path: string, opts: { js?: boolean; width?: number } = {}): 
   return page;
 }
 
-async function openText(page: Page): Promise<void> {
-  await page.click("details.shiur-text > summary");
-  await page.waitForSelector(".shiur-text-scroll [data-cue]");
+async function openTranscript(page: Page): Promise<void> {
+  await page.click("details.transcript > summary");
+  await page.waitForSelector(".transcript-scroll [data-cue]");
 }
 
 /** Document-relative top of the first thing after the disclosure. */
 const belowTop = (page: Page) =>
   page.evaluate(() => {
-    const next = document.querySelector("details.shiur-text")!.nextElementSibling as HTMLElement;
+    const next = document.querySelector("details.transcript")!.nextElementSibling as HTMLElement;
     return next.getBoundingClientRect().top + window.scrollY;
   });
 
 describe("without script", () => {
   it("opens the disclosure and shows the note and the link into Analyze", async () => {
     const page = await open(`/en/shiur/${SHIUR}/`, { js: false });
-    expect(await page.$eval("details.shiur-text", (d) => (d as HTMLDetailsElement).open)).toBe(false);
-    await page.click("details.shiur-text > summary");
-    expect(await page.isVisible(".shiur-text-note")).toBe(true);
-    const href = await page.getAttribute("a.shiur-text-analyze", "href");
+    expect(await page.$eval("details.transcript", (d) => (d as HTMLDetailsElement).open)).toBe(false);
+    await page.click("details.transcript > summary");
+    expect(await page.isVisible(".transcript-note")).toBe(true);
+    const href = await page.getAttribute("a.transcript-analyze", "href");
     expect(href).toMatch(new RegExp(`/en/s/${SHIUR}\\?tab=transcript$`));
-    expect(await page.locator(".shiur-text-panel *").count()).toBe(0);
+    expect(await page.locator(".transcript-panel *").count()).toBe(0);
     await page.context().close();
   });
 });
@@ -241,8 +241,8 @@ describe("without script", () => {
 describe("with script", () => {
   it("loads into its own scroll area, plays from a phrase and follows without moving the page", async () => {
     const page = await open(`/en/shiur/${SHIUR}/`);
-    await openText(page);
-    const area = page.locator(".shiur-text-scroll");
+    await openTranscript(page);
+    const area = page.locator(".transcript-scroll");
     const box = await area.evaluate((el) => ({ h: el.clientHeight, sh: el.scrollHeight, max: Math.min(window.innerHeight * 0.6, 30 * 16) }));
     expect(box.h).toBeLessThanOrEqual(box.max + 2);
     expect(box.sh).toBeGreaterThan(box.h);
@@ -268,13 +268,13 @@ describe("with script", () => {
       document.querySelector<HTMLAudioElement>("audio.listen-audio")!.currentTime = 500;
     });
     // 500 s is the start of phrase 125; playback goes on, so take whichever phrase is lit.
-    const lit = () => Number(document.querySelector(".shiur-text-scroll [aria-current]")?.getAttribute("data-cue") ?? -1);
+    const lit = () => Number(document.querySelector(".transcript-scroll [aria-current]")?.getAttribute("data-cue") ?? -1);
     await page.waitForFunction(`(${lit.toString()})() >= 125`);
-    await page.waitForFunction((b) => document.querySelector(".shiur-text-scroll")!.scrollTop > b + 50, before);
+    await page.waitForFunction((b) => document.querySelector(".transcript-scroll")!.scrollTop > b + 50, before);
     await page.waitForTimeout(1200);
     const inView = await page.evaluate(() => {
-      const a = document.querySelector(".shiur-text-scroll")!.getBoundingClientRect();
-      const r = document.querySelector(".shiur-text-scroll [aria-current]")!.getBoundingClientRect();
+      const a = document.querySelector(".transcript-scroll")!.getBoundingClientRect();
+      const r = document.querySelector(".transcript-scroll [aria-current]")!.getBoundingClientRect();
       return r.top >= a.top && r.bottom <= a.bottom;
     });
     expect(inView).toBe(true);
@@ -284,14 +284,14 @@ describe("with script", () => {
     // A wheel over the area pauses follow; the button brings it back.
     await area.hover();
     await page.mouse.wheel(0, -2000);
-    await page.waitForSelector(".shiur-text-back:not([hidden])");
-    await page.click(".shiur-text-back");
-    await page.waitForSelector(".shiur-text-back", { state: "hidden" });
+    await page.waitForSelector(".transcript-back:not([hidden])");
+    await page.click(".transcript-back");
+    await page.waitForSelector(".transcript-back", { state: "hidden" });
 
-    // The Analyze link carries the Text tab and the position.
-    await page.evaluate(() => document.querySelector("a.shiur-text-analyze")!.addEventListener("click", (e) => e.preventDefault()));
-    await page.click("a.shiur-text-analyze");
-    const href = (await page.getAttribute("a.shiur-text-analyze", "href")) ?? "";
+    // The Analyze link carries the Transcript tab and the position.
+    await page.evaluate(() => document.querySelector("a.transcript-analyze")!.addEventListener("click", (e) => e.preventDefault()));
+    await page.click("a.transcript-analyze");
+    const href = (await page.getAttribute("a.transcript-analyze", "href")) ?? "";
     const u = new URL(href);
     expect(u.searchParams.get("tab")).toBe("transcript");
     expect(Number(u.searchParams.get("t"))).toBeGreaterThanOrEqual(499);
@@ -301,10 +301,10 @@ describe("with script", () => {
 
   it("reaches the scroll area and the paragraph buttons from the keyboard", async () => {
     const page = await open(`/en/shiur/${SHIUR}/`);
-    await openText(page);
-    await page.focus(".shiur-text-scroll");
+    await openTranscript(page);
+    await page.focus(".transcript-scroll");
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.className)).toBe("shiur-text-time");
+    expect(await page.evaluate(() => document.activeElement?.className)).toBe("transcript-time");
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => !document.querySelector<HTMLAudioElement>("audio.listen-audio")!.paused);
     await page.context().close();
@@ -314,8 +314,8 @@ describe("with script", () => {
 describe.each(UI_LANGS)("%s edition", (ed) => {
   it("keeps the text in its own direction, is axe-clean and ends with the dedication", async () => {
     const page = await open(`/${ed}/shiur/${SHIUR}/`, { width: ed === "en" ? 1100 : 360 });
-    await openText(page);
-    const flow = await page.$eval(".shiur-text-flow", (el) => [el.getAttribute("lang"), el.getAttribute("dir")]);
+    await openTranscript(page);
+    const flow = await page.$eval(".transcript-flow", (el) => [el.getAttribute("lang"), el.getAttribute("dir")]);
     expect(flow).toEqual(["en", "ltr"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const violations = await axe(page);

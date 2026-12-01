@@ -1,16 +1,17 @@
 /**
- * Remarks on the transcript or on the shiur itself (owner rule, CLAUDE.md "Transcripts are never
- * published"): published text never mentions the transcript or ASR, which point at material that is
- * never published, and never judges the shiur or its words as garbled or unclear ("the shiur is X").
- * Remarks on the sound or the recording are allowed ("poor sound quality", "the recording cuts
- * off"). The post-pass reports every listed phrase in a built page (its visible text and prose
- * attributes; ids and URLs are skipped) or a published data file (every string value but ids).
+ * Judgments of the shiur itself (owner rule, CLAUDE.md "Transcripts on the sites"): published text
+ * never judges the shiur or the Mashgiach's words as garbled or unclear ("the shiur is X"). Remarks
+ * on the sound or the recording are allowed ("poor sound quality", "the recording cuts off"), and so
+ * is the word "transcript": the sites label and describe the approved transcripts they show (the
+ * transcript gate), so the word itself is not listed. The post-pass reports every listed phrase in a
+ * built page (its visible text and prose attributes; ids and URLs are skipped) or a published data
+ * file (every string value but ids).
  *
  * This file is the one place the term list lives. Terms are curated, not generated. Matching folds
  * both sides with `foldBasic` (@emunas/normalize: lowercase, no niqqud or diacritics, quotes dropped,
  * punctuation to spaces) and compares whole words; a word ending in `*` may run on (`garbl*` covers
  * garble, garbled, garbling). A Hebrew term word also matches with the one-letter prefixes Hebrew
- * attaches (`META_COMMENT_PREFIX_LETTERS`: "התמלול", "בשיעור"). There is one list per interface
+ * attaches (`META_COMMENT_PREFIX_LETTERS`: "בשיעור", "הקטע"). There is one list per interface
  * language (`UI_LANGS`), each matched against every text. Words that are ordinary in the
  * Mashgiach's teaching (Yiddish "נישט קלאר" and Hebrew "לא ברור", "not clear"; Yiddish "צעמישט",
  * "confused": "the shofar confuses the Satan"; Hebrew "משובש", "corrupt": "הגירסא משובשת") are
@@ -32,11 +33,6 @@ import { UI_LANGS, type UiLang } from "@emunas/i18n";
  */
 export const META_COMMENT_TERMS_BY_LANG: Readonly<Record<UiLang, readonly string[]>> = {
   en: [
-    // the transcript and its machinery
-    "transcri*",
-    "untranscrib*",
-    "asr",
-    "speech recognition",
     // the shiur or its words judged garbled or unclear
     "garbl*",
     "unintelligib*",
@@ -46,11 +42,6 @@ export const META_COMMENT_TERMS_BY_LANG: Readonly<Record<UiLang, readonly string
     "hard to follow in the recording",
   ],
   yi: [
-    // the transcript ("איבערשרייבונג" is the W5.3 glossary word for a transcription; the verb
-    // "איבערשרייבן", to copy out by hand, is ordinary teaching and is not listed)
-    "טראנסקריפ*",
-    "טראנסקריבי*",
-    "איבערשרייבונג*",
     // the shiur or its words judged unclear (נישט קלאר alone is ordinary teaching)
     "נישט קלאר אויפן שיעור",
     "שיעור איז נישט קלאר",
@@ -73,14 +64,6 @@ export const META_COMMENT_TERMS_BY_LANG: Readonly<Record<UiLang, readonly string
     "צו צומישט* כדי צו פארשטיין",
   ],
   he: [
-    // the transcript and its machinery ("העתקה", copying out, is ordinary teaching and is not listed)
-    "תמלול*",
-    "תמליל*",
-    "תומלל*",
-    "טרנסקריפ*",
-    "טרנסקריב*",
-    "זיהוי דיבור",
-    "זיהוי קולי",
     // the shiur or its words judged garbled (משובש alone is ordinary teaching: "הגירסא משובשת")
     "שיעור משובש*",
     "שיעור הוא משובש*",
@@ -102,7 +85,7 @@ export const META_COMMENT_TERMS_BY_LANG: Readonly<Record<UiLang, readonly string
 export const META_COMMENT_TERMS: readonly string[] = UI_LANGS.flatMap((lang) => META_COMMENT_TERMS_BY_LANG[lang]);
 
 /**
- * One-letter prefixes a language attaches to its words (Hebrew ו ב כ ל מ ש ה: "והתמלול",
+ * One-letter prefixes a language attaches to its words (Hebrew ו ב כ ל מ ש ה: "והקטע",
  * "בשיעור"). A word of that language's terms also matches the text word with up to
  * `MAX_PREFIX_LETTERS` of them in front. Yiddish and English write these as separate words.
  */
@@ -143,7 +126,7 @@ function compileWords(term: string): Word[] {
 
 /**
  * A text word and the words left after taking off up to `MAX_PREFIX_LETTERS` leading `letters`
- * (at least two letters stay): "והתמלול" → והתמלול, התמלול, תמלול.
+ * (at least two letters stay): "בשיעור" → בשיעור, שיעור.
  */
 function prefixForms(word: string, letters: string): string[] {
   const out = [word];

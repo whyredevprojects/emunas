@@ -13,7 +13,7 @@
  * `transcriptViewPlugin` replaces that module with `export const transcriptPanel = null`, so no module
  * of the feature (code, strings or stylesheet) is even part of the client module graph.
  *
- * Even with the flag on, the Text tab appears only for a shiur whose file marks a recording as having
+ * Even with the flag on, the Transcript tab appears only for a shiur whose file marks a recording as having
  * text: the data build stamps `recordings[].transcript.eligible` for exactly the recordings whose
  * public file `/data/transcript/<recordingId>.json` it wrote, which needs an approved entry in
  * `site-policy/transcript-eligibility.json` matching the current transcript (the transcript gate).

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * The read-along view on Library (docs/sites/transcript-view-design.md §2, §4, §7 Workstream B):
- * - strings: no term of the guard's meta-comment list, in any `UI_LANGS` language;
+ * - strings: labelled "Transcript", and no judgment of the shiur (the guard's term list), in any
+ *   `UI_LANGS` language;
  * - the link into Analyze: `…/s/<id>?tab=transcript`, and `t` added from the position;
  * - `eligibleParts`: nothing without a file, part numbers, text language from the file or the shiur;
  * - the client module on a DOM fixture: fetch on the first open only, paragraphs, gap marker,
@@ -16,28 +17,28 @@ import { findMetaComments } from "@emunas/corpus-guard";
 import type { PublicTranscriptFile } from "@emunas/corpus/transcript-view";
 import { UI_LANGS } from "@emunas/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { ANALYZE_TEXT_TAB, analyzeTextHref, eligibilityFile, eligibleParts } from "../src/components/transcript/published.ts";
-import { shiurTextTables } from "../src/components/transcript/strings.ts";
-import { initShiurText, withTime, type ShiurTextPlayer } from "../src/scripts/shiur-text.ts";
+import { ANALYZE_TRANSCRIPT_TAB, analyzeTranscriptHref, eligibilityFile, eligibleParts } from "../src/components/transcript/published.ts";
+import { shiurTables } from "../src/components/shiur/strings.ts";
+import { initTranscript, withTime, type TranscriptPlayer } from "../src/scripts/transcript.ts";
 
 describe("strings", () => {
-  it("hold no term of the guard's meta-comment list, in every UI language", () => {
+  it("label the transcript as such and never judge the shiur, in every UI language", () => {
+    expect(UI_LANGS.map((lang) => shiurTables[lang]["transcript.summary"])).toEqual(["Transcript", "תמלול", "תמלול"]);
     for (const lang of UI_LANGS) {
-      const table = shiurTextTables[lang];
-      for (const [key, value] of Object.entries(table)) {
-        expect(findMetaComments(String(value)), `${lang} ${key}`).toEqual([]);
-      }
+      const entries = Object.entries(shiurTables[lang]).filter(([key]) => key.startsWith("transcript."));
+      expect(entries.length, lang).toBe(11);
+      for (const [key, value] of entries) expect(findMetaComments(String(value)), `${lang} ${key}`).toEqual([]);
     }
   });
 });
 
 describe("the link into Analyze", () => {
-  it("opens the Text tab and keeps the rest of the address", () => {
-    expect(ANALYZE_TEXT_TAB).toBe("transcript");
-    expect(analyzeTextHref("https://analyze.emunas.com/en/s/yi-emunah-1-01")).toBe(
+  it("opens the Transcript tab and keeps the rest of the address", () => {
+    expect(ANALYZE_TRANSCRIPT_TAB).toBe("transcript");
+    expect(analyzeTranscriptHref("https://analyze.emunas.com/en/s/yi-emunah-1-01")).toBe(
       "https://analyze.emunas.com/en/s/yi-emunah-1-01?tab=transcript",
     );
-    expect(analyzeTextHref("/he/s/x-1?m=abc")).toBe("/he/s/x-1?m=abc&tab=transcript");
+    expect(analyzeTranscriptHref("/he/s/x-1?m=abc")).toBe("/he/s/x-1?m=abc&tab=transcript");
   });
 
   it("adds the position as whole seconds and drops it at the start", () => {
@@ -124,7 +125,7 @@ function fakeAudio(): FakeAudio {
 
 interface Fixture {
   root: HTMLDetailsElement;
-  player: ShiurTextPlayer & { pos: number; seekGlobal: Mock<(g: number, play: boolean) => void> };
+  player: TranscriptPlayer & { pos: number; seekGlobal: Mock<(g: number, play: boolean) => void> };
   audio: FakeAudio;
   fetch: Mock<(url: string) => Promise<Response>>;
 }
@@ -139,19 +140,19 @@ function fixture(parts: unknown[], body: (url: string) => unknown = () => file("
   document.documentElement.lang = "en";
   document.documentElement.dir = "ltr";
   document.body.innerHTML = `
-    <details class="shiur-text" data-src="/transcript/" data-parts='${JSON.stringify(parts)}'
-      data-l-region="Text of the shiur" data-l-gap="A few words are missing here." data-l-part="Part {n}"
-      data-l-none="No text for this part." data-l-back="Back to the current place" data-l-loading="Loading the text"
-      data-l-failed="The text could not be loaded." data-l-retry="Try again" data-l-play="Play from {time}"
+    <details class="transcript" data-src="/transcript/" data-parts='${JSON.stringify(parts)}'
+      data-l-region="Transcript" data-l-gap="A few words are missing here." data-l-part="Part {n}"
+      data-l-none="No transcript for this part." data-l-back="Back to the current place" data-l-loading="Loading the transcript"
+      data-l-failed="The transcript could not be loaded." data-l-retry="Try again" data-l-play="Play from {time}"
       data-l-play-part="Play from {time} (part {part})">
-      <summary>Text of the shiur</summary>
-      <div class="shiur-text-body">
-        <p class="shiur-text-note">Note</p>
-        <p class="shiur-text-open"><a class="shiur-text-analyze" href="https://analyze.example/en/s/x?tab=transcript">Open</a></p>
-        <div class="shiur-text-panel"></div>
+      <summary>Transcript</summary>
+      <div class="transcript-body">
+        <p class="transcript-note">Note</p>
+        <p class="transcript-open"><a class="transcript-analyze" href="https://analyze.example/en/s/x?tab=transcript">Open</a></p>
+        <div class="transcript-panel"></div>
       </div>
     </details>`;
-  const root = document.querySelector<HTMLDetailsElement>("details.shiur-text")!;
+  const root = document.querySelector<HTMLDetailsElement>("details.transcript")!;
   const audio = fakeAudio();
   const player = {
     pos: 0,
@@ -171,7 +172,7 @@ function fixture(parts: unknown[], body: (url: string) => unknown = () => file("
 }
 
 async function open(f: Fixture) {
-  const h = initShiurText(f.root, f.player, window, f.fetch);
+  const h = initTranscript(f.root, f.player, window, f.fetch);
   f.root.open = true;
   f.root.dispatchEvent(new Event("toggle"));
   await h.loading();
@@ -207,7 +208,7 @@ afterEach(() => {
 describe("the client module", () => {
   it("fetches nothing until the first open, then each part once", async () => {
     const f = fixture(PARTS_ONE);
-    const h = initShiurText(f.root, f.player, window, f.fetch);
+    const h = initTranscript(f.root, f.player, window, f.fetch);
     expect(f.fetch).not.toHaveBeenCalled();
     expect(h.loading()).toBeNull();
     f.root.open = true;
@@ -225,37 +226,37 @@ describe("the client module", () => {
     for (let t = 0; t < 100; t += 5) cues.push([t, t + 4, `phrase ${t}.`]);
     const f = fixture(PARTS_ONE, () => file("rec-a", { cues }));
     await open(f);
-    const area = f.root.querySelector<HTMLElement>(".shiur-text-scroll")!;
+    const area = f.root.querySelector<HTMLElement>(".transcript-scroll")!;
     expect(area.getAttribute("role")).toBe("region");
-    expect(area.getAttribute("aria-label")).toBe("Text of the shiur");
+    expect(area.getAttribute("aria-label")).toBe("Transcript");
     expect(area.tabIndex).toBe(0);
-    const flow = area.querySelector<HTMLElement>(".shiur-text-flow")!;
+    const flow = area.querySelector<HTMLElement>(".transcript-flow")!;
     expect([flow.lang, flow.dir]).toEqual(["yi", "rtl"]);
-    const paras = area.querySelectorAll(".shiur-text-para");
+    const paras = area.querySelectorAll(".transcript-para");
     expect(paras.length).toBeGreaterThan(1);
     expect(area.querySelectorAll("[data-cue]").length).toBe(20);
-    const btn = paras[1]!.querySelector<HTMLButtonElement>("button.shiur-text-time")!;
+    const btn = paras[1]!.querySelector<HTMLButtonElement>("button.transcript-time")!;
     expect(btn.lang).toBe("en");
     expect(btn.getAttribute("aria-label")).toMatch(/^Play from ⁦\d+:\d\d⁩$/);
     expect(btn.querySelector("bdi")?.dir).toBe("ltr");
     // Only the paragraph buttons are tab stops; phrases are plain spans.
-    expect(area.querySelectorAll("button.shiur-text-time").length).toBe(paras.length);
+    expect(area.querySelectorAll("button.transcript-time").length).toBe(paras.length);
   });
 
   it("marks a flagged gap and shows a line for a part with no text", async () => {
     const f = fixture(PARTS_TWO, () => file("rec-a", { gaps: [[4.5, 4.9]] }));
     await open(f);
     expect(f.fetch.mock.calls).toEqual([["/transcript/rec-a.json"]]);
-    const heads = [...f.root.querySelectorAll(".shiur-text-part-head")].map((h) => h.textContent);
+    const heads = [...f.root.querySelectorAll(".transcript-part-head")].map((h) => h.textContent);
     expect(heads).toEqual(["Part 1", "Part 2"]);
-    const gap = f.root.querySelector<HTMLElement>(".shiur-text-gap")!;
+    const gap = f.root.querySelector<HTMLElement>(".transcript-gap")!;
     expect(gap.textContent).toContain("A few words are missing here.");
     expect([gap.lang, gap.dir]).toEqual(["en", "ltr"]);
-    expect(f.root.querySelector(".shiur-text-none")?.textContent).toBe("No text for this part.");
-    expect(f.root.querySelector("button.shiur-text-time")?.getAttribute("aria-label")).toBe("Play from ⁦0:00⁩ (part 1)");
+    expect(f.root.querySelector(".transcript-none")?.textContent).toBe("No transcript for this part.");
+    expect(f.root.querySelector("button.transcript-time")?.getAttribute("aria-label")).toBe("Play from ⁦0:00⁩ (part 1)");
     // The summary is not a heading: a hidden h2 sits above the parts' h3s.
-    const h2 = f.root.querySelector(".shiur-text-scroll > h2");
-    expect(h2?.textContent).toBe("Text of the shiur");
+    const h2 = f.root.querySelector(".transcript-scroll > h2");
+    expect(h2?.textContent).toBe("Transcript");
     expect(h2?.classList.contains("visually-hidden")).toBe(true);
   });
 
@@ -266,7 +267,7 @@ describe("the client module", () => {
     ];
     const f = fixture(parts, () => file("rec-b", { cues: [[2, 4, "one"]], gaps: [[0.5, 1.5]] }));
     await open(f);
-    f.root.querySelector<HTMLButtonElement>(".shiur-text-gap button.shiur-text-time")!.click();
+    f.root.querySelector<HTMLButtonElement>(".transcript-gap button.transcript-time")!.click();
     expect(f.player.seekGlobal).toHaveBeenLastCalledWith(600, true);
   });
 
@@ -300,7 +301,7 @@ describe("the client module", () => {
     expect(f.player.seekGlobal).not.toHaveBeenCalled();
     window.getSelection()!.removeAllRanges();
     // The paragraph button plays from its first phrase.
-    f.root.querySelector<HTMLButtonElement>("button.shiur-text-time")!.click();
+    f.root.querySelector<HTMLButtonElement>("button.transcript-time")!.click();
     expect(f.player.seekGlobal).toHaveBeenLastCalledWith(0, true);
   });
 
@@ -308,9 +309,9 @@ describe("the client module", () => {
     const cues: [number, number, string][] = Array.from({ length: 40 }, (_, i) => [i * 2, i * 2 + 1.5, `w${i}`]);
     const f = fixture(PARTS_ONE, () => file("rec-a", { cues }));
     await open(f);
-    const area = f.root.querySelector<HTMLElement>(".shiur-text-scroll")!;
+    const area = f.root.querySelector<HTMLElement>(".transcript-scroll")!;
     layout(area);
-    const back = f.root.querySelector<HTMLButtonElement>(".shiur-text-back")!;
+    const back = f.root.querySelector<HTMLButtonElement>(".transcript-back")!;
     f.audio.fire("play");
     // Phrase 4 at 80px of 200: inside the 20%–65% band, nothing moves.
     f.player.pos = 8;
@@ -345,9 +346,9 @@ describe("the client module", () => {
     const cues: [number, number, string][] = Array.from({ length: 40 }, (_, i) => [i * 2, i * 2 + 1.5, `w${i}`]);
     const f = fixture(PARTS_ONE, () => file("rec-a", { cues }));
     await open(f);
-    const area = f.root.querySelector<HTMLElement>(".shiur-text-scroll")!;
+    const area = f.root.querySelector<HTMLElement>(".transcript-scroll")!;
     layout(area);
-    const back = f.root.querySelector<HTMLButtonElement>(".shiur-text-back")!;
+    const back = f.root.querySelector<HTMLButtonElement>(".transcript-back")!;
     f.audio.fire("play");
     f.player.pos = 8;
     f.audio.fire("timeupdate");
@@ -366,30 +367,30 @@ describe("the client module", () => {
     let ok = false;
     const f = fixture(PARTS_ONE, () => (ok ? file("rec-a") : undefined));
     const h = await open(f);
-    expect(f.root.querySelector(".shiur-text-status")?.textContent).toBe("The text could not be loaded.");
-    expect(f.root.querySelector(".shiur-text-scroll")).toBeNull();
+    expect(f.root.querySelector(".transcript-status")?.textContent).toBe("The transcript could not be loaded.");
+    expect(f.root.querySelector(".transcript-scroll")).toBeNull();
     ok = true;
-    const retry = f.root.querySelector<HTMLButtonElement>(".shiur-text-retry")!;
+    const retry = f.root.querySelector<HTMLButtonElement>(".transcript-retry")!;
     retry.focus();
     retry.click();
     // The button is gone with the old content; focus moves to the new status line, then the text.
-    expect(document.activeElement?.classList.contains("shiur-text-status")).toBe(true);
+    expect(document.activeElement?.classList.contains("transcript-status")).toBe(true);
     await h.loading();
-    expect(f.root.querySelector(".shiur-text-scroll")).not.toBeNull();
-    expect(document.activeElement).toBe(f.root.querySelector(".shiur-text-scroll"));
+    expect(f.root.querySelector(".transcript-scroll")).not.toBeNull();
+    expect(document.activeElement).toBe(f.root.querySelector(".transcript-scroll"));
     expect(f.fetch).toHaveBeenCalledTimes(2);
   });
 
   it("rejects a file of another recording or shape", async () => {
     const f = fixture(PARTS_ONE, () => file("rec-other"));
     await open(f);
-    expect(f.root.querySelector(".shiur-text-status")?.textContent).toBe("The text could not be loaded.");
+    expect(f.root.querySelector(".transcript-status")?.textContent).toBe("The transcript could not be loaded.");
   });
 
   it("puts the listener's position on the Analyze link when it is followed", async () => {
     const f = fixture(PARTS_ONE);
     await open(f);
-    const a = f.root.querySelector<HTMLAnchorElement>("a.shiur-text-analyze")!;
+    const a = f.root.querySelector<HTMLAnchorElement>("a.transcript-analyze")!;
     a.addEventListener("click", (e) => e.preventDefault());
     f.player.pos = 754.4;
     a.click();

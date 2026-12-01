@@ -1,5 +1,5 @@
 /**
- * The Text tab (read-along view) in a real browser, on a build made with EMUNAS_TRANSCRIPT_VIEW=on
+ * The Transcript tab (read-along view) in a real browser, on a build made with EMUNAS_TRANSCRIPT_VIEW=on
  * (docs/sites/transcript-view-design.md §7). Runs only under `playwright.read-along.config.ts`
  * (`npm run test:e2e:read-along`): the default configs ignore this file and keep proving the default
  * bundle is clean. The data is the contract fixtures plus a synthetic read-along fixture
@@ -67,13 +67,13 @@ const current = (page: Page) => scroller(page).locator("[data-cue][aria-current=
 async function openText(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await page.locator("[data-room]").waitFor();
-  await expect(page.getByRole("tab", { name: "Text", selected: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Transcript", selected: true })).toBeVisible();
   await scroller(page).locator("[data-cue]").first().waitFor();
 }
 
 test("?tab=transcript opens the tab; play from a phrase; the highlight moves", async ({ page }) => {
   await openText(page, `/en/s/${EN}?tab=transcript`);
-  await expect(page.getByRole("heading", { name: "Text of the shiur" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Transcript" })).toBeVisible();
   await expect(page.getByText(/Written down by machine/)).toBeVisible();
   // The English recording's file has lang null: the text takes the shiur's language.
   await expect(scroller(page).locator("[lang=en][dir=ltr]").first()).toBeVisible();
@@ -123,7 +123,7 @@ test("a Yiddish recording reads right to left inside the English interface, part
   await openText(page, `/en/s/${YI}?tab=transcript`);
   await expect(scroller(page).locator("[lang=yi][dir=rtl]").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Part 1" })).toBeVisible();
-  await expect(page.getByText("No text for this part.")).toBeVisible();
+  await expect(page.getByText("No transcript for this part.")).toBeVisible();
 });
 
 test("a shiur without text has no tab and drops ?tab=", async ({ page }) => {
@@ -134,7 +134,7 @@ test("a shiur without text has no tab and drops ?tab=", async ({ page }) => {
   await page.goto("/en/s/yi-tanya-1-01?tab=transcript");
   await page.locator("[data-room]").waitFor();
   await expect(page.locator("[data-room-tabs] [role=tab]").first()).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Text" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Transcript" })).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).searchParams.has("tab")).toBe(false);
   expect(fetched).toBe(false);
 });
@@ -211,7 +211,7 @@ test("?tab=transcript: the tab list sits just below the header, the text area an
 });
 
 for (const ui of UI_LANGS) {
-  test(`axe is clean on the Text tab (${ui})`, async ({ page }) => {
+  test(`axe is clean on the Transcript tab (${ui})`, async ({ page }) => {
     await page.goto(`/${ui}/s/${EN}?tab=transcript`);
     await scroller(page).locator("[data-cue]").first().waitFor();
     await page.waitForFunction(() => document.fonts.status === "loaded");

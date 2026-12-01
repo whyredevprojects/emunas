@@ -1,8 +1,8 @@
 /**
  * Hebrew UI copy rules for the Live site, the counterpart of `yiddish-copy.test.ts`. Checks every
  * Hebrew string table of the app: the same keys and placeholders as English, Hebrew script without
- * nikud, the Mashgiach named as המשגיח (never הרב as a stand-in for him, never שליט"א), and no remark
- * on the transcript or the shiur itself (corpus-guard's Hebrew term list). Wording itself is reviewed
+ * nikud, the Mashgiach named as המשגיח (never הרב as a stand-in for him, never שליט"א), and no judgment
+ * of the shiur itself (corpus-guard's term list). Wording itself is reviewed
  * by a person; this only guards the decisions already made.
  */
 import { describe, expect, it } from "vitest";
@@ -115,10 +115,9 @@ describe("Hebrew UI copy (Live)", () => {
     expect(ALL.filter(([, s]) => s.includes("וולפסון")).every(([, s]) => s.includes('זצ"ל'))).toBe(true);
   });
 
-  it("never remarks on the transcript or the shiur itself (the guard's Hebrew term list)", () => {
-    // The transcript tab is designed and OFF (TRANSCRIPT_VIEW); its strings name what it shows.
+  it("never judges the shiur itself (the guard's term list)", () => {
     const all = [
-      ...ALL.filter(([path]) => !path.startsWith("transcript")),
+      ...ALL,
       ...strings(CORPUS_LABELS.he, "corpus"),
       ...strings(SECTION_KIND_LABELS, "sectionKinds"),
       ...strings(NOTICES, "notices"),

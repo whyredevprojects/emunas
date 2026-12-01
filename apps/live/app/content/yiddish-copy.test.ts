@@ -147,9 +147,8 @@ describe("Yiddish UI copy (Live)", () => {
     }
   });
 
-  it("never remarks on the transcript or the shiur itself, in either language (the guard's term list)", () => {
-    // The transcript tab is designed and OFF (TRANSCRIPT_VIEW); its strings name what it shows.
-    const tables = Object.entries(PAIRS).filter(([name]) => name !== "transcript");
+  it("never judges the shiur itself, in either language (the guard's term list)", () => {
+    const tables = Object.entries(PAIRS);
     const all = [
       ...tables.flatMap(([name, pair]) => [...strings(pair.en, `${name}.en`), ...strings(pair.yi, `${name}.yi`)]),
       ...strings(seoSamples(seoStrings.en), "seo.en"),

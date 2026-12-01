@@ -3,7 +3,7 @@
  * its fixed bars at the bottom (the player dock, and on narrow screens the rail bar). Measured, not
  * taken from the shell's CSS variables: on a phone the header wraps to two rows and is much taller
  * than `--header-height`. Used by `?tab=` (scroll the tab list to the top of this band) and by the
- * Text tab (size its scroll area to it).
+ * Transcript tab (size its scroll area to it).
  */
 export interface ViewportBand {
   top: number;

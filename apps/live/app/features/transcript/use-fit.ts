@@ -1,5 +1,5 @@
 /**
- * Sizes the Text tab's scroll area to the room it has (docs/sites/transcript-view-design.md §2
+ * Sizes the Transcript tab's scroll area to the room it has (docs/sites/transcript-view-design.md §2
  * "Layout"): the viewport below the shell's sticky header and above its fixed bottom bars (dock, and
  * the rail bar on narrow screens), less the tab list, heading and note above the area. So once the
  * tab list reaches the top, the whole area, its "Back to the current place" button included, is in

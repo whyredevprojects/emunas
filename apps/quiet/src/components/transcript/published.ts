@@ -14,10 +14,10 @@ import { SITE_POLICY_ENV, readPublishedTranscripts } from "@emunas/corpus/transc
 import type { PublicTranscriptFile } from "@emunas/corpus/transcript-view";
 
 /** Where Library serves a recording's file: `/transcript/<recordingId>.json` (§7 "Contract"). */
-export const TEXT_FILE_DIR = "/transcript/";
+export const TRANSCRIPT_FILE_DIR = "/transcript/";
 
 /** The Analyze tab id the link opens (`?tab=transcript`, §2 "Analyze placement"). */
-export const ANALYZE_TEXT_TAB = "transcript";
+export const ANALYZE_TRANSCRIPT_TAB = "transcript";
 
 const cache = new Map<string, ReadonlyMap<string, PublicTranscriptFile>>();
 
@@ -53,7 +53,7 @@ export function publishedTranscripts(corpusDir: string): ReadonlyMap<string, Pub
 }
 
 /** One recording of the shiur as the view needs it. */
-export interface ShiurTextPart {
+export interface TranscriptPart {
   /** 1-based part number in playback order. */
   n: number;
   id: string;
@@ -66,8 +66,8 @@ export interface ShiurTextPart {
   dir: "ltr" | "rtl";
 }
 
-export interface ShiurTextView {
-  parts: ShiurTextPart[];
+export interface TranscriptView {
+  parts: TranscriptPart[];
   /** "high-asr" when any part is unchecked machine text: the note then says so. */
   quality: PublicTranscriptFile["quality"];
 }
@@ -84,9 +84,9 @@ function textLang(file: PublicTranscriptFile | undefined, shiurLang: UiLang): Ui
 export function eligibleParts(
   shiur: Pick<PublicShiur, "lang" | "recordings">,
   published: ReadonlyMap<string, PublicTranscriptFile>,
-): ShiurTextView | null {
+): TranscriptView | null {
   const recordings = [...shiur.recordings].sort((a, b) => a.order - b.order);
-  const parts = recordings.map((r, i): ShiurTextPart => {
+  const parts = recordings.map((r, i): TranscriptPart => {
     const file = published.get(r.id);
     const lang = textLang(file, shiur.lang);
     return { n: i + 1, id: r.id, offset: r.offset, has: file !== undefined, lang, dir: UI_DIR[lang] };
@@ -96,10 +96,10 @@ export function eligibleParts(
   return { parts, quality: files.some((f) => f.quality === "high-asr") ? "high-asr" : "reviewed" };
 }
 
-/** The Analyze shiur URL opened on the Text tab (`…/s/<id>?tab=transcript`), keeping any query it has. */
-export function analyzeTextHref(liveShiurHref: string): string {
+/** The Analyze shiur URL opened on the Transcript tab (`…/s/<id>?tab=transcript`), keeping any query it has. */
+export function analyzeTranscriptHref(liveShiurHref: string): string {
   const absolute = /^[a-z][a-z0-9+.-]*:/i.test(liveShiurHref);
   const u = new URL(liveShiurHref, "http://relative.invalid");
-  u.searchParams.set("tab", ANALYZE_TEXT_TAB);
+  u.searchParams.set("tab", ANALYZE_TRANSCRIPT_TAB);
   return absolute ? u.href : `${u.pathname}${u.search}${u.hash}`;
 }

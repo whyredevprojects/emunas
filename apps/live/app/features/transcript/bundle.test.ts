@@ -58,9 +58,9 @@ describe("transcript feature in the client bundle", () => {
   it("is absent with the default flag", async () => {
     const { entry, lazy } = await bundle({});
     expect(entry).toContain("tab.related"); // the tabs module itself is there
-    expect(entry).not.toMatch(/transcri/i);
-    // Other chunks (data fixtures the tabs module can load) carry the shiur files' `transcript`
-    // descriptor, but no part of the feature.
+    // Checked by the feature's markers (its string keys, data attributes and file path), not by the
+    // word "transcript": the feature's label uses it, and the shiur files' `transcript` descriptor
+    // (in the data fixtures the tabs module can load) is not part of the feature.
     for (const c of lazy) for (const marker of ["tx.tab", "tx.heading", "data-transcript-tab", "/data/transcript/", "data-cue"]) expect(c).not.toContain(marker);
     for (const marker of ["tx.tab", "tx.heading", "/data/transcript/"]) expect(entry).not.toContain(marker);
   }, 120_000);

@@ -4,33 +4,33 @@
  * page below never moves while the view follows the recording. Logical properties only.
  */
 @layer components {
-  .shiur-text {
+  .transcript {
     border-block-start: var(--rule-hairline) solid var(--color-rule-strong);
     padding-block-start: var(--space-m);
     font-size: var(--step-0);
   }
 
-  .shiur-text-summary {
+  .transcript-summary {
     cursor: pointer;
     font-weight: var(--weight-semibold);
   }
 
-  .shiur-text-body > * {
+  .transcript-body > * {
     margin-block-start: var(--space-s);
   }
 
-  .shiur-text-note,
-  .shiur-text-status,
-  .shiur-text-none,
-  .shiur-text-gap {
+  .transcript-note,
+  .transcript-status,
+  .transcript-none,
+  .transcript-gap {
     color: var(--color-ink-muted);
   }
 
-  .shiur-text-panel[aria-busy] {
+  .transcript-panel[aria-busy] {
     min-block-size: min(60svh, 30rem);
   }
 
-  .shiur-text-scroll {
+  .transcript-scroll {
     position: relative;
     max-block-size: min(60svh, 30rem);
     overflow-y: auto;
@@ -40,28 +40,28 @@
     padding-inline: var(--space-s);
   }
 
-  .shiur-text-scroll:focus-visible {
+  .transcript-scroll:focus-visible {
     outline: var(--rule-focus) solid var(--color-focus);
     outline-offset: 2px;
   }
 
-  .shiur-text-part + .shiur-text-part {
+  .transcript-part + .transcript-part {
     margin-block-start: var(--space-m);
   }
 
-  .shiur-text-part-head {
+  .transcript-part-head {
     font-size: var(--step-0);
     font-weight: var(--weight-semibold);
   }
 
-  .shiur-text-para,
-  .shiur-text-gap {
+  .transcript-para,
+  .transcript-gap {
     margin-block: 0 var(--space-s);
     content-visibility: auto;
     contain-intrinsic-size: auto 6rem;
   }
 
-  .shiur-text-time {
+  .transcript-time {
     font: inherit;
     font-size: var(--step--1);
     font-variant-numeric: tabular-nums lining-nums;
@@ -74,22 +74,22 @@
     text-decoration-thickness: from-font;
   }
 
-  .shiur-text-time:disabled {
+  .transcript-time:disabled {
     color: var(--color-ink-muted);
     cursor: default;
     text-decoration-line: none;
   }
 
-  .shiur-text-para [data-cue] {
+  .transcript-para [data-cue] {
     cursor: pointer;
     border-radius: 2px;
   }
 
-  .shiur-text-para [data-cue].is-active {
+  .transcript-para [data-cue].is-active {
     background: color-mix(in srgb, var(--color-now-playing) 16%, transparent);
   }
 
-  .shiur-text-back {
+  .transcript-back {
     position: sticky;
     inset-block-end: 0;
     display: block;
@@ -104,11 +104,11 @@
     cursor: pointer;
   }
 
-  .shiur-text-back[hidden] {
+  .transcript-back[hidden] {
     display: none;
   }
 
-  .shiur-text-retry {
+  .transcript-retry {
     font: inherit;
     margin-block-start: var(--space-xs);
   }

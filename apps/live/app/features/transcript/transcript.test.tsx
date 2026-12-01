@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The Text tab (docs/sites/transcript-view-design.md §2, §7 tests), rendered directly: the room never
+ * The Transcript tab (docs/sites/transcript-view-design.md §2, §7 tests), rendered directly: the room never
  * shows it while TRANSCRIPT_VIEW is false (`transcript-room.test.tsx` covers the room with the flag
  * on). Contract, loading, strings, play from here, the pinned phrase, direction, parts, failure and
  * retry, follow, reduced motion. Synthetic fixture text only.
@@ -109,7 +109,7 @@ describe("contract", () => {
 });
 
 describe("strings", () => {
-  it("every language has every key and none holds a term on the guard's meta-comment list", () => {
+  it("every language has every key and none judges the shiur (the guard's term list)", () => {
     const keys = Object.keys(transcriptEn).sort();
     for (const ui of UI_LANGS) {
       const table = TRANSCRIPT_TABLES[ui];
@@ -126,7 +126,7 @@ describe("strings", () => {
   });
 });
 
-describe("Text tab", () => {
+describe("Transcript tab", () => {
   it("is not offered by the room while the flag is off, even for a stamped shiur", () => {
     expect(TRANSCRIPT_VIEW).toBe(false);
     expect(availableTabs(roomOf(withText(tvbb, [rec0.id, rec1.id])))).not.toContain("transcript");
@@ -136,12 +136,12 @@ describe("Text tab", () => {
     const shiur = withText(misc01, [misc.id]);
     const calls = serve({ [misc.id]: file(misc.id, [[0, 4, "synthetic one."], [4, 9, "synthetic two"]], { lang: "en" }) });
     render(<TranscriptTab room={roomOf(shiur)} />);
-    expect(screen.getByText("Loading the text")).toBeTruthy();
+    expect(screen.getByText("Loading the transcript")).toBeTruthy();
     await screen.findByText("synthetic one.");
     expect(calls).toEqual([`/data/transcript/${misc.id}.json`]);
-    expect(screen.getByRole("heading", { name: "Text of the shiur" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeTruthy();
     expect(screen.getByText(/Written down by machine/)).toBeTruthy();
-    const region = screen.getByRole("region", { name: "Text of the shiur" });
+    const region = screen.getByRole("region", { name: "Transcript" });
     expect(region.getAttribute("tabindex")).toBe("0");
     // One paragraph, one time button, phrases are not buttons.
     expect(region.querySelectorAll("[data-tx-paragraph]")).toHaveLength(1);
@@ -215,7 +215,7 @@ describe("Text tab", () => {
     const en = (await screen.findByText("synthetic en")).closest("[lang]")!;
     expect([en.getAttribute("lang"), en.getAttribute("dir")]).toEqual(["en", "ltr"]);
     expect(en.querySelector("button")!.getAttribute("lang")).toBe("he");
-    expect(screen.getByRole("heading", { name: "טקסט השיעור" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "תמלול" })).toBeTruthy();
   });
 
   it("a null lang falls back to the shiur's language", async () => {
@@ -235,7 +235,7 @@ describe("Text tab", () => {
     const none = document.querySelectorAll("[data-tx-no-text]");
     expect(none).toHaveLength(1);
     expect(none[0]!.closest("[data-recording]")!.getAttribute("data-recording")).toBe(rec0.id);
-    expect(none[0]!.textContent).toBe("No text for this part.");
+    expect(none[0]!.textContent).toBe("No transcript for this part.");
   });
 
   it("marks a flagged gap with a muted line and a time button that plays it", async () => {
@@ -252,7 +252,7 @@ describe("Text tab", () => {
     expect(document.querySelectorAll("[data-tx-paragraph]")).toHaveLength(2);
   });
 
-  it("says when the text could not be loaded and tries again", async () => {
+  it("says when the transcript could not be loaded and tries again", async () => {
     const shiur = withText(misc01, [misc.id]);
     serve({ [misc.id]: 500 });
     render(<TranscriptTab room={roomOf(shiur)} />);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The Text tab inside the listening room with TRANSCRIPT_VIEW on (mocked here; the build-time literal
+ * The Transcript tab inside the listening room with TRANSCRIPT_VIEW on (mocked here; the build-time literal
  * is false in unit tests): the tab is listed from the shiur file's stamp with no fetch, the file is
  * fetched when the tab is first selected, `?tab=transcript` opens it (and scrolls the tab list up),
  * and a shiur without text shows no tab, fetches nothing and drops the parameter. Synthetic text only.
@@ -93,13 +93,13 @@ async function openAt(path: string) {
   return { router, ...utils };
 }
 
-describe("Text tab in the room (flag on)", () => {
+describe("Transcript tab in the room (flag on)", () => {
   it("is listed at once from the shiur file, fetched only when first selected", async () => {
     const { router } = await openAt(`/en/s/${tvbb.id}`);
     const names = within(screen.getByRole("tablist")).getAllByRole("tab").map((t) => t.textContent);
-    expect(names.at(-1)).toBe("Text");
+    expect(names.at(-1)).toBe("Transcript");
     expect(calls).toEqual([]);
-    fireEvent.click(screen.getByRole("tab", { name: "Text" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Transcript" }));
     await settle();
     await screen.findByText("synthetic room phrase");
     expect(calls).toEqual([`/data/transcript/${rec1.id}.json`]);
@@ -107,7 +107,7 @@ describe("Text tab in the room (flag on)", () => {
     // Away and back: no second fetch.
     fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
     await settle();
-    fireEvent.click(screen.getByRole("tab", { name: "Text" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Transcript" }));
     await settle();
     await screen.findByText("synthetic room phrase");
     expect(calls).toHaveLength(1);
@@ -122,7 +122,7 @@ describe("Text tab in the room (flag on)", () => {
       return { top: 300, bottom: 400, height: 100, left: 0, right: 100, width: 100, x: 0, y: 300, toJSON: () => ({}) } as DOMRect;
     });
     await openAt(`/en/s/${tvbb.id}?t=30&tab=transcript`);
-    expect(screen.getByRole("tab", { name: "Text", selected: true })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Transcript", selected: true })).toBeTruthy();
     await screen.findByText("synthetic room phrase");
     expect(scroll).toHaveBeenCalledWith({ top: 300, behavior: "auto" });
   });
@@ -130,7 +130,7 @@ describe("Text tab in the room (flag on)", () => {
   it("a shiur without text: no tab, no fetch, and ?tab=transcript falls back and is removed", async () => {
     withText = false;
     const { router } = await openAt(`/en/s/${tvbb.id}?tab=transcript`);
-    expect(screen.queryByRole("tab", { name: "Text" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Transcript" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Read", selected: true })).toBeTruthy();
     expect(new URLSearchParams(router.state.location.search).has("tab")).toBe(false);
     expect(calls).toEqual([]);

@@ -1,7 +1,7 @@
 /**
  * The read-along view on Library's shiur page (docs/sites/transcript-view-design.md §2). Loaded
  * with a dynamic `import()` from the shiur page's script, and only when the page has the
- * disclosure (`details.shiur-text`, rendered by components/transcript/ShiurText.astro). The static
+ * disclosure (`details.transcript`, rendered by components/transcript/Transcript.astro). The static
  * page already shows the note and the link into Analyze; this module adds:
  *
  * - on the first open, fetch each part's file (`data-src` + `<recordingId>.json`) and render it into
@@ -26,7 +26,7 @@ import { formatClock } from "@emunas/i18n";
 import { PLAY_LEAD_SEC, activeCueIndex, parsePublicTranscript, transcriptParagraphs, type PublicTranscriptFile } from "@emunas/corpus/transcript-view";
 
 /** What the view needs of the page's player (`initPlayer()`'s return value). */
-export interface ShiurTextPlayer {
+export interface TranscriptPlayer {
   now(): number;
   seekGlobal(g: number, play: boolean): void;
   readonly audios: readonly HTMLAudioElement[];
@@ -41,7 +41,7 @@ interface PartData {
   dir: string;
 }
 
-export interface ShiurTextHandle {
+export interface TranscriptHandle {
   /** The current load, or null before the first open. Resolves when it has rendered (or failed). */
   loading(): Promise<void> | null;
   /** Re-reads the position (the audio events call it). */
@@ -74,20 +74,20 @@ function parseParts(raw: string | undefined): PartData[] {
   }
 }
 
-export function initShiurText(
+export function initTranscript(
   root: HTMLDetailsElement,
-  player: ShiurTextPlayer | null,
+  player: TranscriptPlayer | null,
   win: Window,
   fetchFn: (url: string) => Promise<Response> = (url) => win.fetch(url),
-): ShiurTextHandle {
+): TranscriptHandle {
   const doc = root.ownerDocument;
   const d = root.dataset;
   const ed = doc.documentElement.lang || "en";
   const uiDir = doc.documentElement.dir || "ltr";
   const parts = parseParts(d["parts"]);
   const multi = parts.length > 1;
-  const panel = root.querySelector<HTMLElement>(".shiur-text-panel");
-  const link = root.querySelector<HTMLAnchorElement>("a.shiur-text-analyze");
+  const panel = root.querySelector<HTMLElement>(".transcript-panel");
+  const link = root.querySelector<HTMLAnchorElement>("a.transcript-analyze");
   const linkBase = link?.getAttribute("href") ?? "";
   const playable = () => player !== null && player.audios.length > 0;
   const label = (k: string) => d[k] ?? "";
@@ -112,7 +112,7 @@ export function initShiurText(
   };
 
   function timeButton(g: number, part: PartData, cue: number | null): HTMLButtonElement {
-    const b = el("button", "shiur-text-time");
+    const b = el("button", "transcript-time");
     b.type = "button";
     b.lang = ed;
     b.dataset["g"] = String(g);
@@ -134,14 +134,14 @@ export function initShiurText(
   function status(text: string, retry: boolean): void {
     if (!panel) return;
     const refocus = focusInPanel();
-    const p = el("p", "shiur-text-status", text);
+    const p = el("p", "transcript-status", text);
     p.setAttribute("role", "status");
     p.tabIndex = -1;
     panel.replaceChildren(p);
     if (refocus) p.focus({ preventScroll: true });
     panel.toggleAttribute("aria-busy", !retry);
     if (retry) {
-      const b = el("button", "shiur-text-retry", label("lRetry"));
+      const b = el("button", "transcript-retry", label("lRetry"));
       b.type = "button";
       b.addEventListener("click", () => {
         pending = load();
@@ -152,7 +152,7 @@ export function initShiurText(
 
   function render(files: Map<string, PublicTranscriptFile>): void {
     if (!panel) return;
-    const area = el("div", "shiur-text-scroll");
+    const area = el("div", "transcript-scroll");
     area.setAttribute("role", "region");
     area.setAttribute("aria-label", label("lRegion"));
     area.tabIndex = 0;
@@ -162,27 +162,27 @@ export function initShiurText(
     // The summary is not a heading, so on multi-recording shiurim the parts' headings need one above them.
     if (multi) area.append(el("h2", "visually-hidden", label("lRegion")));
     for (const part of parts) {
-      const box = el(multi ? "section" : "div", "shiur-text-part");
-      if (multi) box.append(el("h3", "shiur-text-part-head", label("lPart").replace("{n}", String(part.n))));
+      const box = el(multi ? "section" : "div", "transcript-part");
+      if (multi) box.append(el("h3", "transcript-part-head", label("lPart").replace("{n}", String(part.n))));
       const file = part.has ? files.get(part.id) : undefined;
       if (!file) {
-        if (multi) box.append(el("p", "shiur-text-none", label("lNone")));
+        if (multi) box.append(el("p", "transcript-none", label("lNone")));
         area.append(box);
         continue;
       }
-      const flow = el("div", "shiur-text-flow");
+      const flow = el("div", "transcript-flow");
       flow.lang = part.lang;
       flow.dir = part.dir;
       for (const para of transcriptParagraphs(file, part.offset)) {
         if (para.gapBefore) {
-          const gap = el("p", "shiur-text-gap");
+          const gap = el("p", "transcript-gap");
           gap.lang = ed;
           gap.dir = uiDir;
           gap.append(timeButton(para.gapBefore[0], part, null), " ", el("span", "", label("lGap")));
           flow.append(gap);
         }
         if (para.cues.length === 0) continue;
-        const p = el("p", "shiur-text-para");
+        const p = el("p", "transcript-para");
         p.append(timeButton(para.cues[0]!.t, part, starts.length), " ");
         for (const cue of para.cues) {
           const span = el("span", "", cue.text);
@@ -197,10 +197,10 @@ export function initShiurText(
       box.append(flow);
       area.append(box);
     }
-    back = el("button", "shiur-text-back");
+    back = el("button", "transcript-back");
     back.type = "button";
     back.hidden = true;
-    back.append(el("span", "shiur-text-arrow"), label("lBack"));
+    back.append(el("span", "transcript-arrow"), label("lBack"));
     back.querySelector("span")?.setAttribute("aria-hidden", "true");
     area.append(back);
     const refocus = focusInPanel();
@@ -333,7 +333,7 @@ export function initShiurText(
         follow();
         return;
       }
-      const btn = t.closest<HTMLButtonElement>("button.shiur-text-time");
+      const btn = t.closest<HTMLButtonElement>("button.transcript-time");
       if (btn) {
         const i = btn.dataset["i"];
         return playAt(Number(btn.dataset["g"]), i === undefined ? null : Number(i), Number(btn.dataset["floor"] ?? 0));

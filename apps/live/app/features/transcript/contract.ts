@@ -1,5 +1,5 @@
 /**
- * The Text tab's contract (docs/sites/transcript-view-design.md §5, §7 "Contract"). The public file
+ * The Transcript tab's contract (docs/sites/transcript-view-design.md §5, §7 "Contract"). The public file
  * `/data/transcript/<recordingId>.json` is a byte-for-byte copy of `.corpus/transcript/<recordingId>.json`
  * written by the transcript gate; its shape, the paragraph grouping and the active-phrase rule are the
  * shared, browser-safe module `@emunas/corpus/transcript-view`, re-exported here.

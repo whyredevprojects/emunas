@@ -232,7 +232,7 @@ Acceptance:
 
 - Default build output is unchanged for every page (no disclosure, no file, no reference to the script).
 - Flag on with the three entries: three files in `dist/transcript/`; the three shiur pages show the closed disclosure in `en`, `yi` and `he`; opening it loads the text in a panel of fixed maximum height with its own scroll.
-- The "Open the text in Analyze" link opens Analyze on the Text tab at the listener's position.
+- The "Open the text in Analyze" link opens Analyze on the Transcript tab at the listener's position.
 - Guard 0 findings on `apps/quiet/dist`; file and size budgets pass; `meta-comment-allow.json` is still `[]`.
 
 ## 8. Staging preview

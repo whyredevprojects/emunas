@@ -1,5 +1,5 @@
 /**
- * The Text tab of the listening room: the read-along view (docs/sites/transcript-view-design.md §2).
+ * The Transcript tab of the listening room: the read-along view (docs/sites/transcript-view-design.md §2).
  * Loaded lazily by `listening-room/tabs.tsx`, and only behind `TRANSCRIPT_VIEW`; listed only when
  * the shiur file marks a recording as having text, and fetched when the tab is first selected.
  *

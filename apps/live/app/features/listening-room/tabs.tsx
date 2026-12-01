@@ -1,6 +1,6 @@
 /**
  * Companion tabs (concept-live §5.3), all time-linked: Read, Sources, Insights, Questions, Stories,
- * Related. The Text tab (the read-along view, `features/transcript`, docs/sites/transcript-view-design.md)
+ * Related. The Transcript tab (the read-along view, `features/transcript`, docs/sites/transcript-view-design.md)
  * is appended last, only behind `TRANSCRIPT_VIEW` (`app/config/feature-flags.ts`, false by default) and
  * only when the shiur file marks a recording as having text; its file is fetched when the tab is first
  * selected. It is reached through `features/transcript/panel.ts`, which the client build replaces with a

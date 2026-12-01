@@ -651,10 +651,10 @@ In order; each step names where it is described. Staging first, then production.
       `/admin/feedback` asks for login.
 - [ ] Note the deployed version ids (`wrangler deployments list`) for rollback (§7).
 
-## 13. Read-along text: approving a recording and the staging preview
+## 13. Read-along transcript: approving a recording and the staging preview
 
-Design: `docs/sites/transcript-view-design.md`. Analyze shows the text in its Text tab, Library in a
-closed disclosure on the shiur page. Only Sofer.ai text can be approved; Whisper text never ships.
+Design: `docs/sites/transcript-view-design.md`. Analyze shows the transcript in its Transcript tab, Library in a
+closed disclosure on the shiur page. Only Sofer.ai transcripts can be approved; Whisper text never ships.
 
 **Approving a recording.** Add an entry to `site-policy/transcript-eligibility.json` by PR, keyed by
 recording id, with the transcript's current top-level `model`, `mode` and `transcribedAt` copied

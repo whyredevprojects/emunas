@@ -1,5 +1,5 @@
 /**
- * The room's one seam into the Text tab. With EMUNAS_TRANSCRIPT_VIEW off the client build loads this
+ * The room's one seam into the Transcript tab. With EMUNAS_TRANSCRIPT_VIEW off the client build loads this
  * module as `export const transcriptPanel = null` (`transcriptViewPlugin`, app/config/feature-flags.ts),
  * so nothing below is part of the default bundle (not even the lazy chunk). With the flag on, only the
  * descriptor, the strings and the loading line are in the room; the view itself (`TranscriptTab.tsx`)
