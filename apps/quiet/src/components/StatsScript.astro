@@ -1,0 +1,13 @@
+---
+/**
+ * The analytics glue for the pages that do not use the Base layout (the root chooser and the 404
+ * page): one bundled script that starts lib/stats.client.ts. Rendered only in a build with
+ * analytics (`{__EMUNAS_STATS_BASE__ !== null && <StatsScript />}`), so a build without has no
+ * script on those pages at all.
+ */
+---
+<script>
+  /* global __EMUNAS_STATS_BASE__ */
+  import { startLibraryStats } from "../lib/stats.client.ts";
+  if (__EMUNAS_STATS_BASE__ !== null) startLibraryStats(document, window);
+</script>

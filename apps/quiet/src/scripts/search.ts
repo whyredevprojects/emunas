@@ -17,6 +17,8 @@
  *   HTML.
  * - Pagefind (`/pagefind/pagefind.js`) is loaded at runtime, not bundled.
  * - `?q=` is read on load and kept in the address bar, so a search can be linked.
+ * - In a build with analytics, settled queries and result picks are counted as buckets only, never
+ *   the words (lib/search-stats.ts).
  *
  * UI strings come from `data-*` attributes on the `[data-search]` root (no inline script, CSP).
  */
@@ -24,6 +26,7 @@ import { CONTENT_FALLBACK, UI_DIR, UI_LANGS, isUiLang, type UiLang } from "@emun
 import type { NormalizedQuery, SynonymSource, SynonymTable } from "@emunas/search-core";
 import { NAME_ORDER } from "../lib/edition.ts";
 import { labelKey, oneLinerKey } from "../lib/search-meta.ts";
+import { searchStats } from "../lib/search-stats.ts";
 
 export interface ResultData {
   url: string;
@@ -267,6 +270,7 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
 
   let seq = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const report = __EMUNAS_STATS_BASE__ === null ? null : searchStats(root);
 
   const clear = () => {
     list.replaceChildren();
@@ -274,7 +278,7 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
     entries.hidden = true;
   };
 
-  const run = async (q: string): Promise<void> => {
+  const run = async (q: string, settled = false): Promise<void> => {
     const mine = ++seq;
     const url = new URL(loc.href);
     if (q.trim()) url.searchParams.set("q", q.trim());
@@ -295,6 +299,7 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
       list.replaceChildren(...found.shiurim.map((d) => renderResult(doc, ed, d, msg)));
       const n = found.total;
       status.textContent = n === 0 ? msg("none") : countText(n, msg);
+      report?.result(q, n, settled);
     } catch {
       if (mine === seq) {
         clear();
@@ -310,11 +315,11 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     clearTimeout(timer);
-    void run(input.value);
+    void run(input.value, true);
   });
   const q0 = new URL(loc.href).searchParams.get("q");
   if (q0) {
     input.value = q0;
-    void run(q0);
+    void run(q0, true);
   }
 }
