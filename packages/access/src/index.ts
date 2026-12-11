@@ -1,10 +1,12 @@
 /**
- * Cloudflare Access check for /admin/*. Access sits in front of analyze.<domain>/admin/* and
- * adds a signed `Cf-Access-Jwt-Assertion` header; the Live site Worker forwards the request
- * through the service binding unchanged. This Worker verifies that JWT itself (RS256 against
- * the team's published certs, audience, issuer, expiry), so a request that did not pass
- * Access is refused even if it reaches the binding some other way. Fails closed when the
- * Access settings are missing.
+ * Cloudflare Access check for Workers behind Access (the API's /admin/*, the analytics
+ * dashboard). Access sits in front of the protected host or path and adds a signed
+ * `Cf-Access-Jwt-Assertion` header; a site Worker may forward the request through a service
+ * binding unchanged. The protected Worker verifies that JWT itself (RS256 against the team's
+ * published certs, audience, issuer, expiry), so a request that did not pass Access is refused
+ * even if it reaches the Worker some other way. Fails closed when the Access settings are missing.
+ *
+ * Runtime-neutral: Web Crypto, fetch and atob only (Workers and Node).
  */
 
 export type AccessResult = { ok: true; email: string | null } | { ok: false; status: 401 | 403 };

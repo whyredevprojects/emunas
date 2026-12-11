@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseHeaders, renderHeaders } from "../render-headers.ts";
+import { parseHeaders, renderHeaders } from "@emunas/site-headers";
 import { readJsonc } from "./jsonc.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url));

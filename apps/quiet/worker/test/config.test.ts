@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { THEME_INIT_SCRIPT } from "@emunas/tokens";
 import { describe, expect, it } from "vitest";
-import { parseHeaders, renderHeaders } from "../render-headers.ts";
+import { parseHeaders, renderHeaders } from "@emunas/site-headers";
 import { readJsonc } from "./jsonc.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url));
@@ -50,7 +50,7 @@ describe("apps/quiet/wrangler.jsonc", () => {
   it("ships no runtime Worker code in worker/ (only build-time tooling)", () => {
     const dir = `${APP}worker`;
     expect(existsSync(`${dir}/index.ts`)).toBe(false);
-    expect(readdirSync(dir).filter((f) => f.endsWith(".ts")).sort()).toEqual(["render-headers.ts", "vitest.config.ts"]);
+    expect(readdirSync(dir).filter((f) => f.endsWith(".ts")).sort()).toEqual(["vitest.config.ts"]);
   });
 });
 

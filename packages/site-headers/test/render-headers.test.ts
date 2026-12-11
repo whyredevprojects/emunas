@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_LINE, MAX_RULES, parseHeaders, parseMediaOrigin, renderHeaders } from "../render-headers.ts";
+import { MAX_LINE, MAX_RULES, parseHeaders, parseMediaOrigin, parseStatsOrigin, renderHeaders } from "../src/index.ts";
 
 const TEMPLATE = `# comment
 /*
@@ -14,6 +14,25 @@ const TEMPLATE = `# comment
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 `;
+
+/** A template with the stats placeholder where the site templates put it: in connect-src only. */
+const STATS_TEMPLATE = `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self' {{EMUNAS_MEDIA_ORIGIN}}; connect-src 'self' {{EMUNAS_STATS_ORIGIN}}; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+`;
+
+function cspOf(text: string): Map<string, string[]> {
+  const csp = parseHeaders(text)
+    .find((r) => r.pattern === "/*")
+    ?.headers.find(([n]) => n === "Content-Security-Policy")?.[1];
+  expect(csp).toBeDefined();
+  return new Map(
+    csp!.split(";").map((d) => {
+      const [name = "", ...vals] = d.trim().split(/\s+/);
+      return [name, vals] as const;
+    }),
+  );
+}
 
 describe("parseMediaOrigin", () => {
   it.each([
@@ -70,6 +89,79 @@ describe("renderHeaders", () => {
   });
 });
 
+describe("renderHeaders: media origin", () => {
+  it("does not require a media origin when the template has no placeholder", () => {
+    const plain = "/*\n  X-Content-Type-Options: nosniff\n";
+    expect(renderHeaders(plain, { mediaOrigin: undefined })).toBe(plain);
+  });
+});
+
+describe("renderHeaders: stats origin", () => {
+  const media = "https://media.example.org";
+
+  it("keeps connect-src 'self' by default (no stats origin, null or empty)", () => {
+    for (const statsOrigin of [undefined, null, "", "  "]) {
+      const out = renderHeaders(STATS_TEMPLATE, statsOrigin === undefined ? { mediaOrigin: media } : { mediaOrigin: media, statsOrigin });
+      expect(out).toContain("connect-src 'self'; frame-ancestors");
+      expect(cspOf(out).get("connect-src")).toEqual(["'self'"]);
+      expect(out).not.toContain("{{");
+    }
+  });
+
+  it("adds the stats origin to connect-src only", () => {
+    const without = cspOf(renderHeaders(STATS_TEMPLATE, { mediaOrigin: media }));
+    const out = renderHeaders(STATS_TEMPLATE, { mediaOrigin: media, statsOrigin: "https://e.example.org/" });
+    expect(out).not.toContain("{{");
+    const d = cspOf(out);
+    expect(d.get("connect-src")).toEqual(["'self'", "https://e.example.org"]);
+    for (const name of ["default-src", "script-src", "img-src", "media-src", "frame-ancestors"]) {
+      expect(d.get(name), name).toEqual(without.get(name));
+      expect(d.get(name), name).not.toContain("https://e.example.org");
+    }
+    expect(out.split("https://e.example.org")).toHaveLength(2);
+  });
+
+  it("accepts a localhost collector over http", () => {
+    const out = renderHeaders(STATS_TEMPLATE, { mediaOrigin: media, statsOrigin: "http://localhost:8787" });
+    expect(cspOf(out).get("connect-src")).toEqual(["'self'", "http://localhost:8787"]);
+  });
+
+  it.each([
+    "/_e",
+    "https://e.example.org/_e",
+    "https://e.example.org/?x=1",
+    "http://e.example.org",
+    "e.example.org",
+    "https://e.example.org; script-src *",
+  ])("rejects the stats origin %j", (statsOrigin) => {
+    expect(() => renderHeaders(STATS_TEMPLATE, { mediaOrigin: media, statsOrigin })).toThrow(/stats origin/);
+    // Also when the template has no placeholder: a bad setting never passes silently.
+    expect(() => renderHeaders(TEMPLATE, { mediaOrigin: media, statsOrigin })).toThrow(/stats origin/);
+  });
+
+  it("refuses the stats placeholder outside connect-src", () => {
+    for (const directive of ["script-src", "img-src", "default-src"]) {
+      const bad = `/*\n  Content-Security-Policy: ${directive} 'self' {{EMUNAS_STATS_ORIGIN}}; connect-src 'self'\n`;
+      expect(() => renderHeaders(bad, { mediaOrigin: undefined }), directive).toThrow(/connect-src/);
+    }
+  });
+
+  it("leaves no placeholder in any combination", () => {
+    for (const statsOrigin of [null, "https://e.example.org"]) {
+      for (const mediaOrigin of [undefined, media]) {
+        const out = renderHeaders(STATS_TEMPLATE, { mediaOrigin, allowMissing: true, statsOrigin });
+        expect(out).not.toMatch(/\{\{|\}\}/);
+      }
+    }
+  });
+});
+
+describe("parseStatsOrigin", () => {
+  it("normalises an origin", () => {
+    expect(parseStatsOrigin(" https://E.example.org/ ")).toBe("https://e.example.org");
+  });
+});
+
 describe("parseHeaders", () => {
   it("parses rules and headers", () => {
     const rules = parseHeaders(TEMPLATE);
@@ -99,8 +191,8 @@ describe("CLI", () => {
   afterEach(() => {
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
-  const script = fileURLToPath(new URL("../render-headers.ts", import.meta.url));
-  const tsx = fileURLToPath(new URL("../../../../node_modules/tsx/dist/cli.mjs", import.meta.url));
+  const script = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  const tsx = fileURLToPath(new URL("../../../node_modules/tsx/dist/cli.mjs", import.meta.url));
 
   function run(file: string, env: Record<string, string>, ...args: string[]) {
     try {
@@ -139,11 +231,17 @@ describe("CLI", () => {
     expect(run(file, {}, "--allow-missing").code).toBe(0);
     expect(readFileSync(file, "utf8")).toContain("media-src 'self';");
   });
-});
 
-describe("Quiet copy", () => {
-  it("apps/quiet/worker/render-headers.ts has the same code as this one (only the header comment differs)", () => {
-    const body = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), "utf8").replace(/^\/\*\*[\s\S]*?\*\/\n/, "");
-    expect(body("../../../quiet/worker/render-headers.ts")).toBe(body("../render-headers.ts"));
+  it("puts an EMUNAS_STATS_URL origin into connect-src, and nothing for the same-origin path", () => {
+    const dir = mkdtempSync(join(tmpdir(), "render-headers-"));
+    dirs.push(dir);
+    const file = join(dir, "_headers");
+    writeFileSync(file, STATS_TEMPLATE);
+    expect(run(file, { EMUNAS_MEDIA_ORIGIN: "https://media.example.org", EMUNAS_STATS_URL: "/_e" }).code).toBe(0);
+    expect(readFileSync(file, "utf8")).toContain("connect-src 'self'; frame-ancestors");
+
+    writeFileSync(file, STATS_TEMPLATE);
+    expect(run(file, { EMUNAS_MEDIA_ORIGIN: "https://media.example.org", EMUNAS_STATS_URL: "https://e.example.org" }).code).toBe(0);
+    expect(readFileSync(file, "utf8")).toContain("connect-src 'self' https://e.example.org; frame-ancestors");
   });
 });

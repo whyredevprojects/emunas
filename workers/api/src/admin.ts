@@ -1,7 +1,7 @@
 /** GET /admin/feedback?status=open|done|rejected|all&format=json|csv&limit=… (behind Access). */
 import { error, json, UNKNOWN_PARAMETER } from "./http.ts";
 import type { Env } from "./env.ts";
-import { verifyAccess } from "./access.ts";
+import { verifyAccess } from "@emunas/access";
 import type { UiLang } from "@emunas/i18n";
 import { FEEDBACK_STATUSES, type FeedbackAudio, type FeedbackField, type FeedbackReason, type FeedbackRow, type FeedbackStatus } from "./contract.ts";
 
