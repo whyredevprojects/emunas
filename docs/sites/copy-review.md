@@ -12,6 +12,7 @@ needed before launch (integration-plan §8 W5.3 acceptance, W6.1):
 | Home site copy in Yiddish and Hebrew (`apps/home/src/i18n/yi.ts`, `he.ts`: UI and prose of every page) | owner; a named Yiddish reader and a named Hebrew reader | written by AI, unreviewed |
 | Hebrew translations of the notes (overlays, `docs/translation-runbook.md`) | a named Hebrew reader, by sample | generated, unreviewed |
 | Improved-audio line and About paragraph (§7) | English: owner; Yiddish: a named reviewer; Hebrew: a named Hebrew reader | English approved by the owner 2026-11-18; Yiddish proposed, unsigned; Hebrew written by AI, unreviewed |
+| Privacy page and footer link (analytics), Analyze's `shell.links` (§8) | English: owner; **Yiddish: a native reader**; Hebrew: a named Hebrew reader | proposed (`SITE_STATS_COPY_STATUS`); Yiddish and Hebrew written by AI, unreviewed |
 
 Reviewer sign-off (fill in):
 
@@ -20,6 +21,8 @@ Reviewer sign-off (fill in):
 - AI label approved by: ________________ on ____________
 - About texts approved by: ________________ on ____________ (parts: rav / arrangement / notes / report / excluded)
 - Improved-audio Yiddish (§7) reviewed by: ________________ on ____________
+- Privacy copy (§8): English approved by ________________, Yiddish reviewed by ________________,
+  Hebrew reviewed by ________________ on ____________
 
 The pass followed `prompts/yiddish-style.md` (Chassidish orthography, no YIVO, no Daytshmerish, no
 English calques). Every change is wording only: no key was added, removed or renamed, and every
@@ -501,3 +504,48 @@ Questions for the Yiddish reviewer:
 
 - **Q12.** "הערט זי" refers back to "ווערסיע" (feminine). Natural, or prefer "הערט עס" / "הערט די ווערסיע"?
 - **Q13.** Withdrawn: the "downloads are always the original" sentence was removed (downloads now follow the version being played).
+
+## 8. Privacy page, footer link and Analyze's links row (analytics)
+
+One source for the three sites, `packages/i18n/src/vocab/site-stats.ts`: `SITE_STATS_COPY` (en, yi,
+he), `PRIVACY_SECTIONS` (the page's order) and `siteStatsLabel()`. `SITE_STATS_COPY_STATUS` is
+`"proposed"` until signed. It is shown in these places:
+
+- **The Privacy page on home** (`/privacy/`, `/yi/privacy/`, `/he/privacy/`): `title`,
+  `description`, `intro`, then the sections `counted`, `how`, `not`, `kept`, `signals`, `opt-out`,
+  and the opt-out control (`optOut.turnOff` as a fixed button label with `aria-pressed`, the status
+  lines `optOut.statusCounted` / `statusOff` / `statusSignal`, `optOut.blocked`, `optOut.noScript`).
+- **The footer links row of each site:** `footerLink` ("Privacy", yi/he פרטיות), never next to the
+  dedication line.
+- **Analyze's shell:** the links row has its own heading key `shell.links` in
+  `apps/live/app/i18n/{en,yi,he}.ts`: en "About this site", yi "וועגן דעם זייטל", he "על האתר".
+
+What the text claims must match the code (`docs/sites/analytics.md` §2–§4). If counting changes,
+change the text with it. The rules it keeps:
+
+- searches only as buckets, and "what you type in search is never recorded";
+- no cookies for counting, and the opt-out cookie is the only one;
+- the daily hash is IP plus browser type plus a daily value that is deleted, and the IP is never
+  stored;
+- the last-visit date stays in the browser and is never sent;
+- three months of detail, then daily totals;
+- DNT and GPC are honoured.
+
+The text never mentions the Mashgiach, and never says "transcript" (home's build test forbids the
+word on home).
+
+**The Yiddish was written by AI and needs a native reader.** The Hebrew word is used where Yiddish has
+no natural one (CLAUDE.md): פרטיות, בחירה, מכשיר, מדינה, חשבון. Points to check:
+
+- **Q14.** בלעטערער for "browser": natural, or does it sound Daytshmerish? The alternative is the
+  English "בראוזער".
+- **Q15.** "cookie" and "cookies" are kept in Latin letters, as are "IP", "Do Not Track", "Global
+  Privacy Control" and "JavaScript". Should "cookie" be written קוקי, or explained once?
+- **Q16.** "אקאונטס" (accounts) and "מודעות־פירמעס" (advertisers). Natural, or prefer e.g. "פירמעס
+  וואס מאכן רעקלאמעס"?
+- **Q17.** "אפשטעלן דאס ציילן" / "ציילט נישט מיינע באזוכן" for "turn counting off" / "Don't count my
+  visits": clear as a button label?
+- **Q18.** "סך־הכל פון יעדן טאג" for "daily totals", "צופעליגן ווערט" for "random value" and
+  "אויסגעמעקט" for "deleted": understood by a general reader?
+- **Q19.** Analyze's `shell.links` "וועגן דעם זייטל" (about this site): it heads the row with the
+  Privacy link. Natural, or prefer "וועגן דעם וועבזייטל" / the Hebrew "אודות"?

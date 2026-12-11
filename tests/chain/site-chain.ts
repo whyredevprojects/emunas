@@ -20,7 +20,14 @@
  *
  * The builds use the test domain `emunas.example` and the placeholder media host unless
  * EMUNAS_DOMAIN / EMUNAS_WORKERS_SUBDOMAIN / EMUNAS_MEDIA_ORIGIN are set, so the outputs are the
- * ones the e2e and cross-site suites expect.
+ * ones the e2e and cross-site suites expect. Analytics follows EMUNAS_STATS_URL / EMUNAS_STATS_TEST
+ * as the caller set them (unset: no analytics code, as in every build that is not a deploy).
+ *
+ * Between the home build and guard post the workflows (not this script) render the three
+ * `_headers` (`HEADERS_FILES`, through @emunas/site-headers) and dry-run the Workers into
+ * `.wrangler/bundles/<name>` (`WORKER_BUNDLES`; the analytics source map is removed first), which
+ * guard post then scans. deploy.yml deploys the Workers in `DEPLOY_ORDER`: the api and the analytics
+ * Worker before the sites, which bind to them. site-chain.test.ts checks the workflows against all three.
  */
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -73,6 +80,13 @@ export const QUIET_DIST = "apps/quiet/dist";
 export const LIVE_CLIENT = "apps/live/build/client";
 export const HOME_DIST = "apps/home/dist";
 export const BUNDLES_DIR = ".wrangler/bundles";
+/** The `_headers` templates the workflows render after the builds (`packages/site-headers/src/cli.ts`). */
+export const HEADERS_CLI = "packages/site-headers/src/cli.ts";
+export const HEADERS_FILES = [`${QUIET_DIST}/_headers`, `${LIVE_CLIENT}/_headers`, `${HOME_DIST}/_headers`] as const;
+/** Worker dry-run bundles under `BUNDLES_DIR` that guard post scans in ci.yml (build) and deploy.yml. */
+export const WORKER_BUNDLES = ["quiet", "live", "home", "analytics"] as const;
+/** deploy.yml's deploy steps, in order: the services the sites bind to come first. */
+export const DEPLOY_ORDER = ["emunas-api", "emunas-analytics", "emunas-quiet", "emunas-live", "emunas-home"] as const;
 
 /** The chain's steps. `bundles`: scan the Worker bundles too (when a dry run has written them). */
 export function chainSteps(opts: { report: string; bundles: boolean }): Step[] {

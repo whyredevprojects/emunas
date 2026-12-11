@@ -1,7 +1,8 @@
 # Ops runbook: the sites on Cloudflare
 
 How the landing site ("home", on the apex `<domain>`), the Quiet site (the library,
-`library.<domain>`), the Live site (`analyze.<domain>`) and the `emunas-api` Worker are provisioned, configured, deployed and rolled back. Source of truth for the design:
+`library.<domain>`), the Live site (`analyze.<domain>`), the `emunas-api` Worker and the
+`emunas-analytics` Worker (first-party analytics, `docs/sites/analytics.md`) are provisioned, configured, deployed and rolled back. Source of truth for the design:
 `integration-plan.md` §3 and §4, as changed by **Amendment A1** (audio is served straight from
 R2 on `media.<domain>`; there is no audio Worker route, no `AUDIO_ENABLED` switch and no
 `audio-publish` workflow). The custom domain is on the `emunas` bucket itself. That bucket also
@@ -20,14 +21,31 @@ of W6.1 and follows the checklist in §12. Every GitHub variable and secret is l
 
 | Worker | Config | Serves | Code |
 |---|---|---|---|
-| `emunas-home` | `apps/home/wrangler.jsonc` | the landing site on `<domain>`; `/files/*` (essay and article PDFs, images) from the `emunas` bucket, key prefix `site/files/` (`/files/essays/<slug>.pdf`, `/files/articles/<slug>.pdf`, `/files/images/<name>`) | see `apps/home` |
-| `emunas-quiet` | `apps/quiet/wrangler.jsonc` | `apps/quiet/dist` (Astro static), `html_handling: auto-trailing-slash`, `not_found_handling: 404-page` | **none** (assets only) |
-| `emunas-live` | `apps/live/wrangler.jsonc` | `apps/live/build/client`, `not_found_handling: single-page-application`; Worker first for `/`, `/api/*`, `/admin/*` | `apps/live/worker/index.ts` |
+| `emunas-home` | `apps/home/wrangler.jsonc` | the landing site on `<domain>`; Worker first for `/files/*` (essay and article PDFs, images) from the `emunas` bucket, key prefix `site/files/` (`/files/essays/<slug>.pdf`, `/files/articles/<slug>.pdf`, `/files/images/<name>`; PDF downloads counted into `emunas_events` through its `EVENTS` binding) and `/_e/*` | `apps/home/worker/index.ts` |
+| `emunas-quiet` | `apps/quiet/wrangler.jsonc` | `apps/quiet/dist` (Astro static), `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`; Worker first for `/_e/*` only | `apps/quiet/worker/index.ts` (the `/_e` forward; every page is served without running it) |
+| `emunas-live` | `apps/live/wrangler.jsonc` | `apps/live/build/client`, `not_found_handling: single-page-application`; Worker first for `/`, `/api/*`, `/admin/*`, `/_e/*` | `apps/live/worker/index.ts` |
 | `emunas-api` | `workers/api/wrangler.jsonc` (W2.6) | reached only through Live's `API` service binding (`workers_dev: false`, no route) | `workers/api/src` |
+| `emunas-analytics` | `workers/analytics/wrangler.jsonc` | `stats.<domain>`: Counterscale's dashboard behind Cloudflare Access (+ its own JWT check); the named entrypoint `Collector`, reached only through the sites' `ANALYTICS` service bindings; cron `17 3 * * *` (D1 rollup, salt cleanup). `workers_dev: false` | `workers/analytics/src` (Counterscale 3.4.1 from npm behind our wrapper) |
 
 Each config has a top level (production) and `env.staging` (`emunas-home-staging`,
-`emunas-quiet-staging`, `emunas-live-staging` → `emunas-api-staging`). PR previews are versions of the **staging**
-Workers, so a preview can never reach production D1.
+`emunas-quiet-staging`, `emunas-live-staging` → `emunas-api-staging`; all three sites →
+`emunas-analytics-staging`). PR previews are versions of the **staging** Workers, so a preview can
+never reach production D1 or production analytics.
+
+Bindings:
+
+| Worker | Binding | Target (production / staging) |
+|---|---|---|
+| `emunas-home`, `emunas-quiet`, `emunas-live` | `ANALYTICS` (service, entrypoint `Collector`) | `emunas-analytics` / `emunas-analytics-staging` |
+| `emunas-home` | `FILES` (R2), `EVENTS` (Analytics Engine) | `emunas`; `emunas_events` / `emunas_events_staging` |
+| `emunas-live` | `API` (service) | `emunas-api` / `emunas-api-staging` |
+| `emunas-analytics` | `WEB_COUNTER_AE`, `EVENTS_AE` (Analytics Engine) | `metricsDataset`, `emunas_events` / `metricsDataset_staging`, `emunas_events_staging` |
+| `emunas-analytics` | `DB` (D1), `RATE` (rate limit 60 / 10 s per site + IP), `ASSETS` | `emunas-analytics` / `emunas-analytics-staging`; Counterscale's client from `workers/analytics/dist/client` (`npm run copy-assets --workspace=@emunas/analytics-worker`, not committed) |
+
+Each site Worker forwards `GET /_e/collect`, `GET /_e/cache` and `POST /_e/event` with
+`forwardAnalytics` (`@emunas/analytics/worker`): allow-listed headers only, never cookies, bodies
+up to 4 KB, other methods `405`. Analytics is first party and same origin: no page loads anything
+from another host for it (`analytics.md` §1).
 
 Live Worker behaviour:
 
@@ -39,28 +57,37 @@ Live Worker behaviour:
 - On `*.workers.dev` hosts the Worker adds `X-Robots-Tag: noindex` to the responses it makes
   (static responses get it from `_headers`).
 
-## 2. Headers and the media origin
+## 2. Headers, the media origin and the stats origin
 
-`apps/{quiet,live}/public/_headers` are templates copied into the build output by the app
-builds. They contain the placeholder `{{EMUNAS_MEDIA_ORIGIN}}`, which
-`apps/{quiet,live}/worker/render-headers.ts` replaces in the built copy:
+`apps/{home,quiet,live}/public/_headers` are templates copied into the build output by the app
+builds. One renderer, `@emunas/site-headers` (`packages/site-headers/src/cli.ts`), fills in the
+built copy of each:
 
 ```sh
-EMUNAS_MEDIA_ORIGIN=https://media.<domain> npx tsx apps/quiet/worker/render-headers.ts apps/quiet/dist/_headers
-EMUNAS_MEDIA_ORIGIN=https://media.<domain> npx tsx apps/live/worker/render-headers.ts apps/live/build/client/_headers
+export EMUNAS_MEDIA_ORIGIN=https://media.<domain>
+npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers
+npx tsx packages/site-headers/src/cli.ts apps/live/build/client/_headers
+npx tsx packages/site-headers/src/cli.ts apps/home/dist/_headers
 ```
 
-The tool validates the origin (https, no path; `http://localhost` allowed for local work),
-refuses to run without it unless `--allow-missing` is given (then media is `'self'` only), and
-checks the Workers `_headers` limits (100 rules, 2,000 characters per line). The two copies of
-the tool are identical apart from their header comment (a test enforces it).
+- `{{EMUNAS_MEDIA_ORIGIN}}` (Library, Analyze): the media origin. The tool validates it (https, no
+  path; `http://localhost` allowed for local work) and refuses to run without it unless
+  `--allow-missing` is given (then media is `'self'` only). Home's template has no media
+  placeholder (its files are same-origin `/files/*`), so it needs none.
+- `{{EMUNAS_STATS_ORIGIN}}` (all three, in `connect-src` only): `statsCspSource(statsTarget(env))`
+  from `@emunas/links`, read from `EMUNAS_STATS_URL`, so the built JS and the CSP cannot disagree.
+  With the same-origin `/_e` (the default) or no analytics it is removed and `connect-src` stays
+  `'self'`; only option A (`EMUNAS_STATS_URL=https://e.<domain>`) adds an origin.
+- The tool checks the Workers `_headers` limits (100 rules, 2,000 characters per line). An
+  unrendered `dist/_headers` still holds the literal placeholders: always render before deploying.
 
-| | Quiet | Live |
-|---|---|---|
-| CSP | `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-…' (theme init script); style-src 'self'; media-src 'self' <media>; connect-src 'self'; frame-ancestors 'none'; …` | as Quiet, plus Turnstile in `script-src`/`frame-src`; `script-src`/`style-src` also allow `'unsafe-inline'` because React Router's prerendered HTML carries per-page inline bootstrap scripts |
-| immutable | `/_astro/*` | `/assets/*` |
-| other caching | `/fonts/*` one day + SWR (font names are not hashed), `/pagefind/*` 1 h | `/data/*` 5 min + SWR 1 day |
-| noindex | `https://:worker.:subdomain.workers.dev/*` | same, plus the Worker (above) |
+| | Home | Quiet | Live |
+|---|---|---|---|
+| CSP | `default-src 'self'; script-src 'self' 'sha256-…'; connect-src 'self'; …` | `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-…' (theme init script); style-src 'self'; media-src 'self' <media>; connect-src 'self'; frame-ancestors 'none'; …` | as Quiet, plus Turnstile in `script-src`/`frame-src`; `script-src`/`style-src` also allow `'unsafe-inline'` because React Router's prerendered HTML carries per-page inline bootstrap scripts |
+| `connect-src` with analytics | `'self'` (`/_e` is same origin) | `'self'` | `'self'` |
+| immutable | `/_astro/*` | `/_astro/*` | `/assets/*` |
+| other caching | | `/fonts/*` one day + SWR (font names are not hashed), `/pagefind/*` 1 h | `/data/*` 5 min + SWR 1 day |
+| noindex | `https://:worker.:subdomain.workers.dev/*` | same | same, plus the Worker (above) |
 
 ## 3. One-time provisioning
 
@@ -93,18 +120,41 @@ $W secret put FEEDBACK_HASH_SALT --config workers/api/wrangler.jsonc
 $W secret put TURNSTILE_SECRET --config workers/api/wrangler.jsonc --env staging
 $W secret put FEEDBACK_HASH_SALT --config workers/api/wrangler.jsonc --env staging
 
-# first deploys (after a local build, see §6): api, then quiet, then live, for both environments
+# Analytics (docs/sites/analytics.md §9): enable Analytics Engine in the dashboard first.
+# D1: put each printed database_id into workers/analytics/wrangler.jsonc (top level and
+# env.staging), replacing the all-zero placeholder. deploy.yml refuses to run until then.
+$W d1 create emunas-analytics
+$W d1 create emunas-analytics-staging
+# Secrets: CF_ACCOUNT_ID and an "Account Analytics: Read" token (dashboard queries, daily rollup)
+$W secret put CF_ACCOUNT_ID   --config workers/analytics/wrangler.jsonc
+$W secret put CF_BEARER_TOKEN --config workers/analytics/wrangler.jsonc
+$W secret put CF_ACCOUNT_ID   --config workers/analytics/wrangler.jsonc --env staging
+$W secret put CF_BEARER_TOKEN --config workers/analytics/wrangler.jsonc --env staging
+# Access: a self-hosted application on stats.<domain>; its team domain and AUD go into
+# ACCESS_TEAM_DOMAIN / ACCESS_AUD in workers/analytics/wrangler.jsonc (both envs).
+
+# first deploys (after a local build, see §6): api and analytics, then quiet, live and home, for both environments
 ```
 
-**Provisioning check.** `workers/api/wrangler.jsonc` ships placeholder D1 ids
-(`00000000-0000-4000-8000-…`) so the repo validates before the account exists. deploy.yml's step
-"Check emunas-api resources are provisioned" (right after `npm ci`) reads that file for the target
-environment and fails with one `::error::` per binding that still has a placeholder id, or when the
-environment has no `d1_databases` at all. It runs before any build, so an unprovisioned
-environment fails in seconds instead of half-way through the deploy. To check locally:
+**Provisioning check.** The Worker configs ship placeholder D1 ids so the repo validates before
+the account exists: `00000000-0000-4000-8000-…` in `workers/api/wrangler.jsonc` (now replaced by
+the real ids) and the all-zero `00000000-0000-0000-0000-000000000000` in
+`workers/analytics/wrangler.jsonc`. The analytics config also ships `ACCESS_TEAM_DOMAIN` and
+`ACCESS_AUD` empty. deploy.yml's step "Check emunas-api and emunas-analytics resources are
+provisioned" (right after the tests) reads both files for the target environment. It fails closed,
+with one `::error::` per problem:
+
+- a binding that still has a placeholder id;
+- an environment with no `d1_databases`;
+- an analytics `ACCESS_*` var that is empty in that environment's own `vars`, which `env.staging`
+  does not inherit.
+
+It runs before any build, so an unprovisioned environment fails in seconds instead of half-way
+through the deploy. To check locally:
 
 ```sh
-grep -n '00000000-0000-4000-8000-' workers/api/wrangler.jsonc   # no output = provisioned
+grep -n '00000000-0000-' workers/api/wrangler.jsonc workers/analytics/wrangler.jsonc   # no output = ids provisioned
+grep -n '"ACCESS_\(TEAM_DOMAIN\|AUD\)": ""' workers/analytics/wrangler.jsonc          # no output = Access set
 ```
 
 Audio (Amendment A1, W3.11; owner action):
@@ -125,6 +175,7 @@ Audio (Amendment A1, W3.11; owner action):
 | `library.<domain>` | `emunas-quiet` | `[{ "pattern": "library.<domain>", "custom_domain": true }]` |
 | `analyze.<domain>` | `emunas-live` | `[{ "pattern": "analyze.<domain>", "custom_domain": true }]` |
 | `media.<domain>` | R2 bucket `emunas` (custom domain, not a Worker) | none |
+| `stats.<domain>` | `emunas-analytics` (dashboard, behind Access) | `[{ "pattern": "stats.<domain>", "custom_domain": true }]` in `workers/analytics/wrangler.jsonc` |
 
 The routes must match `productionHosts(<domain>)` of `@emunas/links`;
 `apps/quiet/worker/test/site-routes.test.ts` reads the three `wrangler.jsonc` files and fails when
@@ -145,7 +196,8 @@ Cutover to a new domain `<new>` (e.g. `emunas.com`), all config, no code:
 3. Set the GitHub variable `EMUNAS_DOMAIN=<new>` on `production` and
    `EMUNAS_MEDIA_ORIGIN=https://media.<new>` (§4).
 4. R2 → `emunas` → Custom Domains: add `media.<new>`.
-5. Turnstile widget: add `analyze.<new>`. Access application: add `analyze.<new>/admin/*`.
+5. Turnstile widget: add `analyze.<new>`. Access applications: add `analyze.<new>/admin/*` and
+   `stats.<new>`; change the analytics route to `stats.<new>` and its `EMUNAS_DOMAIN` var.
 6. Deploy production (§5). The deploy attaches the Custom Domains; check each host (§12
    production smoke).
 7. Keep the old hosts attached until the new ones are verified, then remove their routes. Once the
@@ -185,11 +237,18 @@ without it.
 | variable | `VITE_TURNSTILE_SITE_KEY` | environment `production`; `staging` (own widget or test key) | no (warning) | Live build: feedback dialog's Turnstile widget (W4.7) | the widget's public site key. Unset: the report control is hidden on deployed hosts |
 | variable | `EMUNAS_NEIGHBORS` | repository (optional) | no | deploy.yml "same idea elsewhere" | `auto` (default: real embeddings when the R2 cache can be mirrored, else lexical) or `lexical` (skip the mirror) |
 | variable | `EMUNAS_EMBED_BUCKET` | repository (optional) | no | deploy.yml embedding mirror | default `emunas-site-build` |
+| variable | `EMUNAS_STATS_URL` | repository or environment (optional) | no | deploy.yml and refresh-quiet.yml: site builds (`__EMUNAS_STATS_BASE__`) and the `_headers` CSP | unset (default) = same-origin `/_e` in deploy builds; `off` = no analytics code; `https://e.<domain>` = option A (needs `COLLECT_HOST` on in the analytics Worker; `analytics.md` §1). "Check configuration" rejects anything else |
+| env (in the workflow) | `EMUNAS_STATS_TEST` | ci.yml `build-test`, the Live build only | — | Live stats test build for `analytics.spec` | `1` there; blank in every other CI job; **never** in deploy.yml or refresh-quiet.yml ("Check configuration" and `statsTarget` both fail on it) |
 | env (in the workflow) | `EMUNAS_DEPLOY: "1"`, `EMUNAS_STAGE`, `WRANGLER_ENV`, `TARGET` | set by deploy.yml itself, not configured | — | deploy builds (placeholders are fatal); staging host selection; wrangler env | derived from the dispatch `target` |
 
 Worker secrets (not GitHub): `TURNSTILE_SECRET` and `FEEDBACK_HASH_SALT` on `emunas-api` and
-`emunas-api-staging` (`wrangler secret put`, §3). Worker vars in `workers/api/wrangler.jsonc`:
-`EMBED_MODEL` (also selects the R2 prefix the deploy mirrors), `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`.
+`emunas-api-staging`; `CF_ACCOUNT_ID` and `CF_BEARER_TOKEN` (Account Analytics: Read) on
+`emunas-analytics` and `emunas-analytics-staging` (`wrangler secret put`, §3). Worker vars in
+`workers/api/wrangler.jsonc`: `EMBED_MODEL` (also selects the R2 prefix the deploy mirrors),
+`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`. In `workers/analytics/wrangler.jsonc`: `ACCESS_TEAM_DOMAIN`,
+`ACCESS_AUD` (required by deploy.yml), `AE_PAGEVIEWS_DATASET`, `AE_EVENTS_DATASET`,
+`EMUNAS_DOMAIN`, `COLLECT_HOST` (`off`), `CF_STORAGE_ENABLED` and `CF_AUTH_ENABLED` (both `"false"`),
+`VERSION`.
 PR builds in ci.yml read only `EMUNAS_MEDIA_ORIGIN` (with a placeholder fallback); they set no
 hosts, so their pages are `noindex` with placeholder canonicals and are never deployed as such.
 
@@ -236,7 +295,9 @@ were bypassed, again at "Corpus build". Locally (no `CI`) the flag has no effect
 deploy check: `CI=true npm run corpus:build -- --deploy` (fails without `EMUNAS_MEDIA_ORIGIN`).
 
 Token scopes: Workers Scripts edit, Workers Routes edit (custom domains), D1 edit, Vectorize edit,
-Workers AI read, Account settings read, and R2 limited to `emunas-site-build`. No workflow holds
+Workers AI read, Account settings read, and R2 limited to `emunas-site-build`. Analytics needs no
+new scope (its D1 migrations use D1 edit; Analytics Engine datasets are created on first write).
+The Analytics Read token is a separate Worker secret, never a GitHub secret. No workflow holds
 credentials for the `emunas` bucket; the build never reads R2.
 
 Environments: put required reviewers (or a branch rule "main only") on `production`.
@@ -248,24 +309,33 @@ Environments: put required reviewers (or a branch rule "main only") on `producti
 - `check`: pipeline typecheck; `site:typecheck`, which also covers the site Workers and the Live
   search eval suite; lint; the chain script's own tests.
 - `unit (api|quiet|live|rest)`: `npm run site:test:<group>`, the four parts of `site:test`
-  (Worker/config/`_headers` tests and the eval suite included).
+  (Worker/config/`_headers` tests and the eval suite included; `api` also runs the
+  `workers/analytics` tests).
 - `build`: corpus:build → guard pre → corpus:build --suppress → `search:build` → Live `data:build`
-  (lexical neighbours; no embedding cache in PRs) → Quiet, Live and Home builds → render
-  `_headers` → `wrangler deploy --dry-run` for the Workers in both environments, bundling Live and
-  Home → guard self-test (a planted `heardAs` file must fail) → guard post-pass over `.corpus`,
+  (lexical neighbours; no embedding cache in PRs) → Quiet, Live and Home builds → render the three
+  `_headers` (`packages/site-headers/src/cli.ts`) → Counterscale assets (`copy-assets`) →
+  `wrangler deploy --dry-run` for the site Workers and `emunas-analytics` in both environments,
+  bundling Quiet, Live, Home and analytics into `.wrangler/bundles/<name>` (the analytics `.map` is
+  deleted: its `names` trip the ASR-variant check, a false positive) → the analytics D1 migrations
+  on a local database → guard self-test (a planted `heardAs` file must fail) → guard post-pass over `.corpus`,
   the outputs and the Worker bundles → budgets → Live `data:budgets`. Its outputs go to
   `chain self-test (asr-key|asr-synonym)` (each plant must fail guard post) and to `preview`.
   The Live build therefore ships the real `public/data` in PR builds and previews, exactly as
   deploys do.
-- `build-test`: the same chain to the Live build, with the test domain `emunas.example`; its
+- `build-test`: the same chain to the Live build, with the test domain `emunas.example`. The
+  Live build alone is a stats test build (`EMUNAS_STATS_URL=/_e`, `EMUNAS_STATS_TEST=1`, run as a
+  second `site:chain --from live-build --to live-build`); the Quiet build has no analytics. Its
   outputs feed `live e2e (chromium|webkit)`, `quiet-e2e`, `cross-site` (equivalence, link check,
   html-validate, search eval gate) and `lighthouse`.
 - `passed`: needs every job above and fails unless all succeeded; this is the check to require
   on `main`. It then uploads a `ci-passed-<git tree id>` marker, which deploy.yml reads.
 - `preview` (same-repo PRs): `wrangler versions upload --env=staging --preview-alias pr-<n>` for
   the sites; the URLs land in the job summary. Without Cloudflare secrets it logs a notice and passes.
+  The site Workers bind to `emunas-analytics-staging` (and Live to `emunas-api-staging`), so a
+  staging deploy must have run once; the analytics Worker gets no preview, and PR builds contain
+  no analytics code.
   It checks out the full workspace and installs `node_modules` (`.github/actions/setup`), because
-  wrangler bundles the Live and Home Workers from source and they import workspace packages
+  wrangler bundles the site Workers from source and they import workspace packages
   (`@emunas/i18n`). A failed upload fails the job (`pipefail`), after the other apps were tried.
 
 `node_modules` and Playwright browsers come from the Actions cache (`.github/actions/setup`,
@@ -279,21 +349,27 @@ download (~126 MB) outlast the 30-minute job timeout.
 `workers`, `site-policy`; manual dispatch with `target: production|staging`):
 configuration check (`EMUNAS_MEDIA_ORIGIN` and the Cloudflare secrets) → typecheck, lint and
 `site:test`, skipped when ci.yml already uploaded a `ci-passed-<tree id>` marker for this exact
-tree → provisioning check (§3)
+tree → provisioning check (§3: api and analytics D1 ids, analytics `ACCESS_*`)
 → corpus:build (with `EMUNAS_DEPLOY=1`) → guard pre → corpus:build --suppress →
-`npm run search:build` → embedding cache mirror (below) → `npm run data:build --workspace=@emunas/live` → Quiet and Live builds →
-render `_headers` → Worker bundles (dry run) → guard post (covers the api bundle too) → budgets →
-`npm run data:budgets --workspace=@emunas/live` → D1 migrations (`DB_SEARCH`, `DB_FEEDBACK`) →
-`npm run search:sync --workspace=@emunas/api -- --env <target>` when that script exists (W3.10) →
-deploy `emunas-api` → `emunas-quiet` → `emunas-live` → job summary (full/total, newly full ids, downgrades with reasons, unmapped
+`npm run search:build` → embedding cache mirror (below) → `npm run data:build --workspace=@emunas/live` → Quiet, Live and Home builds
+(analytics on `/_e` unless `EMUNAS_STATS_URL` says otherwise) → render the three `_headers` →
+Counterscale assets → Worker bundles (dry run: quiet, live, home, api, analytics; `--config`
+bundles take an absolute `--outdir`, or wrangler writes them next to the config where the guard
+never looks) → analytics `.map` removed → guard post (covers every bundle) → budgets →
+`npm run data:budgets --workspace=@emunas/live` → D1 migrations (`DB_SEARCH`, `DB_FEEDBACK`, analytics
+`DB`) → `npm run search:sync --workspace=@emunas/api -- --env <target>` when that script exists (W3.10) →
+deploy `emunas-api` → `emunas-analytics` → `emunas-quiet` → `emunas-live` → `emunas-home` (the
+sites bind to the two Workers before them) → job summary (full/total, newly full ids, downgrades with reasons, unmapped
 counts, suppressed ids; never text). `concurrency: deploy-<target>`, cancel in progress.
 
 **refresh-quiet.yml** (every second day at 05:17 UTC; manual dispatch): rebuilds and deploys Quiet
 alone from `main`, so the title page's "this week" window stays current: build day −1…+3, with
 the build day taken in America/New_York. Steps: configuration check → corpus:build → guard pre →
-corpus:build --suppress → search:build → Quiet build → render `_headers` → guard post over
-`.corpus` and `apps/quiet/dist` → budgets → deploy `emunas-quiet`. It skips the tests (main has
-passed them), Live, D1/Vectorize and emunas-api. It shares the `deploy-production` concurrency
+corpus:build --suppress → search:build → Quiet build → render `_headers` → Quiet Worker dry run
+into `.wrangler/bundles/quiet` → guard post over `.corpus`, `apps/quiet/dist` and that bundle →
+budgets → deploy `emunas-quiet` (Worker and assets; its `ANALYTICS` binding needs
+`emunas-analytics`, which the full deploy keeps in place). It skips the tests (main has passed
+them), Live, home, D1/Vectorize, emunas-api and emunas-analytics. It shares the `deploy-production` concurrency
 group without cancelling: a full deploy cancels a refresh, and a refresh waits for a full deploy.
 If GitHub's schedule runs late or one run fails, the window still covers the next day. If runs
 keep failing, dispatch it by hand or push to `main`.
@@ -348,11 +424,16 @@ npm run search:build
 npm run data:build --workspace=@emunas/live
 npm run build --workspace=@emunas/quiet && npm run build --workspace=@emunas/live && npm run build --workspace=@emunas/home
 export EMUNAS_MEDIA_ORIGIN=https://media.example.org
-npx tsx apps/quiet/worker/render-headers.ts apps/quiet/dist/_headers
-npx tsx apps/live/worker/render-headers.ts apps/live/build/client/_headers
-(cd apps/quiet && npx --yes wrangler@4.156.0 deploy --dry-run --env="")
+npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers
+npx tsx packages/site-headers/src/cli.ts apps/live/build/client/_headers
+npx tsx packages/site-headers/src/cli.ts apps/home/dist/_headers
+(cd apps/quiet && npx --yes wrangler@4.156.0 deploy --dry-run --env="" --outdir ../../.wrangler/bundles/quiet)
 (cd apps/live && npx --yes wrangler@4.156.0 deploy --dry-run --env="" --outdir ../../.wrangler/bundles/live)
 (cd apps/home && npx --yes wrangler@4.156.0 deploy --dry-run --env="" --outdir ../../.wrangler/bundles/home)
+npm run copy-assets --workspace=@emunas/analytics-worker
+npx --yes wrangler@4.156.0 deploy --dry-run --config workers/analytics/wrangler.jsonc --env="" --outdir "$PWD/.wrangler/bundles/analytics"
+rm -f .wrangler/bundles/analytics/*.map
+npm run migrations:local --workspace=@emunas/analytics-worker
 npm run guard --workspace=@emunas/corpus-guard -- post --scan .corpus apps/quiet/dist apps/live/build/client apps/home/dist .wrangler/bundles --corpus .corpus
 npm run data:budgets --workspace=@emunas/live
 npm run site:typecheck && npm run site:lint && npm run site:test   # includes Workers + eval suite
@@ -364,7 +445,8 @@ contract fixtures (`apps/live/app/data/fixtures/data`), so a local `data:build` 
 what it tests; `LIVE_E2E_DATA=build` serves the built data instead for a manual smoke run.
 
 `wrangler dev` from `apps/live` serves the built client with the Worker; without a local
-`emunas-api` the `/api/*` binding is unavailable.
+`emunas-api` the `/api/*` binding is unavailable (likewise `/_e/*` without a local
+`emunas-analytics`). The analytics reports: `npx tsx scripts/analytics-report.ts` (`analytics.md` §8).
 
 ## 7. Rollback
 
@@ -374,6 +456,10 @@ what it tests; `LIVE_E2E_DATA=build` serves the built data instead for a manual 
 - Static assets keep only the current version; a rollback brings back that version's assets.
 - Search D1 and Vectorize are rebuildable from `.corpus` (rerun deploy.yml for the old commit).
 - Feedback D1 is never touched by deploys; if needed, `wrangler d1 time-travel restore emunas-feedback --timestamp=<iso>`.
+- Analytics: `wrangler rollback --config workers/analytics/wrangler.jsonc`. Deploys only apply its
+  migrations; the rollup rows are rewritten per day by the cron, and `wrangler d1 time-travel
+  restore emunas-analytics` restores the database. To stop counting at once without a site deploy,
+  roll the analytics Worker back or set `EMUNAS_STATS_URL=off` and redeploy the sites.
 - Data: revert the data commit on `main`; the next deploy rebuilds.
 - Stop everything: disable deploy.yml in the Actions tab.
 
@@ -387,12 +473,15 @@ what it tests; `LIVE_E2E_DATA=build` serves the built data instead for a manual 
 | Live static data: "no … vectors … for any of N moments" | mirrored blobs do not match the moment texts or model | check `EMBED_MODEL` vs the cache prefix; rerun the W3.10 sync |
 | corpus:build | `ingest.json`/`manifest.json`/policy invalid (the only fatal data errors) | fix in the pipeline |
 | Guard post-pass | a forbidden key/substring or a ≥20-token verbatim run reached an output; the report has ids and paths only | fix the projector/app, or add an accepted id to `site-policy/verbatim-allow.json` by PR |
-| Check emunas-api resources are provisioned | placeholder D1 ids in `workers/api/wrangler.jsonc` for the target | create the databases and commit their ids (§3) |
+| Check emunas-api and emunas-analytics resources are provisioned | a placeholder D1 id in `workers/api/wrangler.jsonc` or `workers/analytics/wrangler.jsonc`, or an empty analytics `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD`, for the target | create the databases or the Access application and commit the values (§3, `analytics.md` §9) |
+| Check configuration: `EMUNAS_STATS_URL` / `EMUNAS_STATS_TEST` | a malformed stats URL, or the test flag reached a deploy | fix the variable (§4); never set `EMUNAS_STATS_TEST` for a deploy |
+| Guard post-pass: "alias is an ASR variant … in .wrangler/bundles/analytics/index.js.map" | the analytics source map was not removed before the guard (Counterscale's identifiers look like ASR variants) | keep the `rm -f .wrangler/bundles/analytics/*.map` line right after the dry run |
 | corpus:build: "placeholder media origin" | `EMUNAS_DEPLOY` build without `EMUNAS_MEDIA_ORIGIN` | set the variable on the environment (§4) |
 | search:build / data:build | `.corpus/` missing or a file fails its contract schema (data:build prints the file and path) | fix the emitter or the corpus projection |
 | Budgets | > 18,000 files or a file > 25 MiB | look at what grew |
 | Live data budgets | a data file over its hard limit (warnings alone do not fail) | look at what grew; targets are in `apps/live/data-build/budgets.ts` |
 | Deploy emunas-live | service binding target missing | deploy `emunas-api` for that environment first |
+| Deploy emunas-quiet / -live / -home (or a PR preview, or refresh-quiet) | `ANALYTICS` binding target `emunas-analytics(-staging)` missing | deploy `emunas-analytics` for that environment first (deploy.yml does, before the sites) |
 
 ### Known CI failures that can come back
 
@@ -494,6 +583,18 @@ debugging from scratch.
   (`npm run -s writeup:budget -- <shiurId>`). If the shiur is long, raise the target to the new
   largest file plus ~20% and update the comment. If not, fix the write-up in the pipeline.
 
+**Library stats glue over 2.5 KB brotli** (`quiet-e2e`, `shell.test.ts` "keeps the stats glue every page loads within 2.5 KB brotli")
+- *What it checks:* the analytics glue every Library page loads, in the shell suite's stats test
+  build. The other analytics budgets: listen-stats chunk ≤ 1.5 KB (958 B at merge), Counterscale tracker chunk ≤ 1.5 KB
+  (1,283 B), the player ≤ 6 KB and the search glue ≤ 3 KB with analytics on. Analyze's analytics
+  runtime chunk is ≤ 4 KB (`apps/live/app/analytics/test/bundle.test.ts`; 2,602 B in the real build).
+- *Why it can fail:* the glue measured 2,471 B against 2,560 B at merge (2026-12-11), only 89 B of
+  headroom. A new event, a new event-schema enum or a shared-package change that stops tree-shaking
+  can push it over.
+- *Fix:* find what grew (`EVENTS` in `@emunas/analytics` is tree-shaken per site; check that new
+  top-level code is marked `/* @__PURE__ */`). Move Library-only code into a lazy chunk. Don't raise
+  the budget silently.
+
 **Quiet Lighthouse: LCP over 1.8 s on `/en/sources/`** (ci.yml `lighthouse`)
 - *Why it fails:* the works index is one long page, and its LCP follows its HTML size. Works with
   no page list their shiurim inline, by title. It went over twice on 2026-11-17/18: once when the
@@ -515,7 +616,12 @@ debugging from scratch.
   everything it uploads (D1 NDJSON rows, vector metadata) must already exist under `.corpus/`
   (written by corpus:build or an emit step placed before the guard post-pass), never be
   generated inside the sync itself.
-- The app builds could run `render-headers.ts` themselves later; until then the workflows do.
+- The app builds could run the `_headers` renderer (`packages/site-headers/src/cli.ts`) themselves
+  later; until then the workflows do.
+- `workers/analytics/wrangler.jsonc`: `name: "emunas-analytics"`, entrypoint class `Collector`,
+  `env.staging.name: "emunas-analytics-staging"`, `d1_databases` binding `DB` in both envs,
+  `ACCESS_*` in both envs' `vars` (deploy.yml reads them), comments on their own lines or after
+  values only.
 
 ## 10. Transcoding the `.WMA` recordings to MP3
 
@@ -602,6 +708,18 @@ In order; each step names where it is described. Staging first, then production.
 - [ ] API token with the scopes in §4 (Workers Scripts/Routes, D1, Vectorize, Workers AI read,
       Account settings read, R2 read/write on `emunas-site-build` only). No access to `emunas`.
 
+**Analytics (`analytics.md` §9)**
+
+- [ ] Analytics Engine enabled on the account.
+- [ ] A separate token with **Account Analytics: Read** only.
+- [ ] D1 `emunas-analytics` and `emunas-analytics-staging` created; ids committed into
+      `workers/analytics/wrangler.jsonc` by PR (both envs). `grep 00000000-0000- workers/analytics/wrangler.jsonc` prints nothing.
+- [ ] Access application (self-hosted) on `stats.<domain>` for the owner; its team domain and AUD
+      committed as `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` in both envs of `workers/analytics/wrangler.jsonc`.
+- [ ] `CF_ACCOUNT_ID` and `CF_BEARER_TOKEN` (the read token) put on `emunas-analytics` and
+      `emunas-analytics-staging` (§3; right after the Worker's first deploy if it does not exist yet).
+- [ ] Optional: `EMUNAS_STATS_URL` left unset (same-origin `/_e`). Never `EMUNAS_STATS_TEST`.
+
 **Media (A1)**
 
 - [ ] Custom domain `media.<domain>` on bucket `emunas`, `r2.dev` URL off (§3 Audio).
@@ -625,8 +743,8 @@ In order; each step names where it is described. Staging first, then production.
 
 - [ ] Actions → deploy → Run workflow, `target: staging`. Expect: Check configuration green
       (at most the Turnstile warning), provisioning check green, mirror step either "mirrored N
-      vectors" or a skip notice, guard post-pass 0 findings, migrations applied, `search:sync`
-      upserts, three deploys.
+      vectors" or a skip notice, guard post-pass 0 findings, migrations applied (api and
+      analytics), `search:sync` upserts, five deploys in the order api, analytics, quiet, live, home.
 - [ ] Rerun the same dispatch: `search:sync` reports 0 statements and 0 vectors.
 - [ ] Guard drill: dispatch `target: staging`, `plant_leak_fixture: true`; the run must stop at
       "Guard post-pass" and deploy nothing.
@@ -636,19 +754,27 @@ In order; each step names where it is described. Staging first, then production.
       points at the staging Quiet host, Quiet → "Open in the listening app" and Live →
       "In the Library" stay on staging, search returns results, "report a problem" submits (or is
       hidden when no site key is set), the Download link saves the mp3.
+- [ ] Analytics staging smoke (`analytics.md` §10): `/_e/cache`, `/_e/collect` and `/_e/event`
+      answer on all three staging hosts, and rows reach `metricsDataset_staging` and
+      `emunas_events_staging` (`npx tsx scripts/analytics-report.ts --staging --days 1`). Next day:
+      the D1 rollup has yesterday.
 
 **Production run**
 
 - [ ] Merge to `main` (or dispatch `target: production`) and approve the environment.
 - [ ] Custom Domains attached (§3 "Domains and cutover"): `<domain>` on
       `emunas-home`, `library.<domain>` on `emunas-quiet`, `analyze.<domain>` on `emunas-live`,
-      `media.<domain>` on `emunas`; each answers over https.
+      `media.<domain>` on `emunas`, `stats.<domain>` on `emunas-analytics`; each answers over https.
       `https://media.<domain>/transcripts/<any key>.json` returns 404.
 - [ ] Same smoke as staging on the production hosts: `https://library.<domain>/robots.txt` names
       the sitemaps, Quiet pages are self-canonical without `noindex`, and Live pages canonicalize
       to `https://library.<domain>/…`. `https://<domain>/files/essays/<slug>.pdf` serves a PDF.
 - [ ] Access application on `analyze.<domain>/admin/*` and `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` set;
       `/admin/feedback` asks for login.
+- [ ] Analytics production smoke (`analytics.md` §10): `stats.<domain>` asks for the Access login
+      and then shows the dashboard; `/collect` on `stats.<domain>` is 404; `/_e/collect` on
+      `library.<domain>` returns the gif; every footer has the Privacy link; the home Privacy page
+      toggles the opt-out.
 - [ ] Note the deployed version ids (`wrangler deployments list`) for rollback (§7).
 
 ## 13. Read-along transcript: what ships and how to exclude a recording

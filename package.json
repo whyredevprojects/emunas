@@ -34,7 +34,7 @@
     "site:typecheck:eval": "tsc --noEmit -p apps/live/tests/eval/tsconfig.json",
     "site:lint": "eslint --config packages/config/eslint.config.js --max-warnings 0 apps packages workers && stylelint --config packages/config/stylelint.config.js --allow-empty-input \"apps/**/*.{css,astro}\" \"packages/**/*.css\"",
     "site:test": "npm run site:test:api && npm run site:test:quiet && npm run site:test:live && npm run site:test:rest",
-    "site:test:api": "npm run test --workspace=workers/api",
+    "site:test:api": "npm run test --workspace=workers/api && npm run test --workspace=workers/analytics",
     "site:test:quiet": "npm run test --workspace=apps/quiet && vitest run --config apps/quiet/worker/vitest.config.ts",
     "site:test:live": "npm run test --workspace=apps/live && vitest run --config apps/live/worker/vitest.config.ts && npm run site:test:eval",
     "site:test:rest": "npm run test --workspace=packages --workspace=apps/home --if-present && vitest run --config apps/home/worker/vitest.config.ts",
