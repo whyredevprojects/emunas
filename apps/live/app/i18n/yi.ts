@@ -14,6 +14,7 @@ export const yi: MessageTable<UiKey> = {
   "shell.rail": "הויפט",
   "shell.dock": "שפילער",
   "shell.dockIdle": "ס׳שפילט יעצט גארנישט",
+  "shell.links": "וועגן דעם זייטל",
 
   "nav.today": "היינט",
   "nav.explore": "דורכזוכן",

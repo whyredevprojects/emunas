@@ -21,11 +21,16 @@
  * it negotiated brotli, and otherwise the brotli response the server gives the same file (what Safari
  * gets in production). Lighthouse budgets stay as W5.1 (tests/cross-site/lighthouse).
  *
+ * Analytics (cs-plan 03-analyze §6): every cold load runs with analytics on where the build has it
+ * (a stats test build; `stubAnalytics`), and nothing of it may precede first paint: no `/_e/*`
+ * request and no analytics script. Requests are kept as full URLs, so a request to another origin
+ * (the direct transport's collector) is not mistaken for a same-origin path.
+ *
  * `@data`: runs on the contract fixtures and on a real-data build (`LIVE_E2E_DATA=build`).
  */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { UI_LANGS } from "@emunas/i18n";
-import { dataJson } from "./helpers.ts";
+import { dataJson, stubAnalytics } from "./helpers.ts";
 
 /** Data files that must not be requested before first paint (paths under `/data/`). */
 export const NOT_BEFORE_PAINT: readonly RegExp[] = [
@@ -51,6 +56,8 @@ export const NEVER: readonly RegExp[] = [
 const KIB = 1024;
 
 interface Timed {
+  /** The full URL as the browser requested it. */
+  url: string;
   path: string;
   start: number;
 }
@@ -85,6 +92,7 @@ async function markPaint(page: Page): Promise<void> {
 /** Cold-loads `path`, waits for first paint and a few idle seconds; returns the paint time and requests. */
 async function coldLoad(page: Page, path: string): Promise<{ paint: number; before: Timed[]; all: Timed[]; sizes: Map<string, Received> }> {
   await markPaint(page);
+  await stubAnalytics(page);
   const sizes = new Map<string, Received>();
   page.on("requestfinished", (req) => {
     const u = new URL(req.url());
@@ -106,7 +114,7 @@ async function coldLoad(page: Page, path: string): Promise<{ paint: number; befo
     const all = performance.getEntriesByType("resource").map((r) => ({ url: r.name, start: r.startTime }));
     return { paint: Math.max(w.__fcp ?? 0, w.__content), entries: all };
   });
-  const all = entries.map((e) => ({ path: new URL(e.url).pathname, start: e.start }));
+  const all = entries.map((e) => ({ url: e.url, path: new URL(e.url).pathname, start: e.start }));
   return { paint, before: all.filter((e) => e.start < paint), all, sizes };
 }
 
@@ -138,6 +146,13 @@ function forbiddenBeforePaint(rows: readonly Timed[]): string[] {
     .filter((rel) => NOT_BEFORE_PAINT.some((re) => re.test(rel)));
 }
 
+/** Analytics requests and scripts: the `/_e/*` paths on any origin, the runtime and tracker chunks. */
+export const ANALYTICS: readonly RegExp[] = [/\/_e\//u, /\/(?:collect|cache|event)(?:\?|$)/u, /\/assets\/analytics-runtime-[^/]*\.js$/u, /counterscale/iu];
+
+function analyticsBeforePaint(rows: readonly Timed[]): string[] {
+  return rows.map((r) => r.url).filter((u) => ANALYTICS.some((re) => re.test(u)));
+}
+
 function everForbidden(rows: readonly Timed[]): string[] {
   return rows.map((r) => r.path).filter((p) => NEVER.some((re) => re.test(p)));
 }
@@ -151,6 +166,7 @@ test.describe("@data first-load gate", () => {
       expect(data, `Today paints from ${file}`).toContain(`/data/${file}`);
       expect(r.all.map((x) => x.path).filter((p) => p.startsWith("/data/today.")), "no other language's Today file").toEqual([`/data/${file}`]);
       expect(forbiddenBeforePaint(r.before)).toEqual([]);
+      expect(analyticsBeforePaint(r.before), "no analytics before first paint").toEqual([]);
       expect(everForbidden(r.all)).toEqual([]);
       const today = r.sizes.get(file);
       expect(today, `${file} transfer size`).toBeDefined();
@@ -169,6 +185,7 @@ test.describe("@data first-load gate", () => {
     const rel = `shiur/${id}.json`;
     expect(r.before.map((x) => decodeURIComponent(x.path)), "the room paints from its shiur file").toContain(`/data/${rel}`);
     expect(forbiddenBeforePaint(r.before)).toEqual([]);
+    expect(analyticsBeforePaint(r.before), "no analytics before first paint").toEqual([]);
     expect(everForbidden(r.all)).toEqual([]);
     const size = r.sizes.get(rel) ?? r.sizes.get(`shiur/${encodeURIComponent(id)}.json`);
     expect(size, "shiur file transfer size").toBeDefined();
@@ -178,7 +195,7 @@ test.describe("@data first-load gate", () => {
 
 test.describe("gate self-test", () => {
   test("the patterns catch every forbidden file and pass the first-paint files", () => {
-    const at = (path: string): Timed => ({ path, start: 0 });
+    const at = (path: string): Timed => ({ url: new URL(path, "http://127.0.0.1").href, path, start: 0 });
     const bad = [
       "/data/corpus.json",
       "/data/facets.json",
@@ -199,5 +216,9 @@ test.describe("gate self-test", () => {
     const dump = `/data/${["asr", "variants"].join("-")}.json`;
     expect(everForbidden(["/data/concepts.json", "/data/stories.json", "/x/layer/topics.json", dump].map(at))).toHaveLength(4);
     expect(everForbidden(ok.map(at))).toEqual([]);
+    const stats = ["/_e/collect", "/_e/cache", "/_e/event", "/assets/analytics-runtime-Ab12.js"].map(at);
+    stats.push({ url: "https://e.emunas.example/_e/collect?p=/en/", path: "/_e/collect", start: 0 });
+    expect(analyticsBeforePaint(stats)).toHaveLength(stats.length);
+    expect(analyticsBeforePaint(ok.map(at))).toEqual([]);
   });
 });

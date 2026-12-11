@@ -9,6 +9,8 @@
  * `public/data/`, which the build copies into `build/client/data`, and the specs assert on fixture
  * shiurim. Set `LIVE_E2E_DATA=build` to serve the built data instead (a manual smoke run).
  *
+ * `/_e/*` (analytics) is answered like the analytics Worker: `/_e/cache` with `{"ht":1}`, the rest 204.
+ *
  * `LIVE_E2E_READ_ALONG=<dir>` (the read-along e2e, `playwright.read-along.config.ts`) adds a synthetic
  * fixture: `/data/transcript/<recordingId>.json` is served from `<dir>`, and a shiur file is stamped
  * `transcript.eligible` for each of its recordings that has a file there, as the data build does.
@@ -53,6 +55,14 @@ const server = createServer((req, res) => {
     path = decodeURIComponent(url.pathname);
   } catch {
     res.writeHead(400).end();
+    return;
+  }
+  // The analytics paths the site Worker forwards (cs-plan 00-decisions D7): answered here as the
+  // Collector would, so a page that sends a beacon never sees a failed request. Specs that look
+  // at the beacons route them in the browser (helpers.ts `stubAnalytics`).
+  if (path.startsWith("/_e/")) {
+    if (path === "/_e/cache") res.writeHead(200, { "content-type": "application/json", "cache-control": "no-cache" }).end('{"ht":1}');
+    else res.writeHead(204, { "cache-control": "no-store" }).end();
     return;
   }
   const isData = path.startsWith("/data/");
