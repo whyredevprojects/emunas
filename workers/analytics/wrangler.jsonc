@@ -1,0 +1,94 @@
+// emunas-analytics: Counterscale 3.4.1 (npm @counterscale/server, unmodified) behind our wrapper
+// src/index.ts (cs-plan 01-backend, 00-decisions D1/D3, owner decisions 2026-12-11).
+// - Public host stats.<domain>: the dashboard only, behind a Cloudflare Access app on the whole
+//   host; the wrapper verifies the Access JWT too and refuses everything while ACCESS_* are empty.
+// - The site Workers reach the collector only through their ANALYTICS service binding
+//   (entrypoint "Collector"); no public collect path. Option A (`e.<domain>`) needs COLLECT_HOST "on"
+//   plus a route for it; both are off.
+// - Cron: our daily rollup of Analytics Engine into D1 (src/rollup.ts) and the salt cleanup.
+//   Counterscale's own R2 rollup is off (CF_STORAGE_ENABLED "false", no R2 bucket).
+// - Assets: Counterscale's prebuilt client, copied by `npm run copy-assets` (not committed).
+// - alias: `counterscale-worker` is Counterscale's Worker module. react/react-dom point at the
+//   React 18 that npm nests under @counterscale/server, so its hoisted Radix UI renders with the
+//   same React as its server build (the repo root has Analyze's React 19); copy-assets checks it.
+// Secrets (wrangler secret put, per env): CF_ACCOUNT_ID, CF_BEARER_TOKEN (Account Analytics: Read).
+// D1: database_id values are placeholders until `wrangler d1 create emunas-analytics` (and
+// emunas-analytics-staging) has been run (ops-runbook).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "emunas-analytics",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "counterscale-worker": "../../node_modules/@counterscale/server/workers/app.ts",
+    "react": "../../node_modules/@counterscale/server/node_modules/react",
+    "react-dom": "../../node_modules/@counterscale/server/node_modules/react-dom"
+  },
+  "assets": { "directory": "./dist/client", "binding": "ASSETS" },
+  "analytics_engine_datasets": [
+    // The name is hardcoded in Counterscale's dashboard queries: never rename.
+    { "binding": "WEB_COUNTER_AE", "dataset": "metricsDataset" },
+    { "binding": "EVENTS_AE", "dataset": "emunas_events" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "emunas-analytics",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "ratelimits": [{ "name": "RATE", "namespace_id": "1101", "simple": { "limit": 60, "period": 10 } }],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "routes": [{ "pattern": "stats.emunas.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": {
+    "CF_STORAGE_ENABLED": "false",
+    "CF_AUTH_ENABLED": "false",
+    // Cloudflare Access application on stats.<domain> (set once Access is configured).
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "AE_PAGEVIEWS_DATASET": "metricsDataset",
+    "AE_EVENTS_DATASET": "emunas_events",
+    "EMUNAS_DOMAIN": "emunas.com",
+    "COLLECT_HOST": "off",
+    "VERSION": "3.4.1"
+  },
+  "env": {
+    // Staging has no routes: its sites reach it through the service binding.
+    "staging": {
+      "name": "emunas-analytics-staging",
+      "routes": [],
+      "workers_dev": false,
+      "preview_urls": false,
+      "analytics_engine_datasets": [
+        { "binding": "WEB_COUNTER_AE", "dataset": "metricsDataset_staging" },
+        { "binding": "EVENTS_AE", "dataset": "emunas_events_staging" }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "emunas-analytics-staging",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "ratelimits": [{ "name": "RATE", "namespace_id": "1102", "simple": { "limit": 60, "period": 10 } }],
+      "triggers": { "crons": ["17 3 * * *"] },
+      "vars": {
+        "CF_STORAGE_ENABLED": "false",
+        "CF_AUTH_ENABLED": "false",
+        "ACCESS_TEAM_DOMAIN": "",
+        "ACCESS_AUD": "",
+        "AE_PAGEVIEWS_DATASET": "metricsDataset_staging",
+        "AE_EVENTS_DATASET": "emunas_events_staging",
+        "EMUNAS_DOMAIN": "emunas.com",
+        "COLLECT_HOST": "off",
+        "VERSION": "3.4.1"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "@emunas/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "node"],
+    "paths": {
+      "counterscale-worker": ["./src/types/counterscale-worker.d.ts"],
+      "ua-parser-js": ["./src/types/ua-parser-js.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+}
