@@ -22,11 +22,10 @@ import "../styles/quiet.css";
 import "../styles/print.css";
 import { UI_ENDONYM, languageName, scriptOf, siteStatsLabel } from "@emunas/i18n";
 import { LANG_SCRIPT } from "@emunas/tokens";
-import { formatQuiet } from "@emunas/links";
+import { formatQuiet, homePrivacyUrl } from "@emunas/links";
 import { isolateText } from "../lib/bidi.ts";
 import { dirOf, otherEditions, switchEdition, type Ed } from "../lib/edition.ts";
 import { fontPreloads } from "../lib/fonts.ts";
-import { privacyHref } from "../lib/privacy.ts";
 import { navItems, navSectionOf, type Crumb } from "../lib/nav.ts";
 import { useT } from "../i18n/index.ts";
 import Seo from "../components/seo/Seo.astro";
@@ -56,7 +55,7 @@ const editionScript = LANG_SCRIPT[ed] === "hebrew" ? "he" : "latin";
 const titleText = scriptOf(title) === editionScript ? title : isolateText(title);
 const fullTitle = path === home ? t("site.name") : `${titleText} · ${t("site.name")}`;
 const homeSite = `${currentSiteEnv().hosts.home}/`;
-const privacy = privacyHref(currentSiteEnv().hosts.home, ed);
+const privacy = homePrivacyUrl(currentSiteEnv().hosts.home, ed);
 ---
 <!doctype html>
 <html lang={ed} dir={dir}>

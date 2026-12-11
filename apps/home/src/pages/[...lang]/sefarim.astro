@@ -7,7 +7,8 @@ import Shelf from "../../components/Shelf.astro";
 import Rich from "../../components/Rich.astro";
 import { useT } from "../../i18n/index.ts";
 import { EXTERNAL, SEFARIM } from "../../lib/content.ts";
-import { homePath, langStaticPaths } from "../../lib/lang-path.ts";
+import { homePath } from "@emunas/links";
+import { langStaticPaths } from "../../lib/lang-path.ts";
 
 export const getStaticPaths = langStaticPaths;
 

@@ -17,15 +17,16 @@ import "../styles/fonts.css";
 import "@emunas/tokens/tokens.css";
 import "../styles/home.css";
 import { UI_DIR, UI_ENDONYM, languageName, otherUiLangs, siteStatsLabel, type UiLang } from "@emunas/i18n";
+import { HOME_PRIVACY_PAGE, homePath } from "@emunas/links";
 import Dedication from "../components/Dedication.astro";
 import ThemeHead from "../components/ThemeHead.astro";
 import Rich from "../components/Rich.astro";
 import { useT } from "../i18n/index.ts";
 import { CONTACT, EXTERNAL, SITE_NAME, SITE_NAME_HEBREW_SCRIPT } from "../lib/content.ts";
 import { fontPreloads } from "../lib/fonts.ts";
-import { englishAttrs, homePath } from "../lib/lang-path.ts";
+import { englishAttrs } from "../lib/lang-path.ts";
 import { siteLinks } from "../lib/langs.ts";
-import { NAV, PRIVACY_PATH } from "../lib/nav.ts";
+import { NAV } from "../lib/nav.ts";
 import { headTags } from "../lib/seo.ts";
 import { currentSiteEnv } from "../lib/site-env.ts";
 
@@ -162,7 +163,7 @@ const others = otherUiLangs(lang).map((l) => ({ lang: l, dir: UI_DIR[l], href: h
           <h2 id="f-site">{t("footer.site")}</h2>
           <ul>
             {NAV.map((item) => <li><a href={homePath(lang, item.path)}>{t(item.label)}</a></li>)}
-            <li><a href={homePath(lang, PRIVACY_PATH)}>{siteStatsLabel("footerLink", lang)}</a></li>
+            <li><a href={homePath(lang, HOME_PRIVACY_PAGE)}>{siteStatsLabel("footerLink", lang)}</a></li>
           </ul>
         </nav>
         <nav aria-labelledby="f-shiur">

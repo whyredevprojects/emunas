@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { UI_LANGS, siteStatsLabel } from "@emunas/i18n";
+import { HOME_PRIVACY_PAGE, homePath } from "@emunas/links";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const origin = vi.hoisted(() => ({ value: null as string | null }));
@@ -9,7 +10,7 @@ vi.mock("./privacy-link.ts", async (load) => ({
   currentHomeOrigin: () => origin.value,
 }));
 
-import { homeOrigin, privacyPath, privacyUrl } from "./privacy-link.ts";
+import { homeOrigin } from "./privacy-link.ts";
 import { ShellLinks } from "./ShellLinks.tsx";
 
 afterEach(() => {
@@ -37,23 +38,13 @@ describe("homeOrigin", () => {
   });
 });
 
-describe("privacyUrl", () => {
-  it("is the home Privacy page in the interface language", () => {
-    expect(privacyPath("en")).toBe("/privacy/");
-    expect(privacyPath("yi")).toBe("/yi/privacy/");
-    expect(privacyPath("he")).toBe("/he/privacy/");
-    expect(privacyUrl("https://emunas.com", "he")).toBe("https://emunas.com/he/privacy/");
-    expect(privacyUrl(null, "en")).toBeNull();
-  });
-});
-
 describe("ShellLinks", () => {
   it("renders the Privacy link in every interface language", () => {
     origin.value = "https://emunas.example";
     for (const ui of UI_LANGS) {
       render(<ShellLinks ui={ui} />);
       const link = screen.getByRole("link", { name: siteStatsLabel("footerLink", ui) });
-      expect(link.getAttribute("href")).toBe(`https://emunas.example${privacyPath(ui)}`);
+      expect(link.getAttribute("href")).toBe(`https://emunas.example${homePath(ui, HOME_PRIVACY_PAGE)}`);
       expect(link.getAttribute("hreflang")).toBe(ui);
       cleanup();
     }

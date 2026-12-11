@@ -7,7 +7,7 @@ import { createT, type MessageTable, type MessageTables, type Params, type TFunc
  *
  * - the Privacy page on the home site (`/privacy/`, `/yi/privacy/`, `/he/privacy/`): `title`,
  *   `description`, `intro`, the sections in `PRIVACY_SECTIONS` order, and the opt-out control
- *   (`optOut.*`: a button that reads `optOut.turnOff` or `optOut.turnOn`, and a status line);
+ *   (`optOut.*`: a toggle button with the fixed label `optOut.turnOff` and `aria-pressed`, and a status line);
  * - the "Privacy" link in each site's footer links row (`footerLink`), never next to the dedication.
  *
  * What it states must match the code: pages and a few actions are counted; searches only as
@@ -53,7 +53,6 @@ const en = {
   "optOut.body":
     "You can turn counting off for all three sites in this browser. The choice is kept in a cookie; if you clear your cookies, turn it off here again.",
   "optOut.turnOff": "Don't count my visits",
-  "optOut.turnOn": "Count my visits again",
   "optOut.statusCounted": "Your visits are counted in this browser.",
   "optOut.statusOff": "Your visits are not counted in this browser.",
   "optOut.statusSignal": "Your browser asks sites not to track you, so your visits are not counted.",
@@ -95,7 +94,6 @@ const yi: MessageTable<SiteStatsKey> = {
   "optOut.body":
     "איר קענט אפשטעלן דאס ציילן אויף אלע דריי זייטלעך אין דעם בלעטערער. די בחירה ווערט געהאלטן אין א cookie; אויב איר מעקט אויס די cookies, שטעלט עס דא ווידער אפ.",
   "optOut.turnOff": "ציילט נישט מיינע באזוכן",
-  "optOut.turnOn": "ציילט ווידער מיינע באזוכן",
   "optOut.statusCounted": "אייערע באזוכן ווערן געציילט אין דעם בלעטערער.",
   "optOut.statusOff": "אייערע באזוכן ווערן נישט געציילט אין דעם בלעטערער.",
   "optOut.statusSignal": "אייער בלעטערער בעט אז זייטלעך זאלן אייך נישט נאכגיין, דערפאר ווערן אייערע באזוכן נישט געציילט.",
@@ -127,7 +125,6 @@ const he: MessageTable<SiteStatsKey> = {
   "optOut.heading": "כיבוי הספירה",
   "optOut.body": "אפשר לכבות את הספירה בכל שלושת האתרים בדפדפן הזה. הבחירה נשמרת בעוגייה; אם תמחקו את העוגיות, כבו אותה כאן שוב.",
   "optOut.turnOff": "אל תספרו את הביקורים שלי",
-  "optOut.turnOn": "ספרו שוב את הביקורים שלי",
   "optOut.statusCounted": "הביקורים שלכם נספרים בדפדפן הזה.",
   "optOut.statusOff": "הביקורים שלכם אינם נספרים בדפדפן הזה.",
   "optOut.statusSignal": "הדפדפן שלכם מבקש מאתרים לא לעקוב אחריכם, ולכן הביקורים שלכם אינם נספרים.",

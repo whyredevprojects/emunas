@@ -4,7 +4,7 @@
  * URL, Open Graph with `og:locale`), the sitemap and robots.txt. Pure: hosts come in as arguments.
  */
 import { UI_LANGS, UI_LOCALE, type UiLang } from "@emunas/i18n";
-import { HOME_DEFAULT_LANG, homePath } from "./lang-path.ts";
+import { HOME_DEFAULT_LANG, homePath } from "@emunas/links";
 
 /** `og:locale` per language (Open Graph wants language_TERRITORY where one is usual), as on the Library. */
 export const OG_LOCALE: Readonly<Record<UiLang, string>> = { en: "en_US", yi: "yi", he: "he_IL" };

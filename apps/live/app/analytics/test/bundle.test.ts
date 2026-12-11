@@ -52,7 +52,6 @@ async function bundle(base: string | null): Promise<Out> {
       rolldownOptions: {
         input: entry,
         preserveEntrySignatures: "strict",
-        treeshake: { manualPureFunctions: ["Object.keys"] },
         external: (id) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("\0") && !BUNDLED.test(id),
       },
     },

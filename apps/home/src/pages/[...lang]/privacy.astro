@@ -11,7 +11,7 @@ import { PRIVACY_SECTIONS, siteStatsLabel, type SiteStatsKey, type UiLang } from
 import Base from "../../layouts/Base.astro";
 import PageHead from "../../components/PageHead.astro";
 import { langStaticPaths } from "../../lib/lang-path.ts";
-import { PRIVACY_PATH } from "../../lib/nav.ts";
+import { HOME_PRIVACY_PAGE } from "@emunas/links";
 import { STATUS_KEY } from "../../lib/privacy.client.ts";
 
 export const getStaticPaths = langStaticPaths;
@@ -25,7 +25,7 @@ const s = (key: SiteStatsKey): string => siteStatsLabel(key, lang);
 const title = s("title");
 const messages = JSON.stringify(Object.fromEntries(Object.values(STATUS_KEY).map((k) => [k, s(k)])));
 ---
-<Base lang={lang} page={PRIVACY_PATH} title={title} description={s("description")}>
+<Base lang={lang} page={HOME_PRIVACY_PAGE} title={title} description={s("description")}>
   <div class="wrap">
     <PageHead lang={lang} title={title} label={title} intro={s("intro")} />
     <div class="page-body">

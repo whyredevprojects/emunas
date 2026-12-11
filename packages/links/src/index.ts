@@ -41,6 +41,15 @@ export {
   statsTestBuild,
   statsCspSource,
 } from "./hosts.ts";
+export {
+  HOME_DEFAULT_LANG,
+  HOME_PRIVACY_PAGE,
+  homePath,
+  homeLangOf,
+  homePageOf,
+  switchHomeLang,
+  homePrivacyUrl,
+} from "./home.ts";
 export { momentId, parseMomentId, type ParsedMomentId } from "./moment.ts";
 export { hasPageOn, resolveEntry, type EntryRoute } from "./pages.ts";
 export { formatQuiet, parseQuiet, QUIET_ENTRY_DIR, INDEXES_ANCHOR } from "./quiet.ts";

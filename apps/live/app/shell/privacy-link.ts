@@ -8,7 +8,6 @@
  * (`analyze.<domain>` → `<domain>`, `emunas-live[-staging].<sub>.workers.dev` →
  * `emunas-home[-staging].<sub>.workers.dev`). Null when it cannot be told (local dev): no link.
  */
-import type { UiLang } from "@emunas/i18n";
 import { LIVE_SUBDOMAIN, LIVE_WORKER, normalizeOrigin, productionHosts, workersDevHosts } from "@emunas/links";
 
 export interface HomeOriginEnv {
@@ -35,22 +34,6 @@ export function homeOrigin(env: HomeOriginEnv, here: { protocol: string; host: s
   const workers = new RegExp(`^${LIVE_WORKER}(-staging)?\\.([a-z0-9-]+)\\.workers\\.dev$`).exec(host);
   if (workers) return tryOrigin(() => workersDevHosts(workers[2]!, workers[1] ? "staging" : "production").home);
   return null;
-}
-
-/**
- * The home site's language path scheme (apps/home `homePath`): its first language at the root
- * (`/privacy/`), every other one under its code (`/yi/privacy/`, `/he/privacy/`).
- */
-export const HOME_ROOT_LANG = "en" as const satisfies UiLang;
-export const PRIVACY_PAGE = "/privacy/";
-
-export function privacyPath(ui: UiLang): string {
-  return ui === HOME_ROOT_LANG ? PRIVACY_PAGE : `/${ui}${PRIVACY_PAGE}`;
-}
-
-/** The Privacy page for `ui`; null without a home origin. */
-export function privacyUrl(origin: string | null, ui: UiLang): string | null {
-  return origin === null ? null : origin + privacyPath(ui);
 }
 
 /** The home origin for this build and page. */

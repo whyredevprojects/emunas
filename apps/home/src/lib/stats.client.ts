@@ -10,12 +10,12 @@
  */
 import { isUiLang, type UiLang } from "@emunas/i18n";
 import { createTracker, startPageviews, statsAllowed, type Tracker } from "@emunas/analytics/client";
-import { HOME_DEFAULT_LANG, langOfPath } from "./lang-path.ts";
+import { HOME_DEFAULT_LANG, homeLangOf } from "@emunas/links";
 
 /** The page language: `<html lang>`, else the path's language. */
 function pageLang(doc: Document, loc: Location): UiLang {
   const lang = doc.documentElement.lang;
-  return isUiLang(lang) ? lang : loc.pathname.startsWith("/") ? langOfPath(loc.pathname) : HOME_DEFAULT_LANG;
+  return isUiLang(lang) ? lang : loc.pathname.startsWith("/") ? homeLangOf(loc.pathname) : HOME_DEFAULT_LANG;
 }
 
 /** Sends `outbound` for a followed link to another http(s) host. */

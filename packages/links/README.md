@@ -81,6 +81,14 @@ its one runtime import (`test/purity.test.ts` allows only that). `Ed` is `UiLang
 `UI_LANGS` and `isEd` is `isUiLang`: parsing, the builders' checks, `hreflangAlternates` and
 `withEdition` all follow that list, so a language added there is an edition here with no change.
 
+### Home paths
+
+The home site (apex) has each page once per `UI_LANGS` language: `HOME_DEFAULT_LANG` (`en`) at
+the root, every other language under its code. `homePath(lang, page)` (`/he/about/`),
+`homeLangOf(path)`, `homePageOf(path)`, `switchHomeLang(path, to)`, and
+`homePrivacyUrl(homeOrigin, lang)` for the Privacy page (`HOME_PRIVACY_PAGE`) that Library and
+Analyze link from their footers.
+
 ### Lookups (`LinkData`)
 
 | Lookup | Needed for | Without it |

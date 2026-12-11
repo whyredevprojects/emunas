@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 import { linkEvent, pageUi } from "../src/lib/stats.client.ts";
 import { createSearchReporter, searchProps, SETTLE_MS, type TimerLike } from "../src/lib/search-stats.ts";
 import { timelinkFrom, versionOf } from "../src/scripts/listen-stats.ts";
-import { privacyHref } from "../src/lib/privacy.ts";
 
 const html = (markup: string): Document => {
   document.documentElement.lang = "en";
@@ -161,13 +160,5 @@ describe("the player and the read-along view know nothing of analytics", () => {
   it.each(["player.ts", "transcript.ts"])("%s imports no analytics module", (file) => {
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", "scripts", file), "utf8");
     expect(src).not.toMatch(/analytics|stats/i);
-  });
-});
-
-describe("privacyHref", () => {
-  it("is the home site's Privacy page in each language", () => {
-    expect(privacyHref("https://emunas.com", "en")).toBe("https://emunas.com/privacy/");
-    expect(privacyHref("https://emunas.com", "yi")).toBe("https://emunas.com/yi/privacy/");
-    expect(privacyHref("https://emunas.com", "he")).toBe("https://emunas.com/he/privacy/");
   });
 });

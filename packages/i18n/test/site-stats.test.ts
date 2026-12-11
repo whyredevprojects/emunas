@@ -18,7 +18,6 @@ describe("privacy copy", () => {
       "description",
       "intro",
       "optOut.turnOff",
-      "optOut.turnOn",
       "optOut.statusCounted",
       "optOut.statusOff",
       "optOut.statusSignal",

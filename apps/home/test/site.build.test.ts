@@ -15,8 +15,7 @@ import { THEME_INIT_SCRIPT } from "@emunas/tokens";
 import { DEDICATION } from "../src/components/dedication.ts";
 import { useT } from "../src/i18n/index.ts";
 import { checkFiles } from "../src/lib/check-files.ts";
-import { HOME_DEFAULT_LANG, homePath } from "../src/lib/lang-path.ts";
-import { PRIVACY_PATH } from "../src/lib/nav.ts";
+import { HOME_DEFAULT_LANG, HOME_PRIVACY_PAGE, homePath } from "@emunas/links";
 import { OG_LOCALE, PAGES, SITEMAP_PATHS } from "../src/lib/seo.ts";
 import { astroBuild } from "./astro-build.ts";
 
@@ -231,7 +230,7 @@ describe("the built home site", () => {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 describe("the Privacy page", () => {
-  const html = (lang: (typeof UI_LANGS)[number]) => read(fileOf(homePath(lang, PRIVACY_PATH)));
+  const html = (lang: (typeof UI_LANGS)[number]) => read(fileOf(homePath(lang, HOME_PRIVACY_PAGE)));
 
   it("has every section in order, in the page's language", () => {
     for (const lang of UI_LANGS) {
@@ -264,12 +263,12 @@ describe("the Privacy page", () => {
     for (const f of htmlFiles()) {
       const page = read(f);
       const lang = (/<html lang="([^"]+)"/.exec(page)?.[1] ?? HOME_DEFAULT_LANG) as (typeof UI_LANGS)[number];
-      const link = `<a href="${homePath(lang, PRIVACY_PATH)}">${esc(siteStatsLabel("footerLink", lang))}</a>`;
+      const link = `<a href="${homePath(lang, HOME_PRIVACY_PAGE)}">${esc(siteStatsLabel("footerLink", lang))}</a>`;
       const footerNav = /<nav aria-labelledby="f-site">([\s\S]*?)<\/nav>/.exec(page)?.[1] ?? "";
       expect(footerNav, f).toContain(`<li>${link}</li>`);
       const primary = /<nav class="primary"[^>]*>([\s\S]*?)<\/nav>/.exec(page)?.[1] ?? "";
       expect(primary, f).toContain("<li>");
-      expect(primary, f).not.toContain(PRIVACY_PATH);
+      expect(primary, f).not.toContain(HOME_PRIVACY_PAGE);
     }
   });
 });
