@@ -1,0 +1,57 @@
+---
+/**
+ * Privacy: what the three sites (home, Library, Analyze) count and how to turn counting off. One
+ * page for all three sites; their footers link here. The copy is `SITE_STATS_COPY` of
+ * `@emunas/i18n`, its sections in `PRIVACY_SECTIONS` order. The last section, "Turn counting off",
+ * carries the opt-out control (lib/privacy.client.ts): a toggle button for the shared opt-out
+ * cookie and a live status line, rendered `hidden` until the bundled script shows it, with a
+ * `<noscript>` line instead.
+ */
+import { PRIVACY_SECTIONS, siteStatsLabel, type SiteStatsKey, type UiLang } from "@emunas/i18n";
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import { langStaticPaths } from "../../lib/lang-path.ts";
+import { PRIVACY_PATH } from "../../lib/nav.ts";
+import { STATUS_KEY } from "../../lib/privacy.client.ts";
+
+export const getStaticPaths = langStaticPaths;
+
+interface Props {
+  lang: UiLang;
+}
+
+const { lang } = Astro.props;
+const s = (key: SiteStatsKey): string => siteStatsLabel(key, lang);
+const title = s("title");
+const messages = JSON.stringify(Object.fromEntries(Object.values(STATUS_KEY).map((k) => [k, s(k)])));
+---
+<Base lang={lang} page={PRIVACY_PATH} title={title} description={s("description")}>
+  <div class="wrap">
+    <PageHead lang={lang} title={title} label={title} intro={s("intro")} />
+    <div class="page-body">
+      <div class="prose privacy">
+        {PRIVACY_SECTIONS.map((section) => (
+          <section aria-labelledby={section.id}>
+            <h2 id={section.id}>{s(section.heading)}</h2>
+            {section.paragraphs.map((p) => <p>{s(p)}</p>)}
+            {section.id === "opt-out" && (
+              <>
+                <div class="opt-out" data-opt-out data-messages={messages} hidden>
+                  <button type="button" class="button opt-out-toggle" aria-pressed="false" aria-describedby="opt-out-status">
+                    <span class="tick" aria-hidden="true">&#10003;</span>{s("optOut.turnOff")}
+                  </button>
+                  <p id="opt-out-status" class="opt-out-status" role="status"></p>
+                </div>
+                <noscript><p class="opt-out-status">{s("optOut.noScript")}</p></noscript>
+              </>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+  <script>
+    import { startPrivacyPage } from "../../lib/privacy.client.ts";
+    startPrivacyPage(document, window);
+  </script>
+</Base>
