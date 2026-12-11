@@ -1,12 +1,15 @@
 // emunas-home: the landing site on the apex. Static assets from dist/; worker/index.ts runs only
 // for /files/* (essay and article PDFs and images, read from R2 bucket `emunas` under the key
-// prefix site/files/). Build first (`npm run build --workspace=@emunas/home`).
+// prefix site/files/; PDF downloads are counted into the Analytics Engine dataset of the events,
+// binding EVENTS) and /_e/* (analytics, forwarded to the analytics Worker's `Collector`
+// entrypoint over the ANALYTICS service binding). Build first (`npm run build --workspace=@emunas/home`).
 // Deploy: `wrangler deploy` (production) or `--env staging`.
 // Custom domain: the apex <domain> (Library is on library.<domain>, Listen on analyze.<domain>; the
 // hostname must equal productionHosts(EMUNAS_DOMAIN).home, checked by
 // apps/quiet/worker/test/site-routes.test.ts). There is no www host.
 // Staging sets "routes": [] because routes are inherited and a staging deploy must not claim it;
-// r2_buckets is not inherited, so staging names the bucket again (read-only use).
+// r2_buckets, services and analytics_engine_datasets are not inherited, so staging names them
+// again: the same bucket (read-only use), the staging analytics Worker and the staging dataset.
 {
   "name": "emunas-home",
   "main": "worker/index.ts",
@@ -16,9 +19,11 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/files/*"]
+    "run_worker_first": ["/files/*", "/_e/*"]
   },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "emunas" }],
+  "services": [{ "binding": "ANALYTICS", "service": "emunas-analytics", "entrypoint": "Collector" }],
+  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "emunas_events" }],
   "routes": [{ "pattern": "emunas.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
@@ -29,7 +34,9 @@
     "staging": {
       "name": "emunas-home-staging",
       "routes": [],
-      "r2_buckets": [{ "binding": "FILES", "bucket_name": "emunas" }]
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "emunas" }],
+      "services": [{ "binding": "ANALYTICS", "service": "emunas-analytics-staging", "entrypoint": "Collector" }],
+      "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "emunas_events_staging" }]
     }
   }
 }

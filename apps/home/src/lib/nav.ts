@@ -16,3 +16,9 @@ export const NAV: readonly NavItem[] = [
   { path: "/weekly-devar-torah/", label: "nav.devarTorah" },
   { path: "/contact/", label: "nav.contact" },
 ];
+
+/**
+ * The Privacy page (pages/[...lang]/privacy.astro), the one page for all three sites. It is linked
+ * from the footer's "This site" list only, after `NAV`, not from the header.
+ */
+export const PRIVACY_PATH = "/privacy/";
