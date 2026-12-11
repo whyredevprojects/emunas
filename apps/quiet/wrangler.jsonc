@@ -1,29 +1,39 @@
-// emunas-quiet: the Quiet site, static assets only (integration-plan §3.1, Amendment A1).
-// No Worker script: nothing on this host needs code. Audio is served from the media host,
-// "/" is a static edition chooser, and workers.dev noindex is a `_headers` rule.
-// Build first (`npm run build --workspace=@emunas/quiet`), then render dist/_headers
+// emunas-quiet: the Library site (integration-plan §3.1, Amendment A1). Static assets from dist/.
+// worker/index.ts runs only for /_e/* (`run_worker_first`): the same-origin analytics paths, which
+// it forwards to emunas-analytics (named entrypoint "Collector") over the ANALYTICS service binding
+// (cs-plan 00-decisions D1). Every page, "/" (a static edition chooser) included, is served by the
+// platform without running it. Audio is served from the media host; workers.dev noindex is a
+// `_headers` rule. Build first (`npm run build --workspace=@emunas/quiet`), then render dist/_headers
 // (packages/site-headers). Deploy: `wrangler deploy` (production) or `--env staging`.
 // Custom domain library.<domain> (home is on the apex, Live on analyze.<domain>; the hostname
 // must equal productionHosts(EMUNAS_DOMAIN).quiet, checked by worker/test/site-routes.test.ts).
-// Staging sets "routes": [] because routes are inherited and a staging deploy must not claim it.
+// Staging sets "routes": [] because routes are inherited and a staging deploy must not claim it;
+// services are not inherited, so staging names its own analytics Worker.
 // See docs/sites/ops-runbook.md.
 {
   "name": "emunas-quiet",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-10-28",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/_e/*"]
   },
+  "services": [{ "binding": "ANALYTICS", "service": "emunas-analytics", "entrypoint": "Collector" }],
   "routes": [{ "pattern": "library.emunas.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
+  "observability": { "enabled": true },
   "env": {
     // Manual staging deploys and per-PR previews (`wrangler versions upload --env staging
-    // --preview-alias pr-<n>`) go to this Worker, never to production.
+    // --preview-alias pr-<n>`) go to this Worker, never to production, and count into the staging
+    // analytics Worker.
     "staging": {
       "name": "emunas-quiet-staging",
-      "routes": []
+      "routes": [],
+      "services": [{ "binding": "ANALYTICS", "service": "emunas-analytics-staging", "entrypoint": "Collector" }]
     }
   }
 }

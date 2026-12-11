@@ -18,7 +18,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { COLLECT_ENDPOINT, EVENT_ENDPOINT, OPT_OUT_COOKIE, STATS_PREFIX, VISIT_KEY } from "@emunas/analytics";
 import { buildCorpusWithAggregates } from "@emunas/corpus/build/aggregate";
+import { parseHeaders, renderHeaders } from "@emunas/site-headers";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EDS, dirOf, type Ed } from "../../src/lib/edition.ts";
@@ -36,8 +38,10 @@ let browser: Browser;
 
 // The site CSP from public/_headers, sent with every HTML response; contexts bypass it unless
 // they ask for it (axe is injected as an inline script).
-const CSP = (/^\s*Content-Security-Policy: (.+)$/m.exec(readFileSync(join(app, "public/_headers"), "utf8"))?.[1] ?? "")
-  .replace("{{EMUNAS_MEDIA_ORIGIN}}", "https://media.example.org");
+const CSP =
+  parseHeaders(renderHeaders(readFileSync(join(app, "public/_headers"), "utf8"), { mediaOrigin: "https://media.example.org" }))
+    .find((r) => r.pattern === "/*")
+    ?.headers.find(([n]) => n === "Content-Security-Policy")?.[1] ?? "";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -76,7 +80,16 @@ beforeAll(async () => {
     [join(dirname(require.resolve("astro/package.json")), "bin", "astro.mjs"), "build", "--outDir", outDir],
     {
       cwd: app,
-      env: { ...process.env, EMUNAS_CORPUS_DIR: corpusDir, EMUNAS_BUILD_DATE: "2026-11-15", ASTRO_TELEMETRY_DISABLED: "1" },
+      // A build without analytics, whatever the caller's shell says (cs-plan 00-decisions D7).
+      env: {
+        ...process.env,
+        EMUNAS_CORPUS_DIR: corpusDir,
+        EMUNAS_BUILD_DATE: "2026-11-15",
+        ASTRO_TELEMETRY_DISABLED: "1",
+        EMUNAS_STATS_URL: "",
+        EMUNAS_STATS_TEST: "",
+        EMUNAS_DEPLOY: "",
+      },
       encoding: "utf8",
     },
   );
@@ -378,6 +391,20 @@ describe("built output", () => {
       if (/\sstyle="/.test(text)) bad.push(`${f.slice(outDir.length)}: style=""`);
     }
     expect(bad).toEqual([]);
+  });
+
+  it("ships no analytics code without EMUNAS_STATS_URL (no tracker, no beacon, no stats glue)", () => {
+    const astro = join(outDir, "_astro");
+    const js = readdirSync(astro).filter((f) => f.endsWith(".js"));
+    expect(js.length).toBeGreaterThan(3);
+    const markers = [STATS_PREFIX, COLLECT_ENDPOINT, EVENT_ENDPOINT, OPT_OUT_COOKIE, VISIT_KEY, "counterscale", "XMLHttpRequest", "sendBeacon", "__emunasStatsTest"];
+    for (const f of js) {
+      const text = readFileSync(join(astro, f), "utf8");
+      for (const m of markers) expect(text.includes(m), `${f} contains ${m}`).toBe(false);
+    }
+    expect(js.filter((f) => /^(?:listen-stats|stats\.client|module)\./.test(f))).toEqual([]);
+    // The root chooser and the 404 page then have no script at all.
+    for (const page of ["index.html", "404.html"]) expect(readFileSync(join(outDir, page), "utf8"), page).not.toMatch(/<script\b[^>]*\ssrc=/);
   });
 
   it("carries no transcript-derived field names or paths", () => {

@@ -4,7 +4,8 @@
  * and English on the left (concept-quiet §8, integration-plan C20; `CHOOSER_ORDER`). Static, no
  * redirect, remembers nothing. Each section's accessible name starts with its language's own name:
  * editions may share a site name (Yiddish and Hebrew are both "ספריה — שיעורים"), and landmarks
- * must stay distinguishable.
+ * must stay distinguishable. In a build with analytics a bundled script (components/StatsScript.astro) counts the visit
+ * (lib/stats.client.ts); otherwise it has none.
  */
 import "../styles/fonts.css";
 import "@emunas/tokens/tokens.css";
@@ -17,6 +18,7 @@ import { CHOOSER_ORDER, dirOf } from "../lib/edition.ts";
 import Seo from "../components/seo/Seo.astro";
 import Dedication from "../components/Dedication.astro";
 import ThemeHead from "../components/ThemeHead.astro";
+import StatsScript from "../components/StatsScript.astro";
 
 const en = useT("en");
 const editions = CHOOSER_ORDER.map((ed) => ({ ed, dir: dirOf(ed), t: useT(ed), home: formatQuiet({ kind: "home", ed }), about: formatQuiet({ kind: "index", ed, index: "about" }) }));
@@ -50,5 +52,6 @@ const editions = CHOOSER_ORDER.map((ed) => ({ ed, dir: dirOf(ed), t: useT(ed), h
     <footer class="site-footer">
       <Dedication />
     </footer>
+    {__EMUNAS_STATS_BASE__ !== null && <StatsScript />}
   </body>
 </html>

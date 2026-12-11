@@ -23,6 +23,7 @@ import { describe, expect, inject, it } from "vitest";
 import { SEO_SITE } from "../../../../test/site-builds.ts";
 import { ABOUT_PARTS } from "../../../pages/[ed]/about/_strings.ts";
 import { EDS, editionOfPath, pathInEdition } from "../../../lib/edition.ts";
+import { privacyHref } from "../../../lib/privacy.ts";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const repo = resolve(app, "../..");
@@ -246,6 +247,12 @@ describe("link checker", () => {
         }
         // The footer's link to the home site (apex), on every page.
         if (href === `${HOME}/`) continue;
+        // The footer's link to the Privacy page on the home site, in the page's language.
+        if (EDS.some((ed) => href === privacyHref(HOME, ed))) {
+          const ed = editionOfPath(page);
+          if (ed === null || href !== privacyHref(HOME, ed)) bad("privacy page in another language");
+          continue;
+        }
         if (href.startsWith(`${MEDIA}/`) || /^https:\/\/(?:www\.)?sefaria\.org\//.test(href)) continue;
         let local = href;
         if (href.startsWith(`${QUIET}/`)) local = href.slice(QUIET.length);

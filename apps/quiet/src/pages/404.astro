@@ -3,7 +3,8 @@
  * Not found (`dist/404.html`, served for every unknown address by `not_found_handling: "404-page"`
  * in wrangler.jsonc). One page for every edition, laid out like the root chooser (`CHOOSER_ORDER`:
  * the right-to-left editions on the right, English on the left), each with a link to its edition's
- * home. Never indexed.
+ * home. Never indexed. In a build with analytics a bundled script (components/StatsScript.astro) counts the visit, under the
+ * missing address (lib/stats.client.ts); otherwise it has none.
  */
 import "../styles/fonts.css";
 import "@emunas/tokens/tokens.css";
@@ -15,6 +16,7 @@ import { CHOOSER_ORDER, dirOf, type Ed } from "../lib/edition.ts";
 import Seo from "../components/seo/Seo.astro";
 import Dedication from "../components/Dedication.astro";
 import ThemeHead from "../components/ThemeHead.astro";
+import StatsScript from "../components/StatsScript.astro";
 
 const TEXT: Readonly<Record<Ed, { readonly title: string; readonly lead: string }>> = {
   en: { title: "Page not found", lead: "There is no page at this address." },
@@ -50,5 +52,6 @@ const editions = CHOOSER_ORDER.map((ed) => ({ ed, dir: dirOf(ed), text: TEXT[ed]
     <footer class="site-footer">
       <Dedication />
     </footer>
+    {__EMUNAS_STATS_BASE__ !== null && <StatsScript />}
   </body>
 </html>
