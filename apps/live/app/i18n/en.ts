@@ -14,6 +14,7 @@ export const en = {
   "shell.rail": "Main",
   "shell.dock": "Player",
   "shell.dockIdle": "Nothing is playing",
+  "shell.links": "About this site",
 
   "nav.today": "Today",
   "nav.explore": "Explore",

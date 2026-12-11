@@ -6,12 +6,17 @@
  *   "/"          → 302 to /<ui>/ for a `UI_LANGS` language (cookie `emunas_ui`, then Accept-Language)
  *   "/api/*"     → service binding API (emunas-api)
  *   "/admin/*"   → service binding API (Access protects the hostname path)
+ *   "/_e/*"      → service binding ANALYTICS (emunas-analytics, entrypoint "Collector"): the
+ *                  same-origin analytics paths, forwarded by `forwardAnalytics` of
+ *                  `@emunas/analytics/worker` with site "analyze" (cs-plan 00-decisions D1)
  * There is no audio route: audio is served from the media host (Amendment A1).
  *
  * Responses produced here do not get `_headers` rules, so the Worker adds
  * `X-Robots-Tag: noindex` itself on workers.dev hosts (§2.1).
  */
 
+import { STATS_PREFIX } from "@emunas/analytics";
+import { forwardAnalytics, type AnalyticsBinding } from "@emunas/analytics/worker";
 import { isUiLang, UI_LANGS, type UiLang } from "@emunas/i18n";
 
 /** The parts of a Fetcher (assets / service binding) this Worker uses. */
@@ -22,6 +27,7 @@ export interface FetcherLike {
 export interface Env {
   ASSETS: FetcherLike;
   API: FetcherLike;
+  ANALYTICS: AnalyticsBinding;
 }
 
 export type Ui = UiLang;
@@ -123,7 +129,13 @@ function isApiPath(pathname: string): boolean {
 export async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   let response: Response;
-  if (url.pathname === "/") {
+  const analytics = forwardAnalytics(request, env, "analyze");
+  if (analytics !== null) {
+    response = await analytics;
+  } else if (url.pathname === STATS_PREFIX || url.pathname.startsWith(`${STATS_PREFIX}/`)) {
+    // Any other path under the stats prefix: not a page, and never the SPA fallback.
+    response = new Response("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  } else if (url.pathname === "/") {
     response = rootRedirect(request, url);
   } else if (isApiPath(url.pathname)) {
     response = await env.API.fetch(request);

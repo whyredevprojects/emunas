@@ -15,6 +15,7 @@ import {
   useLocation,
   useRouteError,
 } from "react-router";
+import { startAnalytics, useTrackPageviews } from "./analytics/index.ts";
 import { Dedication } from "./components/Dedication.tsx";
 import { tFor } from "./i18n/index.ts";
 import { seoLoader } from "./seo/loader.server.ts";
@@ -67,6 +68,9 @@ export function Layout({ children }: { children: ReactNode }): JSX.Element {
 export default function App(): JSX.Element {
   // Personal store ↔ player and Today/series progress (browser only, once).
   useEffect(connectPersonal, []);
+  // Analytics (app/analytics): a pageview per pathname; the runtime loads after the content.
+  useTrackPageviews();
+  useEffect(startAnalytics, []);
   return <Outlet />;
 }
 

@@ -17,6 +17,7 @@
 import type { UiLang } from "@emunas/i18n";
 import { useEffect, useId, useMemo, useRef, useState, type JSX, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router";
+import { track } from "../../analytics/index.ts";
 import { Text } from "../../components/Text.tsx";
 import { audioAllows, readingLang, useSettings } from "../../shell/settings.ts";
 import type { ApiResult } from "./api.ts";
@@ -33,6 +34,9 @@ type BarOption =
   | { kind: "hit"; id: string; href: string; hit: ApiResult }
   | { kind: "shiur"; id: string; href: string; hit: ShiurHit }
   | { kind: "all"; id: string; href: string };
+
+/** An option's kind as counted (`search_pick`, with its rank in the list); never its text. */
+const PICK_KIND = { suggestion: "suggestion", hit: "moment", shiur: "shiur", all: "all" } as const satisfies Record<BarOption["kind"], string>;
 
 const MAX_SUGGESTIONS = 8;
 const MAX_MOMENTS = 5;
@@ -126,7 +130,8 @@ export function CommandBar({ ui }: { ui: UiLang }): JSX.Element {
   useEffect(() => setActive(-1), [q]);
   const activeOption = active >= 0 ? options[active] : undefined;
 
-  function go(href: string) {
+  function go(href: string, pick: { kind: BarOption["kind"]; rank: number }) {
+    track("search_pick", { kind: PICK_KIND[pick.kind], rank: Math.min(Math.max(pick.rank, 1), 100) });
     setOpen(false);
     setActive(-1);
     setValue("");
@@ -149,8 +154,8 @@ export function CommandBar({ ui }: { ui: UiLang }): JSX.Element {
         break;
       case "Enter":
         e.preventDefault();
-        if (activeOption) go(activeOption.href);
-        else if (q) go(searchHref(ui, q));
+        if (activeOption) go(activeOption.href, { kind: activeOption.kind, rank: active + 1 });
+        else if (q) go(searchHref(ui, q), { kind: "all", rank: options.length });
         break;
       case "Escape":
         if (open && q) {
@@ -181,7 +186,7 @@ export function CommandBar({ ui }: { ui: UiLang }): JSX.Element {
       "aria-selected": selected,
       className: s.option,
       onMouseDown: (e: MouseEvent) => e.preventDefault(),
-      onClick: () => go(o.href),
+      onClick: () => go(o.href, { kind: o.kind, rank: i + 1 }),
       onMouseEnter: () => setActive(i),
       "data-href": o.href,
     };
