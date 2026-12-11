@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { THEME_INIT_SCRIPT, colors } from "@emunas/tokens";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parseHeaders, renderHeaders } from "../../worker/render-headers.ts";
+import { parseHeaders, renderHeaders } from "@emunas/site-headers";
 import { EDS, dirOf, isHebrewScriptEdition } from "../../src/lib/edition.ts";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..", "..");

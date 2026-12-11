@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ALLOWED_KEYS, type FeedbackRow } from "../src/contract.ts";
-import { resetAccessCache } from "../src/access.ts";
+import { resetAccessCache } from "@emunas/access";
 import { csvCell } from "../src/admin.ts";
 import { call, makeEnv, migrate, sortedKeys } from "./helpers.ts";
 

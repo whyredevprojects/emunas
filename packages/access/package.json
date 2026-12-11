@@ -1,0 +1,21 @@
+{
+  "name": "@emunas/access",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Access JWT verification for Workers behind Access (RS256, audience, issuer, expiry). Fails closed.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@emunas/config": "0.0.0",
+    "@types/node": "26.6.6",
+    "vitest": "5.0.5"
+  }
+}

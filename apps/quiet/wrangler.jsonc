@@ -2,7 +2,7 @@
 // No Worker script: nothing on this host needs code. Audio is served from the media host,
 // "/" is a static edition chooser, and workers.dev noindex is a `_headers` rule.
 // Build first (`npm run build --workspace=@emunas/quiet`), then render dist/_headers
-// (worker/render-headers.ts). Deploy: `wrangler deploy` (production) or `--env staging`.
+// (packages/site-headers). Deploy: `wrangler deploy` (production) or `--env staging`.
 // Custom domain library.<domain> (home is on the apex, Live on analyze.<domain>; the hostname
 // must equal productionHosts(EMUNAS_DOMAIN).quiet, checked by worker/test/site-routes.test.ts).
 // Staging sets "routes": [] because routes are inherited and a staging deploy must not claim it.
