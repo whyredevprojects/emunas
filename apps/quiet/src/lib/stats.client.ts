@@ -70,7 +70,15 @@ export function startLibraryStats(doc: Document, win: Window): void {
     waiting.length = 0;
     return;
   }
-  const t = createTracker({ base, site: "library", ui: () => pageUi(doc), path: () => win.location.pathname, nav, win });
+  const t = createTracker({
+    base,
+    site: "library",
+    ui: () => pageUi(doc),
+    path: () => win.location.pathname,
+    nav,
+    win,
+    allowed: () => statsAllowed(nav, doc, { test }),
+  });
   tracker = t;
   for (const fn of waiting.splice(0)) fn(t);
 

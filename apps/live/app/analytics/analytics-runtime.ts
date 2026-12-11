@@ -42,7 +42,15 @@ export async function startRuntime(cfg: RuntimeConfig): Promise<RuntimeHandle | 
   // The path an event was recorded on (it may have been buffered across a navigation).
   let opPath: string | null = null;
   const path = (): string => opPath ?? window.location.pathname;
-  const tracker = createTracker({ base: cfg.base, site: "analyze", ui: () => uiOf(path()), path, nav, win: window });
+  const tracker = createTracker({
+    base: cfg.base,
+    site: "analyze",
+    ui: () => uiOf(path()),
+    path,
+    nav,
+    win: window,
+    allowed: () => statsAllowed(nav, document, gate),
+  });
   const pv = await startPageviews({
     base: cfg.base,
     site: "analyze",

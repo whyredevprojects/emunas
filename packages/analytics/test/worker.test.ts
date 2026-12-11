@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_BODY_BYTES } from "../src/events.ts";
-import { forwardAnalytics, isAnalyticsPath, type AnalyticsEnv } from "../src/worker.ts";
+import { forwardAnalytics, hasOptOutCookie, isAnalyticsPath, type AnalyticsEnv } from "../src/worker.ts";
 
 function env(response: Response = new Response(null, { status: 204 })) {
   const seen: Request[] = [];
@@ -108,5 +108,28 @@ describe("forwardAnalytics", () => {
     await forwardAnalytics(req("/_e/cache"), e, "home");
     expect(seen[0]!.headers.has("x-emunas-country")).toBe(false);
     expect(seen[0]!.headers.has("x-emunas-ip")).toBe(false);
+  });
+});
+
+describe("the opt-out cookie on the server", () => {
+  it("recognises the cookie among others, and nothing else", () => {
+    expect(hasOptOutCookie("emunas_theme=dark; emunas_noanalytics=1")).toBe(true);
+    expect(hasOptOutCookie("emunas_noanalytics=1")).toBe(true);
+    expect(hasOptOutCookie("emunas_noanalytics=0")).toBe(false);
+    expect(hasOptOutCookie("x_emunas_noanalytics=1")).toBe(false);
+    expect(hasOptOutCookie(null)).toBe(false);
+  });
+  it("writes nothing for an opted-out browser: collect and event answer 204 without reaching the Collector", async () => {
+    const { e, seen } = env();
+    const cookie = { cookie: "emunas_noanalytics=1" };
+    expect((await forwardAnalytics(req("/_e/collect?p=%2F", { headers: cookie }), e, "library"))?.status).toBe(204);
+    const post = req("/_e/event", { method: "POST", headers: cookie, body: "{}" });
+    expect((await forwardAnalytics(post, e, "library"))?.status).toBe(204);
+    expect(seen).toHaveLength(0);
+  });
+  it("still answers /cache, which writes nothing", async () => {
+    const { e, seen } = env(new Response('{"ht":1}', { status: 200 }));
+    await forwardAnalytics(req("/_e/cache?sid=library", { headers: { cookie: "emunas_noanalytics=1" } }), e, "library");
+    expect(seen).toHaveLength(1);
   });
 });

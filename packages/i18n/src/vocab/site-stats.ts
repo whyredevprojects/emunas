@@ -11,7 +11,7 @@ import { createT, type MessageTable, type MessageTables, type Params, type TFunc
  * - the "Privacy" link in each site's footer links row (`footerLink`), never next to the dedication.
  *
  * What it states must match the code: pages and a few actions are counted; searches only as
- * buckets (result count, query length), never the words typed; the daily visitor hash (IP and browser type with a daily salt, salt deleted, IP never
+ * buckets (result count, query length), never the words typed; the daily visitor hash (IP and full user agent with a daily salt, salt deleted, IP never
  * stored); the last-visit date kept in the browser's storage and never sent; no cookies for counting
  * (the opt-out cookie is the only one); detailed rows for three months, then daily totals; Do Not
  * Track and Global Privacy Control honoured. A change there changes this text.
@@ -38,7 +38,7 @@ const en = {
     "For a search, only how many results it found and roughly how many letters were typed. What you type in search is never recorded.",
   "how.heading": "How visitors are counted",
   "how.daily":
-    "To count daily visitors across our sites, the server combines your IP address and browser type with a random value that changes every day and is then deleted. The result can't be traced back to you, and your IP address is never stored.",
+    "To count daily visitors across our sites, the server combines your IP address and your browser's identification string (its “user agent”) with a random value that changes every day and is then deleted. The result can't be traced back to you, and your IP address is never stored.",
   "how.lastVisit":
     "To count weekly and monthly visitors, your browser keeps the date of your last visit to the site. It is never sent.",
   "not.heading": "What is not collected",
@@ -79,7 +79,7 @@ const yi: MessageTable<SiteStatsKey> = {
     "ביים זוכן, נאר וויפיל רעזולטאטן עס האט געפונען און בערך וויפיל אותיות מען האט אריינגעשריבן. וואס איר שרייבט אריין צו זוכן ווערט קיינמאל נישט פארשריבן.",
   "how.heading": "ווי אזוי מען ציילט באזוכער",
   "how.daily":
-    "כדי צו ציילן וויפיל באזוכער עס זענען יעדן טאג אויף אלע אונזערע זייטלעך, שטעלט דער סערווער צוזאם אייער IP אדרעס און סארט בלעטערער מיט א צופעליגן ווערט וואס טוישט זיך יעדן טאג און ווערט דערנאך אויסגעמעקט. פונעם רעזולטאט קען מען אייך נישט דערקענען, און אייער IP אדרעס ווערט קיינמאל נישט אפגעהיטן.",
+    "כדי צו ציילן וויפיל באזוכער עס זענען יעדן טאג אויף אלע אונזערע זייטלעך, שטעלט דער סערווער צוזאם אייער IP אדרעס און דעם בלעטערער'ס אידענטיפיקאציע (user agent) מיט א צופעליגן ווערט וואס טוישט זיך יעדן טאג און ווערט דערנאך אויסגעמעקט. פונעם רעזולטאט קען מען אייך נישט דערקענען, און אייער IP אדרעס ווערט קיינמאל נישט אפגעהיטן.",
   "how.lastVisit":
     "כדי צו ציילן באזוכער יעדע וואך און יעדן חודש, האלט אייער בלעטערער די דאטום פון אייער לעצטן באזוך אויפן זייטל. די דאטום ווערט קיינמאל נישט געשיקט.",
   "not.heading": "וואס מען זאמלט נישט",
@@ -113,7 +113,7 @@ const he: MessageTable<SiteStatsKey> = {
   "counted.search": "בחיפוש, רק כמה תוצאות נמצאו ובערך כמה אותיות הוקלדו. מה שאתם מקלידים בחיפוש לעולם אינו נרשם.",
   "how.heading": "איך סופרים מבקרים",
   "how.daily":
-    "כדי לספור מבקרים יומיים בכל האתרים שלנו, השרת מצרף את כתובת ה־IP שלכם ואת סוג הדפדפן לערך אקראי שמתחלף מדי יום ואחר כך נמחק. התוצאה אינה מאפשרת לזהות אתכם, וכתובת ה־IP שלכם לעולם אינה נשמרת.",
+    "כדי לספור מבקרים יומיים בכל האתרים שלנו, השרת מצרף את כתובת ה־IP שלכם ואת מחרוזת הזיהוי של הדפדפן (user agent) לערך אקראי שמתחלף מדי יום ואחר כך נמחק. התוצאה אינה מאפשרת לזהות אתכם, וכתובת ה־IP שלכם לעולם אינה נשמרת.",
   "how.lastVisit": "כדי לספור מבקרים שבועיים וחודשיים, הדפדפן שלכם שומר את תאריך הביקור האחרון שלכם באתר. התאריך הזה לעולם אינו נשלח.",
   "not.heading": "מה אינו נאסף",
   "not.body":

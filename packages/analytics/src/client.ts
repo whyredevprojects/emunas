@@ -153,6 +153,11 @@ export interface TrackerConfig<S extends SiteId> {
   readonly timers?: TimerLike;
   /** Timer flush, in ms. Default 30 000. */
   readonly flushMs?: number;
+  /**
+   * Checked again on every `track` and flush (e.g. `() => statsAllowed(nav, document)`): a page that
+   * stays open after the visitor opts out sends nothing more, and what is queued is dropped.
+   */
+  readonly allowed?: () => boolean;
 }
 
 export interface Tracker<S extends SiteId> {
@@ -215,6 +220,11 @@ export function createTracker<S extends SiteId>(cfg: TrackerConfig<S>): Tracker<
       timer = null;
     }
     if (queue.length === 0 || queueUi === null) return;
+    if (cfg.allowed !== undefined && !cfg.allowed()) {
+      queue = [];
+      queueUi = null;
+      return;
+    }
     const b = body(queueUi, queue);
     queue = [];
     queueUi = null;
@@ -222,6 +232,7 @@ export function createTracker<S extends SiteId>(cfg: TrackerConfig<S>): Tracker<
   };
 
   const track = (name: string, props: object): void => {
+    if (cfg.allowed !== undefined && !cfg.allowed()) return;
     const p = cleanPath(cfg.path());
     if (p === null) return;
     const ui = cfg.ui();

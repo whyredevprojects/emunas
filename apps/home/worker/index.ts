@@ -27,9 +27,9 @@
  * Responses produced here do not get `_headers` rules, so the Worker sets its own security and
  * caching headers, and `X-Robots-Tag: noindex` on workers.dev hosts.
  */
-import { EVENTS, OPT_OUT_COOKIE, cleanPath, fitsSpec, isBotUA, type Event } from "@emunas/analytics";
+import { EVENTS, cleanPath, fitsSpec, isBotUA, type Event } from "@emunas/analytics";
 import { toPoint, type DataPoint } from "@emunas/analytics/server";
-import { forwardAnalytics, type AnalyticsBinding } from "@emunas/analytics/worker";
+import { forwardAnalytics, hasOptOutCookie, type AnalyticsBinding } from "@emunas/analytics/worker";
 
 /** The parts of a Fetcher (the assets binding) this Worker uses. */
 export interface FetcherLike {
@@ -188,12 +188,10 @@ export function shouldCount(method: string, status: number, range: ByteRange | n
   return status === 200 || (status === 206 && range !== null && range.offset === 0);
 }
 
-const OPT_OUT_RE = new RegExp(`(?:^|;\\s*)${OPT_OUT_COOKIE}=1(?:;|$)`);
-
 /** False for a robot, Global Privacy Control, Do Not Track or the opt-out cookie. */
 export function mayCount(h: Headers): boolean {
   if (h.get("sec-gpc")?.trim() === "1" || h.get("dnt")?.trim() === "1") return false;
-  if (OPT_OUT_RE.test(h.get("cookie") ?? "")) return false;
+  if (hasOptOutCookie(h.get("cookie"))) return false;
   return !isBotUA(h.get("user-agent"));
 }
 

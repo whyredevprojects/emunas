@@ -15,7 +15,7 @@
  * - The response keeps its status and body, and only `content-type`, `cache-control` and
  *   `last-modified` (the cookieless `/cache` counter relies on If-Modified-Since/Last-Modified).
  */
-import { CACHE_PATH, COLLECT_PATH, EVENT_PATH, MAX_BODY_BYTES, type SiteId } from "./events.ts";
+import { CACHE_PATH, COLLECT_PATH, EVENT_PATH, MAX_BODY_BYTES, OPT_OUT_COOKIE, type SiteId } from "./events.ts";
 
 /** Header names shared with the analytics Worker. */
 export const SITE_HEADER = "x-emunas-site";
@@ -58,9 +58,21 @@ export function forwardAnalytics(request: Request, env: AnalyticsEnv, site: Site
   return forward(request, url, env, site);
 }
 
+const OPT_OUT_RE = new RegExp(`(?:^|;\\s*)${OPT_OUT_COOKIE}=1(?:;|$)`);
+
+/** True when the request carries the opt-out cookie (the cookie itself is never forwarded). */
+export function hasOptOutCookie(cookieHeader: string | null): boolean {
+  return cookieHeader !== null && OPT_OUT_RE.test(cookieHeader);
+}
+
 async function forward(request: Request, url: URL, env: AnalyticsEnv, site: SiteId): Promise<Response> {
   const method = METHOD[url.pathname];
   if (request.method !== method) return new Response(null, { status: 405, headers: { allow: method ?? "GET" } });
+  // An opted-out browser writes nothing, even from a page opened before the opt-out. `/cache` writes
+  // nothing either way and its answer keeps the tracker's request well-formed, so it still goes through.
+  if (url.pathname !== CACHE_PATH && hasOptOutCookie(request.headers.get("cookie"))) {
+    return new Response(null, { status: 204 });
+  }
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const v = request.headers.get(name);

@@ -46,6 +46,7 @@ export function startHomeStats(doc: Document, win: Window): void {
     path: () => loc.pathname,
     nav,
     win,
+    allowed: () => statsAllowed(nav, doc, { test }),
   });
   trackOutbound(doc, loc, tracker);
   void startPageviews<"home">({

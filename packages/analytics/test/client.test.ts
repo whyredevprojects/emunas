@@ -173,6 +173,26 @@ function harness(opts: { fetch?: "ok" | "throw" | "reject" | "none"; beacon?: bo
 const ev = (b: Sent) => (JSON.parse(b.body) as { ev: { n: string }[] }).ev;
 
 describe("createTracker", () => {
+  it("checks the gate again: nothing is tracked or flushed once it closes, and the queue is dropped", () => {
+    const sent: string[] = [];
+    let open = true;
+    const t = createTracker({
+      base: "/_e",
+      site: "library",
+      ui: () => "en",
+      path: () => "/en/",
+      nav: { userAgent: UA },
+      fetch: (_u, i) => (sent.push(String(i.body)), Promise.resolve()),
+      allowed: () => open,
+    });
+    t.track("transcript_open", {});
+    open = false;
+    t.flush();
+    t.track("audio_version", { to: "c" });
+    open = true;
+    t.flush();
+    expect(sent).toEqual([]);
+  });
   it("batches to `${base}/event` with fetch: keepalive, no credentials, no-cors, text/plain", () => {
     const h = harness();
     h.tracker.track("audio_version", { to: "c" });

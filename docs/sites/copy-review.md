@@ -525,7 +525,7 @@ change the text with it. The rules it keeps:
 
 - searches only as buckets, and "what you type in search is never recorded";
 - no cookies for counting, and the opt-out cookie is the only one;
-- the daily hash is IP plus browser type plus a daily value that is deleted, and the IP is never
+- the daily hash is IP plus the full user agent plus a daily value that is deleted, and the IP is never
   stored;
 - the last-visit date stays in the browser and is never sent;
 - three months of detail, then daily totals;
