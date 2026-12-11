@@ -21,7 +21,7 @@ import { SOURCE_LANGS, UI_LANGS, scriptOf, type AudioVersion, type SectionKind, 
 export const SITE_IDS = ["home", "library", "analyze"] as const;
 export type SiteId = (typeof SITE_IDS)[number];
 
-const SITE_SET: ReadonlySet<string> = new Set(SITE_IDS);
+const SITE_SET: ReadonlySet<string> = /* @__PURE__ */ new Set(SITE_IDS);
 export function isSiteId(value: unknown): value is SiteId {
   return typeof value === "string" && SITE_SET.has(value);
 }
@@ -119,7 +119,7 @@ export const SEARCH_MODES = ["api", "fallback", "pagefind"] as const;
 export const SEARCH_PICK_KINDS = ["shiur", "entry", "suggestion", "moment", "all"] as const;
 export const UI_SWITCH_AT = ["header", "footer", "menu"] as const;
 /** Analyze's audio filter: both, or one source language (Live `AudioFilter`). */
-export const AUDIO_FILTERS = ["both", ...SOURCE_LANGS] as const;
+export const AUDIO_FILTERS = /* @__PURE__ */ (() => ["both", ...SOURCE_LANGS] as const)();
 export const FEEDBACK_VIA = ["form", "mail"] as const;
 export const FEEDBACK_OUTCOMES = ["sent", "error"] as const;
 export const SHELF_ACTIONS = ["queue_add", "playlist_create", "share", "export", "import"] as const;
@@ -207,7 +207,7 @@ const AN = ["analyze"] as const;
  * The allow-list (00-decisions D4, plus `visit`). Column per prop: `k1`–`k4` enums, `v1`–`v3`
  * numbers and booleans (0|1), `id` an id.
  */
-export const EVENTS = {
+export const EVENTS = /* @__PURE__ */ (() => ({
   play_start: {
     sites: LIB_AN,
     client: true,
@@ -289,10 +289,10 @@ export const EVENTS = {
   },
   /** A PDF served by the home Worker (D5). Written there, never POSTed. */
   file_download: { sites: ["home"], client: false, props: { id: { t: "filekey", col: "id" }, ref: opt({ t: "host", col: "k1" }) } },
-} as const satisfies Readonly<Record<string, EventDef>>;
+}) as const satisfies Readonly<Record<string, EventDef>>)();
 
 export type EventName = keyof typeof EVENTS;
-export const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
+export const EVENT_NAMES = /* @__PURE__ */ Object.keys(EVENTS) as EventName[];
 export function isEventName(value: unknown): value is EventName {
   return typeof value === "string" && Object.hasOwn(EVENTS, value);
 }
