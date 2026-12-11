@@ -2,6 +2,7 @@
  * Pieces shared by the My Shelf sections and the shared playlist page: shiur titles from
  * `corpus.json`, one row per moment, time labels, and the play / add-to-queue helpers.
  */
+import { track } from "../../analytics/index.ts";
 import { formatClock, type UiLang } from "@emunas/i18n";
 import { livePaths } from "@emunas/links";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
@@ -128,5 +129,6 @@ export async function playAll(items: readonly MomentInput[]): Promise<void> {
 }
 
 export async function addToQueue(items: readonly MomentInput[]): Promise<void> {
-  await getPersonal().enqueue(items, "end");
+  const keys = await getPersonal().enqueue(items, "end");
+  if (keys.length > 0) track("shelf", { action: "queue_add", n: Math.min(keys.length, 10_000) });
 }

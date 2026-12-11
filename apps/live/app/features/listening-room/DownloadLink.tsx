@@ -14,6 +14,8 @@
  * The `download` attribute is ignored cross-origin (the media host), so some browsers open the file
  * instead of saving it (integration-plan Amendment A1).
  */
+import { isSafeId, versionCode } from "@emunas/analytics";
+import { track } from "../../analytics/index.ts";
 import type { AudioVersion } from "@emunas/i18n";
 import type { JSX } from "react";
 import { recordingAudioUrl, type PlayerState } from "../../player-engine/index.ts";
@@ -43,6 +45,12 @@ export function downloadTargets(state: PlayerState, shiur: ShiurFile): DownloadT
   return out;
 }
 
+/** `download`: the shiur, the version and, for a shiur in several parts, the part. */
+function trackDownload(id: string, version: AudioVersion, part: number | null): void {
+  if (!isSafeId(id)) return;
+  track("download", { id, version: versionCode(version), ...(part === null ? {} : { part: Math.min(part, 99) }) });
+}
+
 export function DownloadLinks({ room, className }: { room: RoomContext; className?: string }): JSX.Element | null {
   const state = usePlayerState();
   const { shiur, rt } = room;
@@ -66,6 +74,7 @@ export function DownloadLinks({ room, className }: { room: RoomContext; classNam
             title={label}
             data-room-download={part}
             data-version={version}
+            onClick={() => trackDownload(shiur.id, version, multi ? part : null)}
           >
             {text}
           </a>

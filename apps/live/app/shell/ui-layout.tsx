@@ -3,7 +3,8 @@
  * every `/<ui>/` edition, including a switch between them, so the dock and anything in it persist
  * (concept-live §4: "navigation never interrupts audio").
  *
- * Layout: header (site name, command bar, language control, dark-colours toggle) · rail · main · dock slot. Logical CSS only; the
+ * Layout: header (site name, command bar, language control, dark-colours toggle) · rail · main · links
+ * row (Privacy) · dock slot. Logical CSS only; the
  * whole shell mirrors with `dir`.
  */
 import { UI_DIR, isUiLang } from "@emunas/i18n";
@@ -16,6 +17,7 @@ import { DockSlot } from "./dock.tsx";
 import { LanguageMenu } from "./LanguageMenu.tsx";
 import { NotFound } from "./PageStub.tsx";
 import { Rail } from "./Rail.tsx";
+import { ShellLinks } from "./ShellLinks.tsx";
 import { styles } from "./styles.ts";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 
@@ -56,6 +58,7 @@ export default function UiLayout(): JSX.Element {
       <main id={MAIN_ID} className={styles.main} tabIndex={-1}>
         <Outlet />
       </main>
+      <ShellLinks ui={ui} />
       <DockSlot />
     </div>
   );

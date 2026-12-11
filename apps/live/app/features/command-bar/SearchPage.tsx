@@ -15,10 +15,12 @@
  * This page is the only command-bar code that loads `corpus.json` (shiur titles and summaries for the
  * result rows), so it is fetched on the search route only (corpus-wave-plan §4).
  */
+import { countBucket, lenBucket } from "@emunas/analytics";
 import type { Ed } from "@emunas/corpus/public";
-import { corpusLabel, notice, type UiLang } from "@emunas/i18n";
+import { corpusLabel, notice, scriptOf, type UiLang } from "@emunas/i18n";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
 import { Link, useSearchParams } from "react-router";
+import { track } from "../../analytics/index.ts";
 import { loadCorpus, type CorpusRow } from "./live-data.ts";
 import { tFor, useUi } from "../../i18n/index.ts";
 import { audioAllows, readingLang, useSettings } from "../../shell/settings.ts";
@@ -60,6 +62,34 @@ export function SearchPage(): JSX.Element {
     limit: PAGE_SIZE,
     filters,
     ...(audioFilter === "both" ? {} : { audio: [audioFilter] }),
+  });
+
+  // Analytics: one `search` per settled query (idle typing coalesces to the last one), as buckets
+  // only: never the query itself.
+  const counted = useRef<string | null>(null);
+  const st = full.state;
+  useEffect(() => {
+    const done = st.phase === "api" || (st.phase === "fallback" && st.hits !== null);
+    if (!done || st.q === "") return;
+    const key = `${st.q}\n${fKey}\n${audioFilter}`;
+    if (counted.current === key) return;
+    counted.current = key;
+    const n = st.phase === "api" ? (st.next === null ? (st.pages[0]?.results.length ?? 0) : PAGE_SIZE + 1) : (st.hits?.length ?? 0);
+    track(
+      "search",
+      {
+        results: countBucket(n),
+        qlen: lenBucket(st.q),
+        zero: n === 0,
+        mode: st.phase,
+        filters: Math.min(
+          ENTITY_FILTER_KINDS.reduce((sum, kind) => sum + (filters[kind]?.length ?? 0), 0),
+          20,
+        ),
+        script: scriptOf(st.q),
+      },
+      { coalesce: "search" },
+    );
   });
 
   // The URL changed from outside (command bar, back button): show that query in the field.

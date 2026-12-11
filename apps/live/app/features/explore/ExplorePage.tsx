@@ -11,8 +11,10 @@
  */
 import type { Ed } from "@emunas/corpus/public";
 import { formatNumber, type UiLang } from "@emunas/i18n";
-import { useEffect, useId, useMemo, useState, type JSX } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useId, useMemo, useRef, useState, type JSX } from "react";
+import { Link, useNavigationType, useSearchParams } from "react-router";
+import { exploreDelta } from "../../analytics/explore-delta.ts";
+import { track } from "../../analytics/index.ts";
 import { tFor, useUi } from "../../i18n/index.ts";
 import { readingLang, settingsStore, useSettings } from "../../shell/settings.ts";
 import { useLoad } from "../today/use-data.ts";
@@ -65,6 +67,22 @@ export function ExplorePage(): JSX.Element {
     [parsed, audio],
   );
   const filtersKey = JSON.stringify(state.filters);
+
+  // Analytics: what the reader changed (filters, view, lens, unit); not the first render, and not
+  // back/forward, which revisits a state already counted.
+  const navType = useNavigationType();
+  const seen = useRef<ExploreState | null>(null);
+  const viewKey = `${filtersKey}|${state.view}|${state.lens}|${state.unit}`;
+  useEffect(() => {
+    const prev = seen.current;
+    seen.current = state;
+    if (prev === null || navType === "POP") return;
+    for (const ev of exploreDelta(prev, state)) {
+      if (ev.name === "explore_filter") track(ev.name, ev.props);
+      else track(ev.name, ev.props);
+    }
+    // viewKey stands for the parts of `state` the events read
+  }, [viewKey]);
 
   const browse = state.view === "browse";
   // Opening Explore: the topic tree and Explore's entity file (neither blocks the other's view).

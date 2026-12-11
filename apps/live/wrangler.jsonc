@@ -1,6 +1,7 @@
 // emunas-live: the Live site (integration-plan §1.2, §3.1, C20, Amendment A1).
 // Static assets from build/client with SPA fallback. worker/index.ts runs only for
-// "/" (language redirect), /api/* and /admin/* (service binding to emunas-api).
+// "/" (language redirect), /api/* and /admin/* (service binding to emunas-api), and /_e/*
+// (same-origin analytics: service binding ANALYTICS to emunas-analytics, entrypoint "Collector").
 // No audio route and no R2 binding: audio is served from the media host.
 // Build first (`npm run build --workspace=@emunas/live`), then render
 // build/client/_headers (packages/site-headers). Deploy: `wrangler deploy` or `--env staging`.
@@ -16,9 +17,12 @@
     "directory": "./build/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/api/*", "/admin/*"]
+    "run_worker_first": ["/", "/api/*", "/admin/*", "/_e/*"]
   },
-  "services": [{ "binding": "API", "service": "emunas-api" }],
+  "services": [
+    { "binding": "API", "service": "emunas-api" },
+    { "binding": "ANALYTICS", "service": "emunas-analytics", "entrypoint": "Collector" }
+  ],
   "routes": [{ "pattern": "analyze.emunas.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
@@ -29,7 +33,10 @@
     "staging": {
       "name": "emunas-live-staging",
       "routes": [],
-      "services": [{ "binding": "API", "service": "emunas-api-staging" }]
+      "services": [
+        { "binding": "API", "service": "emunas-api-staging" },
+        { "binding": "ANALYTICS", "service": "emunas-analytics-staging", "entrypoint": "Collector" }
+      ]
     }
   }
 }

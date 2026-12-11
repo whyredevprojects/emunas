@@ -8,10 +8,11 @@
   .shell {
     display: grid;
     grid-template-columns: var(--rail-inline-size) minmax(0, 1fr);
-    grid-template-rows: var(--header-height) 1fr;
+    grid-template-rows: var(--header-height) 1fr auto;
     grid-template-areas:
       "header header"
-      "rail main";
+      "rail main"
+      "rail links";
     min-block-size: 100dvh;
     padding-block-end: var(--dock-height);
   }
@@ -111,6 +112,22 @@
     border-inline-start-color: var(--color-accent);
     font-weight: var(--weight-semibold);
     background: var(--color-surface);
+  }
+
+  /* The links row (Privacy) closes the page content; the dedication follows on its own line. */
+  .shellLinks {
+    grid-area: links;
+    margin: 0;
+    padding: var(--space-s) var(--space-xl) 0;
+    font-size: var(--step--1);
+  }
+
+  .shellLink {
+    color: var(--color-ink-muted);
+  }
+
+  .shellLink:hover {
+    color: var(--color-ink);
   }
 
   .main {
@@ -289,7 +306,8 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         "header"
-        "main";
+        "main"
+        "links";
       padding-block-end: calc(var(--dock-height) + var(--rail-bar-height));
     }
 
@@ -338,13 +356,17 @@
     .main {
       padding: var(--space-m);
     }
+
+    .shellLinks {
+      padding-inline: var(--space-m);
+    }
   }
 
   /* Phones: the header tools (language, dark colours) leave too little room for the command bar
      beside them, so the bar takes a row of its own under the site name and the tools. */
   @media (max-width: 36rem) {
     .shell {
-      grid-template-rows: auto 1fr;
+      grid-template-rows: auto 1fr auto;
     }
 
     .header {

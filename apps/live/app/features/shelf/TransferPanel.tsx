@@ -2,6 +2,7 @@
  * Export / import of the whole shelf as a JSON file (tech-live §4.2), and erasing it. The file is the
  * listener's own data; it is read only in the browser and never uploaded.
  */
+import { track } from "../../analytics/index.ts";
 import { useId, useState, type ChangeEvent, type JSX } from "react";
 import { ImportError, exportFileName, getPersonal, serializeExport, type ImportMode } from "../../store/index.ts";
 import { Button } from "./common.tsx";
@@ -30,6 +31,7 @@ export function TransferPanel({ t }: { t: ShelfT }): JSX.Element {
   async function onExport(): Promise<void> {
     const file = await getPersonal().exportFile();
     download(serializeExport(file), exportFileName(Date.now()));
+    track("shelf", { action: "export" });
   }
 
   async function onImport(e: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -40,6 +42,7 @@ export function TransferPanel({ t }: { t: ShelfT }): JSX.Element {
       const text = await file.text();
       const r = await getPersonal().importText(text, mode);
       setStatus({ kind: "ok", accepted: r.accepted, skipped: r.skipped });
+      track("shelf", { action: "import", n: Math.min(r.accepted, 10_000) });
     } catch (err) {
       setStatus({
         kind: "error",

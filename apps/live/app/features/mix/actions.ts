@@ -4,6 +4,7 @@
  * playlist, or share them as a playlist link. A saved or shared mix is a fixed list of moments, so it
  * does not shift when the data is rebuilt (concept-live C.3).
  */
+import { track } from "../../analytics/index.ts";
 import type { UiLang } from "@emunas/i18n";
 import { getPersonal, getQueuePlayer, playlistPath, type MomentInput } from "../../store/index.ts";
 import type { MixSource } from "./model.ts";
@@ -23,7 +24,9 @@ export async function playMix(items: readonly MixSource[]): Promise<number> {
 
 /** Saves the mix as a playlist on the listener's shelf; returns its id. */
 export async function saveMix(name: string, items: readonly MixSource[]): Promise<string> {
-  return getPersonal().createPlaylist(name, mixInputs(items));
+  const id = await getPersonal().createPlaylist(name, mixInputs(items));
+  track("shelf", { action: "playlist_create", n: Math.min(items.length, 10_000) });
+  return id;
 }
 
 /** `/:ui/pl#…` for the mix (the shared-playlist page plays it). */

@@ -3,6 +3,7 @@
  * notes, history. Each section renders in full on its own page (`/:ui/shelf/<section>`)
  * and as a short preview (`limit`) on the overview.
  */
+import { track } from "../../analytics/index.ts";
 import { formatClock, type UiLang } from "@emunas/i18n";
 import { useMemo, useState, type FormEvent, type JSX, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -83,6 +84,7 @@ export function ShareLink({ ui, t, items }: { ui: UiLang; t: ShelfT; items: read
   const [copied, setCopied] = useState(false);
   async function share(): Promise<void> {
     const href = new URL(playlistPath(ui, items), window.location.href).toString();
+    track("shelf", { action: "share", n: Math.min(items.length, 10_000) });
     setUrl(href);
     setCopied(false);
     try {
@@ -121,7 +123,10 @@ function SaveAsPlaylist({ t, items, onDone }: { t: ShelfT; items: readonly Momen
     if (name.trim() === "") return;
     void getPersonal()
       .createPlaylist(name, refs(items))
-      .then(onDone);
+      .then(() => {
+        track("shelf", { action: "playlist_create", n: Math.min(items.length, 10_000) });
+        onDone();
+      });
   }
   return (
     <form className={css.form} onSubmit={submit}>

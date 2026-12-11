@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseHeaders, renderHeaders } from "@emunas/site-headers";
+import { STATS_PREFIX } from "@emunas/analytics";
+import { ANALYTICS_WORKER } from "@emunas/links";
 import { readJsonc } from "./jsonc.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url));
@@ -9,6 +11,7 @@ const APP = fileURLToPath(new URL("../../", import.meta.url));
 interface Service {
   binding: string;
   service: string;
+  entrypoint?: string;
 }
 interface WranglerConfig {
   name: string;
@@ -41,15 +44,21 @@ describe("apps/live/wrangler.jsonc", () => {
     expect(cfg.assets.not_found_handling).toBe("single-page-application");
   });
 
-  it("runs the Worker first only for /, /api/* and /admin/* (no audio route, Amendment A1)", () => {
-    expect(cfg.assets.run_worker_first).toEqual(["/", "/api/*", "/admin/*"]);
+  it("runs the Worker first only for /, /api/*, /admin/* and the analytics paths /_e/* (no audio route, Amendment A1)", () => {
+    expect(cfg.assets.run_worker_first).toEqual(["/", "/api/*", "/admin/*", `${STATS_PREFIX}/*`]);
   });
 
-  it("binds API to emunas-api in production and emunas-api-staging in staging", () => {
-    expect(cfg.services).toEqual([{ binding: "API", service: "emunas-api" }]);
+  it("binds API to emunas-api and ANALYTICS to the analytics Collector, -staging in staging", () => {
+    expect(cfg.services).toEqual([
+      { binding: "API", service: "emunas-api" },
+      { binding: "ANALYTICS", service: ANALYTICS_WORKER, entrypoint: "Collector" },
+    ]);
     const staging = cfg.env["staging"];
     expect(staging?.name).toBe("emunas-live-staging");
-    expect(staging?.services).toEqual([{ binding: "API", service: "emunas-api-staging" }]);
+    expect(staging?.services).toEqual([
+      { binding: "API", service: "emunas-api-staging" },
+      { binding: "ANALYTICS", service: `${ANALYTICS_WORKER}-staging`, entrypoint: "Collector" },
+    ]);
   });
 
   it("has no R2 binding, no audio switch and no audio route", () => {
@@ -81,6 +90,28 @@ describe("apps/live/public/_headers", () => {
     expect(directives.get("default-src")).toEqual(["'self'"]);
     expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
     expect(directives.get("object-src")).toEqual(["'none'"]);
+  });
+
+  it("adds a direct-transport stats origin to connect-src only; the same-origin default keeps 'self'", () => {
+    const csp = (statsOrigin: string | null) => {
+      const out = renderHeaders(template, { mediaOrigin: "https://media.example.org", statsOrigin });
+      expect(out).not.toContain("{{");
+      const value = parseHeaders(out)
+        .find((r) => r.pattern === "/*")
+        ?.headers.find(([n]) => n === "Content-Security-Policy")?.[1];
+      return new Map(
+        value!.split(";").map((d) => {
+          const [name = "", ...vals] = d.trim().split(/\s+/);
+          return [name, vals] as const;
+        }),
+      );
+    };
+    expect(csp(null).get("connect-src")).toEqual(["'self'"]);
+    const direct = csp("https://e.example.org");
+    expect(direct.get("connect-src")).toEqual(["'self'", "https://e.example.org"]);
+    for (const [name, vals] of direct) if (name !== "connect-src") expect(vals.join(" "), name).not.toContain("e.example.org");
+    expect(() => renderHeaders(template, { mediaOrigin: "https://media.example.org", statsOrigin: "https://e.example.org/x" })).toThrow();
+    expect(() => renderHeaders(template, { mediaOrigin: "https://media.example.org", statsOrigin: "http://e.example.org" })).toThrow();
   });
 
   it("falls back to 'self' only when allowed to run without a media origin", () => {

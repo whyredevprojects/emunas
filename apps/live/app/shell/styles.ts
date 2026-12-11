@@ -31,6 +31,8 @@ export const SHELL_CLASSES = [
   "railOut",
   "railOutIcon",
   "shell",
+  "shellLink",
+  "shellLinks",
   "skip",
   "stubNote",
   "themeButton",

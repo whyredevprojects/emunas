@@ -14,6 +14,7 @@
  *   tab rewrites the URL in place (`replace`, no scroll reset), keeping `t` and `m`; the first tab
  *   removes the parameter, and an unknown value is removed on load.
  */
+import { track } from "../../analytics/index.ts";
 import { isUiLang, type UiLang } from "@emunas/i18n";
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -178,6 +179,7 @@ function Room({ ui, shiur }: { ui: UiLang; shiur: ShiurFile }): JSX.Element {
   });
   useEffect(() => () => stopTabScroll.current?.(), []);
   const selectTab = (id: TabId) => {
+    if (id !== tab) track("room_tab", { tab: id });
     setTab(id);
     rewrite(searchWithTab(search, id === tabs[0] ? null : id));
   };
