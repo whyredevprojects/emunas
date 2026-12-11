@@ -8,11 +8,10 @@ import { createT, type MessageTable, type MessageTables, type Params, type TFunc
  * - the Privacy page on the home site (`/privacy/`, `/yi/privacy/`, `/he/privacy/`): `title`,
  *   `description`, `intro`, the sections in `PRIVACY_SECTIONS` order, and the opt-out control
  *   (`optOut.*`: a button that reads `optOut.turnOff` or `optOut.turnOn`, and a status line);
- * - the "Privacy" link in each site's footer links row (`footerLink`), never next to the dedication;
- * - the muted line under the search boxes (`searchNote`).
+ * - the "Privacy" link in each site's footer links row (`footerLink`), never next to the dedication.
  *
- * What it states must match the code: pages, a few actions and the (scrubbed) search text are
- * counted; the daily visitor hash (IP and browser type with a daily salt, salt deleted, IP never
+ * What it states must match the code: pages and a few actions are counted; searches only as
+ * buckets (result count, query length), never the words typed; the daily visitor hash (IP and browser type with a daily salt, salt deleted, IP never
  * stored); the last-visit date kept in the browser's storage and never sent; no cookies for counting
  * (the opt-out cookie is the only one); detailed rows for three months, then daily totals; Do Not
  * Track and Global Privacy Control honoured. A change there changes this text.
@@ -36,7 +35,7 @@ const en = {
   "counted.actions":
     "Some actions on the pages, such as playing or downloading a recording, how much of it was heard, switching the language, or following a link to another site.",
   "counted.search":
-    "What you search for, so we can see what people look for and what they don't find. The words are stored in a simplified form, with nothing else about you. A search that looks like an email address, a web address or a phone number is not stored at all.",
+    "For a search, only how many results it found and roughly how many letters were typed. What you type in search is never recorded.",
   "how.heading": "How visitors are counted",
   "how.daily":
     "To count daily visitors across our sites, the server combines your IP address and browser type with a random value that changes every day and is then deleted. The result can't be traced back to you, and your IP address is never stored.",
@@ -47,7 +46,7 @@ const en = {
     "No cookies are used for counting, there are no accounts, your IP address is not stored, and nothing that identifies you is kept. The one cookie involved only remembers that you turned counting off.",
   "kept.heading": "How long it is kept",
   "kept.body":
-    "The detailed records are kept for three months. After that only daily totals remain, such as the number of visits to a page or the most frequent searches.",
+    "The detailed records are kept for three months. After that only daily totals remain, such as the number of visits to a page.",
   "signals.heading": "Do Not Track and Global Privacy Control",
   "signals.body": "If your browser sends Do Not Track or Global Privacy Control, nothing is counted.",
   "optOut.heading": "Turn counting off",
@@ -61,7 +60,6 @@ const en = {
   "optOut.blocked": "Your browser did not allow the cookie, so the choice could not be saved.",
   "optOut.noScript": "Turning counting off needs JavaScript.",
   footerLink: "Privacy",
-  searchNote: "Searches are recorded anonymously to improve the site",
 } as const;
 
 export type SiteStatsKey = keyof typeof en;
@@ -79,7 +77,7 @@ const yi: MessageTable<SiteStatsKey> = {
   "counted.actions":
     "עטליכע זאכן וואס מען טוט אויף די בלעטער, ווי שפילן אדער אראפלאדן א רעקארדירונג, וויפיל דערפון מען האט געהערט, טוישן די שפראך, אדער גיין דורך א לינק צו אן אנדער זייטל.",
   "counted.search":
-    "וואס איר זוכט, כדי מיר זאלן זען וואס מען זוכט און וואס מען געפינט נישט. די ווערטער ווערן אפגעהיטן אין א פשוט׳ער פארעם, אן גארנישט מער וועגן אייך. א זוך וואס זעט אויס ווי אן אימעיל אדרעס, א וועבזייטל אדרעס אדער א טעלעפאן נומער ווערט בכלל נישט אפגעהיטן.",
+    "ביים זוכן, נאר וויפיל רעזולטאטן עס האט געפונען און בערך וויפיל אותיות מען האט אריינגעשריבן. וואס איר שרייבט אריין צו זוכן ווערט קיינמאל נישט פארשריבן.",
   "how.heading": "ווי אזוי מען ציילט באזוכער",
   "how.daily":
     "כדי צו ציילן וויפיל באזוכער עס זענען יעדן טאג אויף אלע אונזערע זייטלעך, שטעלט דער סערווער צוזאם אייער IP אדרעס און סארט בלעטערער מיט א צופעליגן ווערט וואס טוישט זיך יעדן טאג און ווערט דערנאך אויסגעמעקט. פונעם רעזולטאט קען מען אייך נישט דערקענען, און אייער IP אדרעס ווערט קיינמאל נישט אפגעהיטן.",
@@ -90,7 +88,7 @@ const yi: MessageTable<SiteStatsKey> = {
     "מען ניצט נישט קיין cookies צום ציילן, עס זענען נישטא קיין אקאונטס, אייער IP אדרעס ווערט נישט אפגעהיטן, און מען האלט גארנישט וואס דערקענט אייך. דער איינציגער cookie אין דעם געדענקט נאר אז איר האט אפגעשטעלט דאס ציילן.",
   "kept.heading": "ווי לאנג מען האלט עס",
   "kept.body":
-    "די פולע פרטים ווערן געהאלטן דריי חדשים. דערנאך בלייבן נאר די סך־הכל פון יעדן טאג, ווי וויפיל מאל מען האט געעפנט א בלאט אדער וואס מען זוכט מערסטנס.",
+    "די פולע פרטים ווערן געהאלטן דריי חדשים. דערנאך בלייבן נאר די סך־הכל פון יעדן טאג, ווי וויפיל מאל מען האט געעפנט א בלאט.",
   "signals.heading": "Do Not Track און Global Privacy Control",
   "signals.body": "אויב אייער בלעטערער שיקט Do Not Track אדער Global Privacy Control, ווערט גארנישט געציילט.",
   "optOut.heading": "אפשטעלן דאס ציילן",
@@ -104,7 +102,6 @@ const yi: MessageTable<SiteStatsKey> = {
   "optOut.blocked": "אייער בלעטערער האט נישט צוגעלאזט דעם cookie, דערפאר האט מען נישט געקענט אפהיטן די בחירה.",
   "optOut.noScript": "צו אפשטעלן דאס ציילן דארף מען JavaScript.",
   footerLink: "פרטיות",
-  searchNote: "די זוכן ווערן פארשריבן אן צו וויסן ווער עס זוכט, כדי צו פארבעסערן דעם זייטל",
 };
 
 const he: MessageTable<SiteStatsKey> = {
@@ -115,8 +112,7 @@ const he: MessageTable<SiteStatsKey> = {
   "counted.heading": "מה נספר",
   "counted.pages": "כל דף שאתם פותחים: כתובתו, האתר שממנו הגעתם, סוג הדפדפן והמכשיר, והמדינה.",
   "counted.actions": "כמה פעולות בדפים, כגון השמעה או הורדה של הקלטה, כמה ממנה נשמע, החלפת שפה, או מעבר בקישור לאתר אחר.",
-  "counted.search":
-    "מה שאתם מחפשים, כדי שנראה מה מחפשים ומה לא נמצא. המילים נשמרות בצורה מפושטת, בלי שום דבר נוסף עליכם. חיפוש שנראה ככתובת דוא״ל, כתובת אתר או מספר טלפון אינו נשמר כלל.",
+  "counted.search": "בחיפוש, רק כמה תוצאות נמצאו ובערך כמה אותיות הוקלדו. מה שאתם מקלידים בחיפוש לעולם אינו נרשם.",
   "how.heading": "איך סופרים מבקרים",
   "how.daily":
     "כדי לספור מבקרים יומיים בכל האתרים שלנו, השרת מצרף את כתובת ה־IP שלכם ואת סוג הדפדפן לערך אקראי שמתחלף מדי יום ואחר כך נמחק. התוצאה אינה מאפשרת לזהות אתכם, וכתובת ה־IP שלכם לעולם אינה נשמרת.",
@@ -125,7 +121,7 @@ const he: MessageTable<SiteStatsKey> = {
   "not.body":
     "אין עוגיות (cookies) לצורך הספירה, אין חשבונות, כתובת ה־IP שלכם אינה נשמרת, ושום דבר שמזהה אתכם אינו נשמר. העוגייה היחידה בעניין זוכרת רק שכיביתם את הספירה.",
   "kept.heading": "כמה זמן זה נשמר",
-  "kept.body": "הרישומים המפורטים נשמרים שלושה חודשים. אחר כך נשארים רק סיכומים יומיים, כגון מספר הביקורים בדף או החיפושים הנפוצים.",
+  "kept.body": "הרישומים המפורטים נשמרים שלושה חודשים. אחר כך נשארים רק סיכומים יומיים, כגון מספר הביקורים בדף.",
   "signals.heading": "Do Not Track ו־Global Privacy Control",
   "signals.body": "אם הדפדפן שלכם שולח Do Not Track או Global Privacy Control, דבר אינו נספר.",
   "optOut.heading": "כיבוי הספירה",
@@ -138,7 +134,6 @@ const he: MessageTable<SiteStatsKey> = {
   "optOut.blocked": "הדפדפן לא התיר את העוגייה, ולכן לא ניתן היה לשמור את הבחירה.",
   "optOut.noScript": "כיבוי הספירה דורש JavaScript.",
   footerLink: "פרטיות",
-  searchNote: "החיפושים נרשמים באופן אנונימי לשיפור האתר",
 };
 
 /** Every language's table; a missing language or key fails `tsc`. */

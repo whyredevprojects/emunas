@@ -9,7 +9,6 @@
     ".": "./src/index.ts",
     "./events": "./src/events.ts",
     "./validate": "./src/validate.ts",
-    "./search-text": "./src/search-text.ts",
     "./client": "./src/client.ts",
     "./listen": "./src/listen.ts",
     "./server": "./src/server.ts",
@@ -23,7 +22,6 @@
   "dependencies": {
     "@counterscale/tracker": "3.4.1",
     "@emunas/i18n": "0.0.0",
-    "@emunas/search-core": "0.0.0",
     "@emunas/tokens": "0.0.0"
   },
   "devDependencies": {

@@ -8,9 +8,8 @@
  * the site may not send, a Worker-only name, an unknown key, a missing or ill-typed prop or a bad
  * path is dropped and the rest are kept.
  *
- * The `search` event's `q` is scrubbed again here (`scrubSearchText`); a query that scrubs to
- * nothing is omitted and the event kept. With `searchText: false` (the Worker's SEARCH_TEXT="off"
- * kill switch) `q` is always omitted.
+ * There is no free-text field: a `q` (or any other key a reader could type into) on `search` is an
+ * unknown key, so the event is dropped.
  */
 import { isUiLang, type UiLang } from "@emunas/i18n";
 import {
@@ -25,12 +24,6 @@ import {
   type PropSpec,
   type SiteId,
 } from "./events.ts";
-import { scrubSearchText } from "./search-text.ts";
-
-export interface ParseOptions {
-  /** Keep the scrubbed search text (`q`). False drops it from every event. Default true. */
-  readonly searchText?: boolean;
-}
 
 export interface ParsedBatch {
   readonly ui: UiLang;
@@ -47,7 +40,7 @@ function utf8Length(s: string): number {
 }
 
 /** One event, checked against the allow-list for `site`; null to drop it. */
-export function parseEvent(site: SiteId, raw: unknown, opts: ParseOptions = {}): Event | null {
+export function parseEvent(site: SiteId, raw: unknown): Event | null {
   if (!isRecord(raw)) return null;
   const { n, p } = raw;
   if (!isEventName(n) || !isSafePath(p)) return null;
@@ -65,19 +58,13 @@ export function parseEvent(site: SiteId, raw: unknown, opts: ParseOptions = {}):
       return null;
     }
     if (!fitsSpec(spec, value)) return null;
-    if (spec.t === "text") {
-      if (opts.searchText === false) continue;
-      const q = scrubSearchText(value);
-      if (q !== null) out[key] = q;
-      continue;
-    }
     out[key] = value;
   }
   return out as Event;
 }
 
 /** A client batch from `site`, or null when the envelope is bad (see module doc). */
-export function parseBatch(site: SiteId, body: string, opts: ParseOptions = {}): ParsedBatch | null {
+export function parseBatch(site: SiteId, body: string): ParsedBatch | null {
   if (body.length > MAX_BODY_BYTES || utf8Length(body) > MAX_BODY_BYTES) return null;
   let raw: unknown;
   try {
@@ -92,7 +79,7 @@ export function parseBatch(site: SiteId, body: string, opts: ParseOptions = {}):
   if (v !== 1 || !isUiLang(ui) || !Array.isArray(ev) || ev.length === 0 || ev.length > MAX_BATCH_EVENTS) return null;
   const events: Event[] = [];
   for (const e of ev) {
-    const parsed = parseEvent(site, e, opts);
+    const parsed = parseEvent(site, e);
     if (parsed !== null) events.push(parsed);
   }
   return { ui, ev: events };

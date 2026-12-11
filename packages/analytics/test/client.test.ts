@@ -12,7 +12,7 @@ import {
   type StorageLike,
   type TimerLike,
 } from "../src/client.ts";
-import { MAX_BATCH_EVENTS, MAX_BODY_BYTES, VISIT_KEY, type SearchText } from "../src/events.ts";
+import { MAX_BATCH_EVENTS, MAX_BODY_BYTES, VISIT_KEY } from "../src/events.ts";
 import { parseBatch } from "../src/validate.ts";
 
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
@@ -263,8 +263,8 @@ describe("createTracker", () => {
   });
   it("keeps every body within the limit", () => {
     const h = harness();
-    const q = "א".repeat(100) as SearchText;
-    for (let i = 0; i < 19; i++) h.tracker.track("search", { results: "0", qlen: "13+", zero: true, q });
+    h.setPath(`/${"a".repeat(199)}`);
+    for (let i = 0; i < 19; i++) h.tracker.track("search", { results: "0", qlen: "13+", zero: true, mode: "fallback", filters: 20, script: "mixed" });
     h.tracker.flush();
     expect(h.sent.length).toBeGreaterThan(1);
     for (const s of h.sent) expect(new TextEncoder().encode(s.body).byteLength).toBeLessThanOrEqual(MAX_BODY_BYTES);

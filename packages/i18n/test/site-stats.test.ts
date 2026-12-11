@@ -11,7 +11,7 @@ describe("privacy copy", () => {
       for (const k of KEYS) expect(siteStatsLabel(k, lang).trim(), `${lang} ${k}`).not.toBe("");
     }
   });
-  it("lays out every key once: sections, then the page, control, footer and search lines", () => {
+  it("lays out every key once: sections, then the page, control and footer link", () => {
     const inSections = PRIVACY_SECTIONS.flatMap((s) => [s.heading, ...s.paragraphs]);
     const outside: SiteStatsKey[] = [
       "title",
@@ -25,16 +25,16 @@ describe("privacy copy", () => {
       "optOut.blocked",
       "optOut.noScript",
       "footerLink",
-      "searchNote",
     ];
     expect([...inSections, ...outside].sort()).toEqual([...KEYS].sort());
     expect(new Set(PRIVACY_SECTIONS.map((s) => s.id)).size).toBe(PRIVACY_SECTIONS.length);
   });
   it("says what the code does (English)", () => {
-    expect(siteStatsLabel("searchNote", "en")).toBe("Searches are recorded anonymously to improve the site");
+    expect(siteStatsLabel("counted.search", "en")).toContain("What you type in search is never recorded.");
+    expect(KEYS).not.toContain("searchNote");
     expect(siteStatsLabel("footerLink", "en")).toBe("Privacy");
     const text = all("en");
-    expect(text).toMatch(/search/i);
+    expect(text).not.toMatch(/searches are recorded|most frequent searches/i);
     expect(text).toMatch(/three months/);
     expect(text).toMatch(/Do Not Track/);
     expect(text).toMatch(/Global Privacy Control/);

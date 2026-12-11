@@ -5,10 +5,10 @@
  * - `SITE_IDS`: the Counterscale site ids. Under the same-origin transport the site Worker sets the
  *   site; the client never chooses it.
  * - `EVENTS`: the one allow-list of custom events. Each event names the sites that may send it and a
- *   spec per prop. A spec is an enum, an id pattern, a bounded integer, a boolean or a UI language.
- *   The one free-text field is the `search` event's `q`, which only `scrubSearchTextWith` (and
- *   `scrubSearchText`) can produce (the `SearchText` brand), and which the Worker scrubs again.
- *   Every prop also names its Analytics Engine column (`toPoint` in ./server.ts).
+ *   spec per prop. A spec is an enum, an id pattern, a bounded integer, a boolean or a UI language;
+ *   there is no free-text field. Search is counted by buckets only (query length, result count,
+ *   zero results); what a reader types is never sent. Every prop also names its Analytics Engine
+ *   column (`toPoint` in ./server.ts).
  * - Never a transcript text, a user id, a stored date or an IP: nothing in the schema can carry one.
  */
 import { SOURCE_LANGS, UI_LANGS, scriptOf, type AudioVersion, type SectionKind, type UiLang } from "@emunas/i18n";
@@ -167,56 +167,11 @@ const _allSkipKinds: readonly (typeof SKIP_KINDS)[number][] = [] as (SectionKind
 void _allSkipKinds;
 
 // ---------------------------------------------------------------------------------------------
-// Search text (the one free-text field)
-// ---------------------------------------------------------------------------------------------
-
-declare const SEARCH_TEXT: unique symbol;
-/** A search query that went through `scrubSearchTextWith`/`scrubSearchText`. */
-export type SearchText = string & { readonly [SEARCH_TEXT]: true };
-
-/** Longest recorded query, in code points. */
-export const SEARCH_TEXT_MAX = 100;
-
-const EMAIL_RE = /\S@\S/u;
-const URL_RE = /[a-z][a-z0-9+.-]*:\/\/|\bwww\.|\b[a-z0-9-]+\.[a-z]{2,}(?:[/:?#]|\b)/iu;
-/** Six or more digits, allowing one separator (space, dot, dash, slash, plus, parenthesis) between them. */
-const DIGITS_RE = /\p{Nd}(?:[\s()./+-]?\p{Nd}){5,}/u;
-
-/** True when a query looks like it holds an email, a URL or a long number (phone, id, card). */
-export function looksPersonal(text: string): boolean {
-  return EMAIL_RE.test(text) || URL_RE.test(text) || DIGITS_RE.test(text);
-}
-
-/**
- * The query to record, or null to record none (the search event keeps its buckets).
- *
- * Null when the input looks personal (`looksPersonal`, checked before and after normalising), or is
- * empty once normalised. Otherwise: `normalize` (the search-core query folding), whitespace collapsed,
- * trimmed, and cut to `SEARCH_TEXT_MAX` code points (at a word boundary when there is one).
- * `scrubSearchText` (./search-text.ts) binds `normalize` to `@emunas/search-core`; this form lets a
- * page pass a normaliser it already loaded.
- */
-export function scrubSearchTextWith(raw: unknown, normalize: (q: string) => string): SearchText | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (trimmed === "" || looksPersonal(trimmed)) return null;
-  let s = normalize(trimmed).replace(/\s+/gu, " ").trim();
-  if (s === "" || looksPersonal(s)) return null;
-  const cps = [...s];
-  if (cps.length > SEARCH_TEXT_MAX) {
-    const cut = cps.slice(0, SEARCH_TEXT_MAX + 1).join("");
-    const lastSpace = cut.lastIndexOf(" ");
-    s = (lastSpace > 0 ? cut.slice(0, lastSpace) : cps.slice(0, SEARCH_TEXT_MAX).join("")).trim();
-  }
-  return s === "" ? null : (s as SearchText);
-}
-
-// ---------------------------------------------------------------------------------------------
 // Prop specs and the event allow-list
 // ---------------------------------------------------------------------------------------------
 
 /** Analytics Engine columns a prop can land in (see ./server.ts for the full row layout). */
-export type Column = "id" | "k1" | "k2" | "k3" | "k4" | "v1" | "v2" | "v3" | "q";
+export type Column = "id" | "k1" | "k2" | "k3" | "k4" | "v1" | "v2" | "v3";
 
 interface Base {
   readonly col: Column;
@@ -231,8 +186,7 @@ export type PropSpec =
   | (Base & { readonly t: "id" })
   | (Base & { readonly t: "route" })
   | (Base & { readonly t: "host" })
-  | (Base & { readonly t: "filekey" })
-  | (Base & { readonly t: "text" });
+  | (Base & { readonly t: "filekey" });
 
 export interface EventDef {
   /** Sites that may send it. */
@@ -251,7 +205,7 @@ const AN = ["analyze"] as const;
 
 /**
  * The allow-list (00-decisions D4, plus `visit`). Column per prop: `k1`–`k4` enums, `v1`–`v3`
- * numbers and booleans (0|1), `id` an id, `q` the scrubbed search text.
+ * numbers and booleans (0|1), `id` an id.
  */
 export const EVENTS = {
   play_start: {
@@ -286,7 +240,6 @@ export const EVENTS = {
       mode: opt(en(SEARCH_MODES, "k3")),
       filters: opt({ t: "int", min: 0, max: 20, col: "v2" }),
       script: opt(en(SCRIPTS, "k4")),
-      q: opt({ t: "text", col: "q" }),
     },
   },
   search_pick: {
@@ -358,9 +311,7 @@ type ValueOf<S> = S extends { readonly t: "enum"; readonly values: readonly (inf
         ? boolean
         : S extends { readonly t: "lang" }
           ? UiLang
-          : S extends { readonly t: "text" }
-            ? SearchText
-            : string;
+          : string;
 
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 type PropsOfSpecs<P> = Simplify<
@@ -410,7 +361,7 @@ export function cleanPath(path: string): string | null {
   return isSafePath(p) ? p : null;
 }
 
-/** True when `value` fits `spec` (text is checked for its type only; the scrub happens in parseBatch). */
+/** True when `value` fits `spec`. */
 export function fitsSpec(spec: PropSpec, value: unknown): boolean {
   switch (spec.t) {
     case "enum":
@@ -437,7 +388,5 @@ export function fitsSpec(spec: PropSpec, value: unknown): boolean {
       return typeof value === "string" && HOST_RE.test(value);
     case "filekey":
       return typeof value === "string" && FILE_KEY_RE.test(value) && !value.includes("..");
-    case "text":
-      return typeof value === "string";
   }
 }

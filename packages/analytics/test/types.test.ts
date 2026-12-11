@@ -1,7 +1,7 @@
 /** Compile-time checks of the client types (`npm run typecheck` runs tsc over this file). */
 import { describe, expect, it } from "vitest";
 import { createTracker, noopTracker, type Tracker } from "../src/client.ts";
-import type { ClientEventName, Event, PropsOf, SearchText } from "../src/events.ts";
+import type { ClientEventName, Event, PropsOf } from "../src/events.ts";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const assert = <T extends true>(): T => true as T;
@@ -25,9 +25,8 @@ describe("types", () => {
     lib.track("play_start", { id: "s1", version: "o" });
     // @ts-expect-error unknown prop
     lib.track("audio_version", { to: "c", extra: 1 });
-    // @ts-expect-error raw string as search text: only scrubSearchText makes SearchText
+    // @ts-expect-error the query text is never sent
     lib.track("search", { results: "0", qlen: "1-2", zero: true, q: "free text" });
-    lib.track("search", { results: "0", qlen: "1-2", zero: true, q: "x" as SearchText });
     // @ts-expect-error language not in UI_LANGS
     lib.track("ui_switch", { from: "en", to: "fr" });
     const ev: Event<"listen_end"> = { n: "listen_end", p: "/", id: "x" };

@@ -30,7 +30,7 @@ describe("parseBatch: envelope", () => {
     expect(parseBatch("library", body)).toBeNull();
   });
   it("counts the body in UTF-8 bytes", () => {
-    const body = batch([{ ...search, q: "א".repeat(2100) }]);
+    const body = batch([{ ...play, x: "א".repeat(2100) }]);
     expect(body.length).toBeLessThan(MAX_BODY_BYTES);
     expect(parseBatch("library", body)).toBeNull();
   });
@@ -64,7 +64,10 @@ describe("parseBatch: events", () => {
     ["a milestone not in the list", { n: "listen_milestone", p: "/", id: "a", pct: 100 }],
     ["a language outside UI_LANGS", { n: "ui_switch", p: "/", from: "en", to: "fr" }],
     ["a host with a path", { n: "outbound", p: "/", host: "example.com/x" }],
-    ["a non-string query", { ...search, q: 5 }],
+    ["a query on search", { ...search, q: "emunah" }],
+    ["an empty query on search", { ...search, q: "" }],
+    ["a query under another name", { ...search, query: "emunah" }],
+    ["typed text in a search event", { ...search, text: "emunah" }],
     ["a visit with a date", { n: "visit", p: "/", d: true, w: true, m: true, since: "first", last: "2026-12-10" }],
     ["a visit with a bad bucket", { n: "visit", p: "/", d: true, w: true, m: true, since: "3d" }],
     ["a boolean as a number", { n: "visit", p: "/", d: 1, w: 1, m: 1, since: "first" }],
@@ -89,19 +92,15 @@ describe("parseBatch: events", () => {
   });
 });
 
-describe("parseBatch: search text", () => {
-  it("re-scrubs the query on the server", () => {
-    expect(parseEvent("library", { ...search, q: "  Lag   BaOmer " })).toEqual({ ...search, q: "לג בעומר" });
+describe("parseBatch: search", () => {
+  it("keeps the buckets", () => {
+    const full = { ...search, mode: "pagefind", filters: 2, script: "he" };
+    expect(parseEvent("library", full)).toEqual(full);
   });
-  it("omits a personal query and keeps the buckets", () => {
-    expect(parseEvent("library", { ...search, q: "moshe@example.com" })).toEqual(search);
-    expect(parseEvent("analyze", { ...search, q: "call 052 765 4321" })).toEqual(search);
-    expect(parseEvent("analyze", { ...search, q: "   " })).toEqual(search);
-  });
-  it("drops every query with searchText off", () => {
-    expect(parseBatch("library", batch([{ ...search, q: "emunah" }]), { searchText: false })?.ev).toEqual([search]);
-  });
-  it("allows q on search only", () => {
+  it("rejects any query text, on search and elsewhere", () => {
+    expect(parseEvent("library", { ...search, q: "emunah" })).toBeNull();
+    expect(parseEvent("analyze", { ...search, q: "emunah" })).toBeNull();
     expect(parseEvent("library", { ...play, q: "emunah" })).toBeNull();
+    expect(parseBatch("library", batch([{ ...search, q: "emunah" }, search]))?.ev).toEqual([search]);
   });
 });

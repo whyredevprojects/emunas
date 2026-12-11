@@ -19,8 +19,7 @@
  * | blob10  | device type: desktop, mobile, tablet or "" (parsed UA)       |
  * | blob11  | browser name (parsed UA; the raw UA is never stored)         |
  * | blob12  | `k4`                                                         |
- * | blob13  | `q`: scrubbed search text (`search` only, "" otherwise)      |
- * | blob14  | `vh`: daily visitor hash, set by the Worker only, else ""    |
+ * | blob13  | `vh`: daily visitor hash, set by the Worker only, else ""    |
  * | double1 | `v1`                                                         |
  * | double2 | `v2`                                                         |
  * | double3 | weight, always 1                                             |
@@ -46,8 +45,6 @@ export interface PointContext {
    * characters is stored as "".
    */
   readonly visitorHash: string | null;
-  /** Keep the `search` event's `q` (the Worker's SEARCH_TEXT kill switch). Default true. */
-  readonly searchText?: boolean;
 }
 
 export interface DataPoint {
@@ -69,7 +66,6 @@ export const BLOB_COLUMNS = [
   "deviceType",
   "browserName",
   "k4",
-  "q",
   "vh",
 ] as const;
 export const DOUBLE_COLUMNS = ["v1", "v2", "weight", "v3"] as const;
@@ -127,7 +123,6 @@ export function toPoint(event: Event, ctx: PointContext): DataPoint {
   for (const [key, spec] of Object.entries(specs)) {
     const v = values[key];
     if (v === undefined) continue;
-    if (spec.t === "text" && ctx.searchText === false) continue;
     cols[spec.col] = typeof v === "boolean" ? (v ? 1 : 0) : typeof v === "number" ? v : String(v);
   }
   const str = (c: Column): string => {
@@ -157,7 +152,6 @@ export function toPoint(event: Event, ctx: PointContext): DataPoint {
       deviceType,
       browserName,
       str("k4"),
-      str("q"),
       vh,
     ],
     doubles: [num("v1"), num("v2"), 1, num("v3")],

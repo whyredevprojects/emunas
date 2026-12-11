@@ -5,19 +5,15 @@ import {
   COLLECT_PATH,
   EVENTS,
   EVENT_PATH,
-  SEARCH_TEXT_MAX,
   SITE_IDS,
   cleanPath,
   countBucket,
   isBotUA,
   isSiteId,
   lenBucket,
-  looksPersonal,
-  scrubSearchTextWith,
   versionCode,
   type PropSpec,
 } from "../src/index.ts";
-import { scrubSearchText } from "../src/search-text.ts";
 
 describe("sites and paths", () => {
   it("has the three site ids and the /_e paths", () => {
@@ -81,66 +77,23 @@ describe("cleanPath", () => {
   });
 });
 
-describe("search text", () => {
-  const lower = (s: string) => s.toLowerCase();
-  it("drops emails, URLs and long numbers", () => {
-    for (const q of [
-      "write to moshe@example.com",
-      "https://example.com/x",
-      "see www.example",
-      "emunas.com shiur",
-      "call 0527654321",
-      "052-765-4321",
-      "(718) 555 1234",
-      "card 4111 1111 1111 1111",
-    ]) {
-      expect(looksPersonal(q), q).toBe(true);
-      expect(scrubSearchTextWith(q, lower), q).toBeNull();
-      expect(scrubSearchText(q), q).toBeNull();
-    }
-  });
-  it("keeps ordinary queries and short numbers", () => {
-    for (const q of ["emunah 5770", "parshas noach", "שבת שובה", "chapter 12345", "r chaim"]) expect(looksPersonal(q), q).toBe(false);
-  });
-  it("normalises, collapses whitespace, trims and caps at 100 code points", () => {
-    expect(scrubSearchTextWith("  Hello \n  World ", lower)).toBe("hello world");
-    const long = Array.from({ length: 40 }, () => "word").join(" ");
-    const out = scrubSearchTextWith(long, lower)!;
-    expect([...out].length).toBeLessThanOrEqual(SEARCH_TEXT_MAX);
-    expect(out.endsWith("word")).toBe(true);
-    expect([...scrubSearchTextWith("א".repeat(150), lower)!].length).toBe(SEARCH_TEXT_MAX);
-    expect(scrubSearchTextWith("   ", lower)).toBeNull();
-    expect(scrubSearchTextWith(42, lower)).toBeNull();
-  });
-  it("uses search-core's folding and is idempotent", () => {
-    expect(scrubSearchText("Lag BaOmer")).toBe("לג בעומר");
-    expect(scrubSearchText('ל"ג בעומר')).toBe("לג בעומר");
-    for (const q of ["Rambam hilchos teshuva", 'שו"ע', "  Hello   World "]) {
-      const once = scrubSearchText(q);
-      expect(once).not.toBeNull();
-      expect(scrubSearchText(once)).toBe(once);
-    }
-  });
-});
-
 describe("EVENTS", () => {
-  it("gives every prop of an event its own column, and `q` only to search", () => {
+  it("gives every prop of an event its own column", () => {
     for (const [name, def] of Object.entries(EVENTS)) {
       const specs = Object.values(def.props as Record<string, PropSpec>);
       const cols = specs.map((s) => s.col);
       expect(new Set(cols).size, name).toBe(cols.length);
       for (const s of specs) {
-        if (s.t === "text") expect(name).toBe("search");
-        if (s.col === "q") expect(s.t).toBe("text");
         if (s.t === "bool" || s.t === "int" || s.t === "nums") expect(s.col, `${name}`).toMatch(/^v[123]$/);
         if (s.t === "enum" || s.t === "lang" || s.t === "route" || s.t === "host") expect(s.col, `${name}`).toMatch(/^k[1-4]$/);
       }
       expect(def.sites.length, name).toBeGreaterThan(0);
     }
   });
-  it("has no free-form string prop besides the search text", () => {
+  it("has no free-form string prop, and search carries buckets only", () => {
     const kinds = new Set(Object.values(EVENTS).flatMap((d) => Object.values(d.props as Record<string, PropSpec>).map((s) => s.t)));
-    expect([...kinds].every((k) => ["enum", "nums", "int", "bool", "lang", "id", "route", "host", "filekey", "text"].includes(k))).toBe(true);
+    expect([...kinds].every((k) => ["enum", "nums", "int", "bool", "lang", "id", "route", "host", "filekey"].includes(k))).toBe(true);
+    expect(Object.keys(EVENTS.search.props).sort()).toEqual(["filters", "mode", "qlen", "results", "script", "zero"]);
   });
   it("carries no date and no id on the visit event", () => {
     expect(Object.keys(EVENTS.visit.props).sort()).toEqual(["d", "m", "since", "w"]);
