@@ -1,0 +1,35 @@
+{
+  "name": "@emunas/analytics",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "First-party analytics contracts for the three sites: the event schema and batch validation (client and Worker), the browser tracker and opt-out cookie, the Analytics Engine row layout, the same-origin /_e forwarder and the shared listening meter.",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./events": "./src/events.ts",
+    "./validate": "./src/validate.ts",
+    "./search-text": "./src/search-text.ts",
+    "./client": "./src/client.ts",
+    "./listen": "./src/listen.ts",
+    "./server": "./src/server.ts",
+    "./worker": "./src/worker.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.browser.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@counterscale/tracker": "3.4.1",
+    "@emunas/i18n": "0.0.0",
+    "@emunas/search-core": "0.0.0",
+    "@emunas/tokens": "0.0.0"
+  },
+  "devDependencies": {
+    "@emunas/config": "0.0.0",
+    "@emunas/links": "0.0.0",
+    "@types/node": "26.6.6",
+    "vitest": "5.0.5"
+  }
+}

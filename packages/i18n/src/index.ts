@@ -96,3 +96,11 @@ export {
   type AudioVersion,
   type AudioVersionLabelKey,
 } from "./vocab/audio-version.ts";
+export {
+  PRIVACY_SECTIONS,
+  SITE_STATS_COPY,
+  SITE_STATS_COPY_STATUS,
+  siteStatsLabel,
+  type PrivacySection,
+  type SiteStatsKey,
+} from "./vocab/site-stats.ts";
