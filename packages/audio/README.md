@@ -47,6 +47,9 @@ separate applier will rewrite the tags in the bucket from `plan.json`.
 - The comment holds the Hebrew catalog title, heading, sub-title and year. The applier keeps the
   descriptions already in a file's COMM or `TXXX:comment` (`CARRY_OVER_FRAMES`) and drops every other
   existing frame.
+- Every file gets the same front-cover picture: `assets/cover.jpg`, a 224×224 baseline JPEG of about
+  10 KB. The plan records its size and SHA-256, and the command refuses a progressive JPEG or one
+  over 32 KB.
 - Duplicates (`duplicateOf`) and untranscoded `.WMA` files are left out.
 
 The command exits 1 on errors: a folder without an album, an empty or non-Latin title, or a stale

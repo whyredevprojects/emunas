@@ -18,6 +18,7 @@
  * - TCON genre `Speech`. TLAN `yid` or `eng`. TXXX:HEBREW_YEAR when the catalog has a year.
  * - COMM comment lines: the Hebrew catalog title, heading and sub-title, and the year. The applier
  *   appends any description already in the file's COMM or TXXX:comment (`CARRY_OVER_FRAMES`).
+ * - APIC front cover: `assets/cover.jpg` (`PlannedCover`), the same picture in every file.
  * - ID3v1: rewritten from the above (Latin-1, 30-character fields, genre 101 = Speech).
  * Every other frame is dropped: the Windows Media Player lookup data (PRIV:WM/*, wrong TPE2/TCOM),
  * "Blues", Hebrew-year TYER/TDRC, and old artist spellings.
@@ -31,7 +32,7 @@ import { cleanedKey } from "./cleaned.ts";
 import { servedKey } from "./playable.ts";
 
 /** Bump when the rules change for the same input. */
-export const TAG_PLAN_VERSION = 1;
+export const TAG_PLAN_VERSION = 2;
 
 export const ARTIST = 'Harav Moshe Wolfson zt"l';
 export const GENRE = "Speech";
@@ -183,9 +184,29 @@ export interface TagPlanIssue {
   readonly message: string;
 }
 
+/**
+ * The front-cover picture (APIC, picture type 3) embedded in every file: one small baseline JPEG
+ * (old car stereos and MP3 players cannot show progressive JPEGs). The applier reads it from `path`
+ * (repo-relative) and refuses a file whose SHA-256 differs from the plan's.
+ */
+export interface PlannedCover {
+  readonly path: string;
+  readonly mime: "image/jpeg";
+  readonly pictureType: 3;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** Repo-relative path of the cover picture. */
+export const COVER_PATH = "packages/audio/assets/cover.jpg";
+/** Largest cover the plan accepts, in bytes: it is copied into every file. */
+export const MAX_COVER_BYTES = 32 * 1024;
+
 export interface TagPlan {
   readonly version: number;
   readonly carryOver: readonly string[];
+  /** Embedded in every entry; null → no picture (and the applier removes any). */
+  readonly cover: PlannedCover | null;
   readonly entries: readonly TagPlanEntry[];
   /** The plan must not be applied while there are errors. */
   readonly errors: readonly TagPlanIssue[];
@@ -200,6 +221,8 @@ export interface TagPlanInput {
   readonly rejected: ReadonlySet<string>;
   readonly albums?: Readonly<Record<string, FolderAlbum>>;
   readonly titleOverrides?: Readonly<Record<string, string>>;
+  /** The cover file's size and hash (read by the script); absent → no cover. */
+  readonly cover?: { readonly bytes: number; readonly sha256: string; readonly path?: string };
 }
 
 // ---------------------------------------------------------------- text
@@ -327,7 +350,15 @@ export function buildTagPlan(input: TagPlanInput): TagPlan {
     else seen.set(k, e.key);
   }
 
-  return { version: TAG_PLAN_VERSION, carryOver: [...CARRY_OVER_FRAMES], entries, errors, warnings };
+  let cover: PlannedCover | null = null;
+  if (input.cover) {
+    const path = input.cover.path ?? COVER_PATH;
+    if (input.cover.bytes > MAX_COVER_BYTES) errors.push({ key: path, message: `cover is ${input.cover.bytes} bytes (max ${MAX_COVER_BYTES})` });
+    if (!/^[0-9a-f]{64}$/.test(input.cover.sha256)) errors.push({ key: path, message: "cover sha256 is not a hex SHA-256" });
+    cover = { path, mime: "image/jpeg", pictureType: 3, bytes: input.cover.bytes, sha256: input.cover.sha256 };
+  }
+
+  return { version: TAG_PLAN_VERSION, carryOver: [...CARRY_OVER_FRAMES], cover, entries, errors, warnings };
 }
 
 function entryOf(

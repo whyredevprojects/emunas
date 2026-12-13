@@ -11,15 +11,30 @@
  * - `albums.tsv`: one row per album with its file count, to check names and track totals at a glance.
  * Exits 1 when the plan has errors (a folder without an album, a non-Latin title, …).
  */
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { IngestOutput } from "../../../src/types.ts";
-import { buildTagPlan, type TagPlan } from "../src/tag-plan.ts";
+import { COVER_PATH, buildTagPlan, type TagPlan } from "../src/tag-plan.ts";
 import { INGEST_PATH, POLICY_PATH, REPO_ROOT, readPolicy } from "./transcode-wma.ts";
 import { readRejected } from "./verify-cleaned.ts";
 
 export const OUT_DIR = join(REPO_ROOT, "out", "audio-tags");
+
+/** Size and hash of the cover picture; it must be a baseline (not progressive) JPEG. */
+export function coverInfo(path: string = join(REPO_ROOT, COVER_PATH)): { bytes: number; sha256: string } {
+  const b = readFileSync(path);
+  if (b[0] !== 0xff || b[1] !== 0xd8) throw new Error(`${path}: not a JPEG`);
+  // SOF2 (0xFFC2) marks a progressive JPEG; scan the segment markers before the image data.
+  for (let i = 2; i + 3 < b.length && b[i] === 0xff; ) {
+    const marker = b[i + 1]!;
+    if (marker === 0xc2) throw new Error(`${path}: progressive JPEG; save it as baseline`);
+    if (marker === 0xda) break;
+    i += 2 + ((b[i + 2]! << 8) | b[i + 3]!);
+  }
+  return { bytes: b.length, sha256: createHash("sha256").update(b).digest("hex") };
+}
 
 const tsvCell = (s: string) => s.replace(/[\t\r\n]+/g, " ");
 
@@ -53,6 +68,7 @@ function main(): void {
     ingest,
     transcoded: new Set(readPolicy(POLICY_PATH).mp3Siblings),
     rejected: readRejected(),
+    cover: coverInfo(),
   });
 
   mkdirSync(OUT_DIR, { recursive: true });
@@ -67,6 +83,7 @@ function main(): void {
   };
   const improved = plan.entries.filter((e) => e.improvedKey !== null).length;
   console.log(`tag plan v${plan.version}: ${plan.entries.length} originals, ${improved} improved copies`);
+  console.log(`  cover: ${plan.cover ? `${plan.cover.path} (${plan.cover.bytes} bytes)` : "none"}`);
   console.log(`  albums: ${new Set(plan.entries.map((e) => e.frames.TALB)).size}`);
   console.log(`  title from: ${by((e) => e.titleSource)}`);
   console.log(`  language: ${by((e) => e.lang)}`);

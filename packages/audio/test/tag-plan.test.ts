@@ -17,6 +17,7 @@ import {
   type FolderAlbum,
 } from "../src/tag-plan.ts";
 import { servedKeysOf } from "../scripts/verify-cleaned.ts";
+import { coverInfo } from "../scripts/tag-plan.ts";
 
 const rec = (id: string, audioKey: string, extra: Partial<Recording> = {}): Recording => ({
   id,
@@ -187,6 +188,16 @@ describe("buildTagPlan", () => {
     expect(p.entries.map((e) => e.improvedKey)).toEqual(["fixed/sidon/A/1 One.mp3", null, null]);
   });
 
+  it("carries the cover into the plan and rejects one that is too large", () => {
+    const sha = "a".repeat(64);
+    const ok = buildTagPlan({ ingest: { recordings: [], shiurim: [] }, transcoded: new Set(), rejected: new Set(), albums: {}, titleOverrides: {}, cover: { bytes: 9997, sha256: sha } });
+    expect(ok.cover).toEqual({ path: "packages/audio/assets/cover.jpg", mime: "image/jpeg", pictureType: 3, bytes: 9997, sha256: sha });
+    expect(ok.errors).toEqual([]);
+    const big = buildTagPlan({ ingest: { recordings: [], shiurim: [] }, transcoded: new Set(), rejected: new Set(), albums: {}, titleOverrides: {}, cover: { bytes: 40000, sha256: sha } });
+    expect(big.errors.map((e) => e.message)).toEqual(["cover is 40000 bytes (max 32768)"]);
+    expect(plan([], []).cover).toBeNull();
+  });
+
   it("warns about two files with the same title in one album", () => {
     const p = plan([rec("a", "A/one.mp3"), rec("b", "A/One.MP3")], [shiur("s", ["a"]), shiur("t", ["b"])]);
     expect(p.warnings.map((w) => w.message)).toEqual(["same album and title as A/One.MP3"]);
@@ -202,6 +213,11 @@ describe.runIf(existsSync(INGEST))("tag plan over the real ingest.json", () => {
     (JSON.parse(readFileSync(resolve(REPO, "site-policy/audio-transcoded.json"), "utf8")) as { mp3Siblings: string[] }).mp3Siblings,
   );
   const p = buildTagPlan({ ingest, transcoded, rejected: new Set() });
+
+  it("the committed cover is a small baseline JPEG", () => {
+    const c = coverInfo(resolve(REPO, "packages/audio/assets/cover.jpg"));
+    expect(c.bytes).toBeLessThanOrEqual(32 * 1024);
+  });
 
   it("has no errors, and every folder of the album table is used", () => {
     expect(p.errors).toEqual([]);
