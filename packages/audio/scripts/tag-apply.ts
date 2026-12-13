@@ -111,19 +111,30 @@ export function diffFrames(
   carryOver: readonly string[],
   keep: readonly string[] = [],
   keepExcept: Readonly<Record<string, readonly string[]>> = {},
+  coverSha256: string | null = null,
 ): FrameDiff {
   const want = plannedFrames(entry, hasCover);
+  const commKey = `COMM::${entry.frames.TLAN}`;
   const added: string[] = [];
   const changed: string[] = [];
   const dropped: string[] = [];
   for (const [k, v] of want) {
+    if (k === commKey && !old[k] && entry.frames.COMM.length === 0) continue;
     const o = old[k];
     if (!o) added.push(k);
-    else if (k === "APIC:" ? true : o.join("\n") !== v) changed.push(k);
+    else if (k === "APIC:") {
+      // id3_tag.py reads a picture as "<mime> type<n> <bytes>B <sha256>".
+      if (coverSha256 === null || !o.some((x) => x.endsWith(` ${coverSha256}`))) changed.push(k);
+    } else if (k === commKey) {
+      // The planned lines come first; anything after them is a carried-over description.
+      if (!o.join("\n").startsWith(v)) changed.push(k);
+    } else if (o.join("\n") !== v) changed.push(k);
   }
   const kept: string[] = [];
   for (const [k, texts] of Object.entries(old)) {
     if (want.has(k)) continue;
+    // A comment of carried-over descriptions only (the plan has no lines of its own).
+    if (k === commKey && entry.frames.COMM.length === 0) continue;
     const name = k.split(":")[0]!;
     const value = name.startsWith("W") && k.includes(":") ? k.slice(k.indexOf(":") + 1) : texts.join("\n");
     if (keep.includes(name) && value.trim() !== "" && !(keepExcept[name] ?? []).includes(value)) kept.push(k);
@@ -137,8 +148,10 @@ export function diffFrames(
     const isTxxx = k.toLowerCase() === "txxx:comment" && carryOver.includes("TXXX:comment");
     if (!isComm && !isTxxx) continue;
     for (const t of texts) {
-      const s = t.trim();
-      if (s && !planned.has(s) && !carried.includes(s)) carried.push(s);
+      for (const line of t.split("\n")) {
+        const s = line.trim();
+        if (s && !planned.has(s) && !carried.includes(s)) carried.push(s);
+      }
     }
   }
   return { added, changed, dropped, kept, carried };
@@ -309,7 +322,7 @@ async function dryRun(opts: { sample: number; keep: number; concurrency: number 
       }
       const v = r.version ?? "none";
       versions.set(v, (versions.get(v) ?? 0) + 1);
-      const d = diffFrames(r.frames ?? {}, t.entry, hasCover, plan.carryOver, plan.keep, plan.keepExcept);
+      const d = diffFrames(r.frames ?? {}, t.entry, hasCover, plan.carryOver, plan.keep, plan.keepExcept, plan.cover?.sha256 ?? null);
       d.added.forEach((k) => bump(k, "added"));
       d.changed.forEach((k) => bump(k, "changed"));
       d.dropped.forEach((k) => bump(k, "dropped"));
@@ -390,7 +403,7 @@ export function dryRunMarkdown(r: DryRunReport): string {
   L.push(`- Tags that could not be read: ${r.readErrors.length}`);
   L.push(`- ID3v2 versions now: ${Object.entries(r.id3v2Versions).map(([k, v]) => `${k}: ${v}`).join(", ")}; with an ID3v1 tag: ${r.withId3v1}`);
   L.push(`- Already exactly as planned: ${r.alreadyAsPlanned}`);
-  L.push(`- Files with descriptions carried over into the comment: ${r.carried.length}`, ``);
+  L.push(`- Files with descriptions beyond the plan's comment lines (carried over, or to carry): ${r.carried.length}`, ``);
   L.push(`| Frame | Added | Changed | Dropped | Kept |`, `|---|---:|---:|---:|---:|`);
   for (const [k, v] of Object.entries(r.frames)) L.push(`| ${k} | ${v.added} | ${v.changed} | ${v.dropped} | ${v.kept} |`);
   L.push(``, `## Sample: full download, tag and check (${r.sample.filter((s) => s.ok).length}/${r.sample.length} passed)`, ``);

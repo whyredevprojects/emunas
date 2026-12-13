@@ -67,6 +67,20 @@ describe("tag-apply helpers", () => {
     expect(plannedFrames(entry(), false).has("APIC:")).toBe(false);
   });
 
+  it("finds nothing to change in a file tagged as planned", () => {
+    const sha = "c".repeat(64);
+    const tagged = {
+      TPE1: ['Harav Moshe Wolfson zt"l'], TPE2: ['Harav Moshe Wolfson zt"l'], TALB: ["Set A (Yiddish)"], TIT2: ["1 One"], TRCK: ["1/1"],
+      TCON: ["Speech"], TLAN: ["yid"], "TXXX:HEBREW_YEAR": ["5771"], "COMM::yid": ["כותרת\nYear 5771\nhand note"],
+      "APIC:": [`image/jpeg type3 10B ${sha}`], TCOP: ["x"],
+    };
+    const d = diffFrames(tagged, entry(), true, ["COMM"], ["TCOP"], {}, sha);
+    expect([d.added, d.changed, d.dropped]).toEqual([[], [], []]);
+    expect(d.kept).toEqual(["TCOP"]);
+    expect(d.carried).toEqual(["hand note"]);
+    expect(diffFrames(tagged, entry(), true, ["COMM"], ["TCOP"], {}, "d".repeat(64)).changed).toEqual(["APIC:"]);
+  });
+
   it("keeps publisher attribution, minus the known wrong values", () => {
     const d = diffFrames(
       { TCOP: ["2001-2022 Heichal Menachem"], "TPUB": ["Shlock Rock Inc"], "WPUB:http://www.chassidus.com/": ["http://www.chassidus.com/"], TMED: ["(MC/4)"] },
