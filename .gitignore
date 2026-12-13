@@ -16,3 +16,7 @@ build/
 .react-router/
 # Live static data, emitted from .corpus/ by apps/live/data-build (W3.6)
 apps/live/public/data/
+
+# .NET downloader (tools/downloader)
+tools/downloader/**/bin/
+tools/downloader/**/obj/

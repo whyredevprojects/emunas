@@ -87,6 +87,12 @@ after any upload, run `tags:plan`, then `downloads:manifest`, check the totals i
 `out/downloads/manifest.json` to `downloads/manifest.json` in the bucket by hand (content type
 `application/json`). The script never uploads it.
 
+Cloudflare caches GETs on the media host for 4 hours (`cache-control: max-age=14400`), but the HEADs
+here reach R2 directly. Right after files change, a download can still get the old cached file, and
+the downloader then reports that file as changed and skips it until the next run. So purge the
+media host's cache (the changed files and `downloads/manifest.json`) after the tags are applied and
+after each manifest upload, or wait four hours before announcing an update.
+
 ## Tests
 
 `npm test`: origin validation, per-segment encoding round-trips (spaces, Hebrew, `#`, `?`, `%`,

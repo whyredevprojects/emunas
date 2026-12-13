@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>EmunasDownloader</AssemblyName>
+    <RootNamespace>Emunas.Downloader</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Shiurim Downloader</Product>
+    <Description>Downloads the shiurim of Harav Moshe Wolfson zt"l.</Description>
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <!-- Publishing (publish.sh): one self-contained file per platform. -->
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <!-- Trimming turns this on by default. Keep real messages: they go to download-log.txt, and Spectre
+         reads Console.OutputEncoding.EncodingName to decide whether the console can show Unicode. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console" Version="0.57.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EmunasDownloader.Tests" />
+  </ItemGroup>
+</Project>
