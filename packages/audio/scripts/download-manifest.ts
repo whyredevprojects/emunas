@@ -9,7 +9,12 @@
  * request, so this runs once per regeneration, not per download. Uploading the manifest to
  * `downloads/manifest.json` in the bucket is a separate, manual step.
  *
- * Options: `--plan <path>`, `--out <path>`, `--concurrency <n>` (default 8), `--hash-multipart`.
+ * Options: `--plan <path>`, `--out <path>`, `--concurrency <n>` (default 8), `--hash-multipart`,
+ * `--from-r2`.
+ *
+ * `--from-r2` lists the bucket with the R2 credentials in `.env` instead (a few list calls, no HEADs).
+ * Use it right after files change: the HEADs go through Cloudflare's cache on the media host, which
+ * can serve an old file's size and ETag for up to its max-age (4 hours).
  *
  * A multipart upload's ETag is not its MD5, so those files get `md5: null` and the downloader checks
  * their size only. `--hash-multipart` GETs each of them (one request each, like the HEAD; R2 egress
@@ -23,7 +28,8 @@ import { parseArgs } from "node:util";
 import { MEDIA_ORIGIN, buildManifest, md5FromEtag, type ObjectInfo } from "../src/download-manifest.ts";
 import { mediaUrl } from "../src/media.ts";
 import type { TagPlan } from "../src/tag-plan.ts";
-import { REPO_ROOT } from "./transcode-wma.ts";
+import { ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { REPO_ROOT, loadEnv, s3FromEnv } from "./transcode-wma.ts";
 
 export const PLAN_PATH = join(REPO_ROOT, "out", "audio-tags", "plan.json");
 export const MANIFEST_PATH = join(REPO_ROOT, "out", "downloads", "manifest.json");
@@ -73,6 +79,21 @@ export async function hashObject(url: string, fetchImpl: typeof fetch = fetch): 
   }
 }
 
+/** Size and MD5 (from the ETag) of every object in the bucket, by key, from ListObjectsV2. */
+export async function listBucket(): Promise<Map<string, ObjectInfo>> {
+  const env = loadEnv();
+  const client = s3FromEnv(env);
+  const bucket = env["R2_BUCKET"] || "emunas";
+  const out = new Map<string, ObjectInfo>();
+  let token: string | undefined;
+  do {
+    const res = await client.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }));
+    for (const o of res.Contents ?? []) if (o.Key) out.set(o.Key, { size: o.Size ?? 0, md5: md5FromEtag(o.ETag ?? null) });
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token);
+  return out;
+}
+
 /** Runs `f` over `items` with at most `n` in flight; results in input order. */
 export async function mapConcurrent<T, R>(items: readonly T[], n: number, f: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
@@ -94,15 +115,24 @@ async function main(): Promise<void> {
       out: { type: "string", default: MANIFEST_PATH },
       concurrency: { type: "string", default: "8" },
       "hash-multipart": { type: "boolean", default: false },
+      "from-r2": { type: "boolean", default: false },
     },
   });
   const plan = JSON.parse(readFileSync(values.plan, "utf8")) as TagPlan;
   const keys = plan.entries.flatMap((e) => (e.improvedKey === null ? [e.key] : [e.key, e.improvedKey]));
   const concurrency = Math.max(1, Math.min(16, Number(values.concurrency) || 8));
 
-  console.log(`HEAD ${keys.length} objects on ${MEDIA_ORIGIN} (${concurrency} at a time)…`);
+  let listed: Map<string, ObjectInfo> | null = null;
+  if (values["from-r2"]) {
+    if (values["hash-multipart"]) throw new Error("--hash-multipart goes through the media host; do not combine it with --from-r2");
+    console.log("listing the bucket (R2 credentials from .env)…");
+    listed = await listBucket();
+    const missing = keys.filter((k) => !listed!.has(k));
+    if (missing.length > 0) throw new Error(`${missing.length} planned objects are not in the bucket, e.g. ${missing[0]}`);
+  } else console.log(`HEAD ${keys.length} objects on ${MEDIA_ORIGIN} (${concurrency} at a time)…`);
   let done = 0;
   const infos = await mapConcurrent(keys, concurrency, async (key) => {
+    if (listed) return listed.get(key)!;
     const url = mediaUrl(key, MEDIA_ORIGIN);
     let info = await headObject(url);
     if (info.md5 === null && values["hash-multipart"]) {

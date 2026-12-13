@@ -94,6 +94,9 @@ so new recordings need only a new manifest, not a new program.
   or spaces, no reserved names such as `CON`, segments of at most 100 characters) and at most 160
   characters, so they stay under 260 inside `C:\Users\<name>\Documents\Shiurim - Harav Moshe Wolfson\`.
   Both versions get the same file names. Two files with the same path (ignoring case) are an error.
+- `--from-r2` lists the bucket with the R2 credentials in `.env` instead: a few list calls, and not
+  affected by Cloudflare's cache. Use it right after files change; that is how the manifest was
+  made after the tag rewrite.
 - `size` and `md5` come from one HEAD per object on the public media host (no credentials; ~2,300
   billed class B requests per run). An R2 ETag is the object's MD5 only for single-part uploads;
   multipart objects (`<hex>-<parts>`) get `md5: null` and the downloader checks their size only.
