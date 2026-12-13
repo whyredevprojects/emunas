@@ -1,0 +1,127 @@
+name: downloader-release
+
+# Builds the audio downloader (tools/downloader) and publishes it as a GitHub Release, for people to
+# download and double-click. Runs only on a pushed tag `downloader-v<x.y.z>` or by hand; nothing on
+# pushes to main, and it does not touch the sites. See tools/downloader/README.md.
+# - build: the xunit tests, then the Windows (x64, ARM) and Linux files, cross-published on Ubuntu.
+# - mac: the two Mac files on a macOS runner, because Apple Silicon only runs signed binaries and only
+#   macOS's codesign makes the ad-hoc signature (publish.sh does it there). No certificate is used.
+# - release: SHA256SUMS.txt over all assets, then `gh release create` with an end-user note.
+
+on:
+  push:
+    tags: ["downloader-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create, e.g. downloader-v1.0.0 (made on the chosen branch's commit)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downloader-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: tools/downloader/global.json
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^downloader-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like downloader-v1.2.3, got: $TAG"
+            exit 1
+          fi
+      - name: Tests (xunit)
+        run: dotnet test tools/downloader/tests --configuration Release
+      - name: Publish Windows and Linux
+        run: |
+          export DOWNLOADER_VERSION="${TAG#downloader-v}"
+          tools/downloader/publish.sh win-x64 win-arm64 linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloader-build
+          path: |
+            tools/downloader/dist/*.exe
+            tools/downloader/dist/*.zip
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: tools/downloader/global.json
+      - name: Publish Mac (ad-hoc signed)
+        run: |
+          export DOWNLOADER_VERSION="${TAG#downloader-v}"
+          tools/downloader/publish.sh osx-arm64 osx-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloader-mac
+          path: tools/downloader/dist/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [build, mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: downloader-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum Shiurim-Downloader-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Release notes
+        run: |
+          cat > notes.md <<'EOF'
+          Download the shiurim of Harav Moshe Wolfson zt"l to your computer. Download one file below, double-click it, and answer the questions. You can close it at any time and run it again later: it continues where it stopped and fetches anything new.
+
+          **Which file?**
+          - **Windows** (most computers): `Shiurim-Downloader-Windows.exe`
+          - **Windows on ARM** (for example Surface Pro X or Copilot+ laptops): `Shiurim-Downloader-Windows-ARM.exe`
+          - **Mac with Apple chip** (M1, M2, M3, M4…): `Shiurim-Downloader-Mac-AppleSilicon.zip`
+          - **Mac with Intel chip** (older Macs): `Shiurim-Downloader-Mac-Intel.zip`
+          - **Linux**: `Shiurim-Downloader-Linux.zip`
+
+          Not sure which Mac you have? Apple menu → About This Mac: "Chip: Apple" means Apple chip, "Processor: Intel" means Intel.
+
+          **Windows says "Windows protected your PC"?** The program is not signed with a paid certificate, so Windows warns about it. Click **More info**, then **Run anyway**.
+
+          **Mac says it "cannot be opened" or "cannot verify the developer"?** Double-click the zip to unpack it. Then right-click (or Control-click) `Shiurim-Downloader`, choose **Open**, and click **Open** again. On newer macOS versions, if there is no Open button: click **Done**, open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to Shiurim-Downloader, and confirm. You only need to do this once.
+
+          `SHA256SUMS.txt` lists the checksums of the files, for those who want to check them.
+
+          לעילוי נשמת אשר בן ישראל
+          EOF
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Shiurim Downloader ${TAG#downloader-v}" \
+            --notes-file notes.md
