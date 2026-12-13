@@ -374,16 +374,17 @@ npx tsx scripts/analytics-report.ts --json search               # rows as JSON
 
 ## 9. Owner provisioning (once, before the first staging deploy)
 
-1. **Enable Analytics Engine** on the account (dashboard → Workers & Pages → Analytics Engine).
-   The datasets are created on their first write.
-2. **Create an API token** "emunas-analytics-read" with **Account → Account Analytics → Read** only.
-3. **Create the D1 databases** and commit their ids by PR into `workers/analytics/wrangler.jsonc`
+Analytics Engine needs no setup: the datasets (`metricsDataset`, `emunas_events` and their
+`_staging` twins) are created on their first write, from the bindings in `wrangler.jsonc`.
+
+1. **Create an API token** "emunas-analytics-read" with **Account → Account Analytics → Read** only.
+2. **Create the D1 databases** and commit their ids by PR into `workers/analytics/wrangler.jsonc`
    (top-level `d1_databases` and `env.staging.d1_databases`), replacing the all-zero placeholder:
    ```sh
    npx --yes wrangler@4.156.0 d1 create emunas-analytics
    npx --yes wrangler@4.156.0 d1 create emunas-analytics-staging
    ```
-4. **Put the Worker secrets** for each environment. The token is the one from step 2:
+3. **Put the Worker secrets** for each environment. The token is the one from step 1:
    ```sh
    W="npx --yes wrangler@4.156.0"
    $W secret put CF_ACCOUNT_ID   --config workers/analytics/wrangler.jsonc
@@ -395,14 +396,14 @@ npx tsx scripts/analytics-report.ts --json search               # rows as JSON
    hand (`$W deploy --config workers/analytics/wrangler.jsonc [--env staging]`, after `npm run
    copy-assets --workspace=@emunas/analytics-worker`) or put the secrets right after the first
    workflow deploy. The rollup skips itself until they are set.
-5. **Create the Access application**: Zero Trust → Access → Applications → Self-hosted, domain
+4. **Create the Access application**: Zero Trust → Access → Applications → Self-hosted, domain
    `stats.<domain>` (the whole host), with a policy for the owner. Copy the team domain
    (`<team>.cloudflareaccess.com`) and the Application Audience (AUD) tag into `ACCESS_TEAM_DOMAIN`
    and `ACCESS_AUD` in `workers/analytics/wrangler.jsonc`, in **both** `vars` blocks, by PR.
    Staging has no route, but it needs the values too: it can use the same application's values.
-6. Merge. deploy.yml's provisioning check now passes. It fails while any analytics D1 id is a
+5. Merge. deploy.yml's provisioning check now passes. It fails while any analytics D1 id is a
    placeholder or `ACCESS_*` is empty for the target environment.
-7. Optional: put the step 2 token into `.env` as `CF_ANALYTICS_TOKEN` for `scripts/analytics-report.ts`.
+6. Optional: put the step 1 token into `.env` as `CF_ANALYTICS_TOKEN` for `scripts/analytics-report.ts`.
 
 The deploy token needs no new scopes beyond D1 edit, Workers Scripts and Workers Routes, which it
 already has.

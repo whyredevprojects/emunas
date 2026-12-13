@@ -120,7 +120,7 @@ $W secret put FEEDBACK_HASH_SALT --config workers/api/wrangler.jsonc
 $W secret put TURNSTILE_SECRET --config workers/api/wrangler.jsonc --env staging
 $W secret put FEEDBACK_HASH_SALT --config workers/api/wrangler.jsonc --env staging
 
-# Analytics (docs/sites/analytics.md §9): enable Analytics Engine in the dashboard first.
+# Analytics (docs/sites/analytics.md §9). Analytics Engine datasets create themselves on first write.
 # D1: put each printed database_id into workers/analytics/wrangler.jsonc (top level and
 # env.staging), replacing the all-zero placeholder. deploy.yml refuses to run until then.
 $W d1 create emunas-analytics
@@ -710,7 +710,6 @@ In order; each step names where it is described. Staging first, then production.
 
 **Analytics (`analytics.md` §9)**
 
-- [ ] Analytics Engine enabled on the account.
 - [ ] A separate token with **Account Analytics: Read** only.
 - [ ] D1 `emunas-analytics` and `emunas-analytics-staging` created; ids committed into
       `workers/analytics/wrangler.jsonc` by PR (both envs). `grep 00000000-0000- workers/analytics/wrangler.jsonc` prints nothing.
