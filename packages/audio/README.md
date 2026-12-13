@@ -55,6 +55,26 @@ separate applier will rewrite the tags in the bucket from `plan.json`.
 The command exits 1 on errors: a folder without an album, an empty or non-Latin title, or a stale
 override or album row.
 
+## Applying the tags
+
+`npm run tags:apply --workspace=@emunas/audio` (`scripts/tag-apply.ts`) reads `out/audio-tags/plan.json`.
+mutagen does the tagging, through `scripts/id3_tag.py` (`pip install mutagen`). The TypeScript script
+handles the bucket, with the R2 credentials from `.env`.
+
+- **Dry run (the default):** writes nothing to R2. It reads the tag block and ID3v1 tag of every
+  planned object and reports frames added, changed and dropped, and the descriptions it carries
+  over. It also downloads a sample (one file per album), tags it locally and runs every check;
+  the first few tagged copies stay in `out/audio-tags/sample/`. It writes `dry-run.json` and
+  `dry-run.md` there.
+- **`--apply [--limit N] [--only <prefix>]`:** the real run. For each object it downloads the file,
+  tags it locally and checks it. The audio between the tags must be byte-for-byte unchanged, and the
+  tags must read back exactly as planned. It then backs up the original tag blocks to
+  `tag-backup/<key>.head` / `.tail` (never overwritten). If the object changed meanwhile it skips
+  it; otherwise it uploads the file with the object's headers and checks the size. Done keys go to
+  `out/audio-tags/applied.jsonl`, so a rerun continues where the last one stopped.
+- **Restore:** a file is its `.head` backup, then the audio, then its `.tail` backup.
+- **Afterwards:** purge the media domain's cache and regenerate anything that records sizes or ETags.
+
 ## Tests
 
 `npm test`: origin validation, per-segment encoding round-trips (spaces, Hebrew, `#`, `?`, `%`,
