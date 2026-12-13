@@ -28,8 +28,33 @@ Real ingest (2026-11-15): 1,003 in-scope recordings, 1,000 playable, 3 unplayabl
 transcodes them (owner decision): `npm run transcode:wma` (scripts/transcode-wma.ts, ops-runbook §10)
 uploads an MP3 next to each and lists it in `site-policy/audio-transcoded.json`.
 
+## ID3 tag plan
+
+`npm run tags:plan --workspace=@emunas/audio` (`scripts/tag-plan.ts`, rules in `src/tag-plan.ts`)
+writes `out/audio-tags/plan.json`, `plan.tsv` and `albums.tsv` (gitignored). The plan covers the
+ID3 tags of every downloadable MP3 and its improved copy. It reads `data/derived/ingest.json` and
+the two `site-policy/audio-*.json` files, and needs no credentials. It writes nothing to R2: a
+separate applier will rewrite the tags in the bucket from `plan.json`.
+
+- Artist and album artist are `Harav Moshe Wolfson zt"l` on every file, the genre is `Speech`, and the
+  language is `yid` or `eng`. The Hebrew year goes in `TXXX:HEBREW_YEAR`.
+- Each bucket folder has one album (`FOLDER_ALBUMS`). A new folder is an error until it gets a row.
+  The Purim CD folders share one album per year, with disc numbers.
+- Tracks are numbered `n/total` in file-name order within the folder.
+- Titles are in Latin script: the English catalog title, or the file name tidied up, or, for a file
+  name with no words, the Latin catalog title plus "part i of n". `TITLE_OVERRIDES` sets titles by
+  hand: DOS short names, and one file name in Hebrew letters.
+- The comment holds the Hebrew catalog title, heading, sub-title and year. The applier keeps the
+  descriptions already in a file's COMM or `TXXX:comment` (`CARRY_OVER_FRAMES`) and drops every other
+  existing frame.
+- Duplicates (`duplicateOf`) and untranscoded `.WMA` files are left out.
+
+The command exits 1 on errors: a folder without an album, an empty or non-Latin title, or a stale
+override or album row.
+
 ## Tests
 
 `npm test`: origin validation, per-segment encoding round-trips (spaces, Hebrew, `#`, `?`, `%`,
 NFD), refused keys, playability, the table (duplicates → canonical URL, `.WMA` unplayable, broken
-chains), and the table over the real `data/derived/ingest.json`.
+chains), the table over the real `data/derived/ingest.json`, and the tag plan (rules, and invariants
+over the real ingest: no errors, every recording once, tracks 1..n per folder).
