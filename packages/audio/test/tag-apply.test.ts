@@ -67,6 +67,19 @@ describe("tag-apply helpers", () => {
     expect(plannedFrames(entry(), false).has("APIC:")).toBe(false);
   });
 
+  it("keeps publisher attribution, minus the known wrong values", () => {
+    const d = diffFrames(
+      { TCOP: ["2001-2022 Heichal Menachem"], "TPUB": ["Shlock Rock Inc"], "WPUB:http://www.chassidus.com/": ["http://www.chassidus.com/"], TMED: ["(MC/4)"] },
+      entry(),
+      false,
+      [],
+      ["TCOP", "TPUB", "WPUB"],
+      { TPUB: ["Shlock Rock Inc"] },
+    );
+    expect(d.kept.sort()).toEqual(["TCOP", "WPUB:http://www.chassidus.com/"]);
+    expect(d.dropped.sort()).toEqual(["TMED", "TPUB"]);
+  });
+
   it("samples one file per album, alternating original and improved", () => {
     const t = targetsOf({ entries: [entry(), entry({ key: "B/1.mp3", improvedKey: "fixed/sidon/B/1.mp3", frames: { ...entry().frames, TALB: "B" } })] });
     expect(sampleOf(t, 10).map((x) => x.kind)).toEqual(["original", "improved"]);
@@ -90,6 +103,7 @@ describe.runIf(haveTools)("id3_tag.py apply (mutagen)", () => {
   const src = join(dir, "in.mp3");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-ac", "1", "-b:a", "32k",
     "-metadata", "title=old", "-metadata", "artist=Shlock Rock", "-metadata", "genre=Blues", "-metadata", "comment=hand note",
+    "-metadata", "copyright=2001-2022 Heichal Menachem", "-metadata", "publisher=Shlock Rock Inc",
     "-id3v2_version", "3", "-write_id3v1", "1", src]);
   const cover = join(dir, "cover.jpg");
   writeFileSync(cover, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
@@ -99,7 +113,7 @@ describe.runIf(haveTools)("id3_tag.py apply (mutagen)", () => {
     const dst = join(dir, "out.mp3");
     const r = await helper<{ ok: boolean; errors: string[]; carried: string[]; oldFrames: Record<string, string[]> }>(
       "apply",
-      { src, dst, entry: entry(), cover: { path: cover, sha256: sha }, carryOver: ["COMM", "TXXX:comment"] },
+      { src, dst, entry: entry(), cover: { path: cover, sha256: sha }, carryOver: ["COMM", "TXXX:comment"], keep: ["TCOP", "TPUB"], keepExcept: { TPUB: ["Shlock Rock Inc"] } },
       dir,
     );
     expect(r.errors).toEqual([]);
@@ -112,7 +126,12 @@ describe.runIf(haveTools)("id3_tag.py apply (mutagen)", () => {
     expect(f.frames["TPE1"]).toEqual(['Harav Moshe Wolfson zt"l']);
     expect(f.frames["TCON"]).toEqual(["Speech"]);
     expect(f.frames["COMM::yid"]).toEqual(["כותרת\nYear 5771\nhand note"]);
-    expect(Object.keys(f.frames).sort()).toEqual(["APIC:", "COMM::yid", "TALB", "TCON", "TIT2", "TLAN", "TPE1", "TPE2", "TRCK", "TXXX:HEBREW_YEAR"]);
+    expect(Object.keys(f.frames).sort()).toEqual(["APIC:", "COMM::yid", "TALB", "TCON", "TCOP", "TIT2", "TLAN", "TPE1", "TPE2", "TRCK", "TXXX:HEBREW_YEAR"]);
+    expect(f.frames["TCOP"]).toEqual(["2001-2022 Heichal Menachem"]);
+    // Small fixed padding, not ~1% of the file.
+    const head = readFileSync(dst).subarray(0, 10);
+    const size = (head[6]! << 21) | (head[7]! << 14) | (head[8]! << 7) | head[9]!;
+    expect(size).toBeLessThan(2048 + 4 + 600);
   });
 
   it("refuses a cover that does not match the plan", async () => {

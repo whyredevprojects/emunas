@@ -9,7 +9,7 @@ writes tags, with mutagen doing the ID3 work. Run it with `python3 -I`.
 `read` takes a JSON list of paths. A path may hold only the start of an MP3 (its tag block): the
 frames are read from the ID3v2 header and nothing else.
 
-`apply` takes {"src", "dst", "entry", "cover", "carryOver"}: `entry` is one plan entry
+`apply` takes {"src", "dst", "entry", "cover", "carryOver", "keep", "keepExcept"}: `entry` is one plan entry
 (src/tag-plan.ts `TagPlanEntry`), `cover` is {path, sha256} or null. It copies src to dst, replaces
 dst's ID3v2 tag with exactly the planned frames (ID3v2.3), writes an ID3v1 tag from them, and checks
 that the audio between the tags is byte-for-byte unchanged and that reading the tags back gives the
@@ -100,8 +100,10 @@ def frames_of(tags):
 
 
 def read_tags(path):
+    # ID3v1 is not read: mutagen would turn its fields into v2 frames, and the archive's ID3v1
+    # comments hold Hebrew saved in the wrong encoding.
     try:
-        return ID3(path)
+        return ID3(path, load_v1=False)
     except ID3NoHeaderError:
         return None
 
@@ -137,7 +139,28 @@ def carried_comments(old, carry_over, planned_lines):
     return lines
 
 
-def build_tag(entry, cover_bytes, extra_lines):
+def kept_frames(old, keep, keep_except):
+    """Old frames copied unchanged (publisher attribution), minus listed wrong values."""
+    out = []
+    if old is None:
+        return out
+    for key, frame in old.items():
+        name = key.split(":")[0]
+        if name not in keep:
+            continue
+        value = getattr(frame, "url", None) or "\n".join(str(t) for t in getattr(frame, "text", []))
+        if value.strip() == "" or value in keep_except.get(name, []):
+            continue
+        out.append(frame)
+    return out
+
+
+# A fixed, small padding: mutagen's default leaves about 1% of the file size (tens of KB) free.
+def padding(_info):
+    return 1024
+
+
+def build_tag(entry, cover_bytes, extra_lines, kept):
     f = entry["frames"]
     tag = ID3()
     for name, cls in TEXT_FRAMES.items():
@@ -150,13 +173,15 @@ def build_tag(entry, cover_bytes, extra_lines):
     if lines:
         text = "\n".join(lines)
         tag.add(COMM(encoding=enc(text), lang=f["TLAN"], desc="", text=[text]))
+    for frame in kept:
+        tag.add(frame)
     if cover_bytes is not None:
         tag.add(APIC(encoding=Encoding.LATIN1, mime="image/jpeg", type=3, desc="", data=cover_bytes))
     tag.update_to_v23()
     return tag, lines
 
 
-def expected_keys(entry, has_comment, has_cover):
+def expected_keys(entry, has_comment, has_cover, kept):
     f = entry["frames"]
     keys = {n for n in TEXT_FRAMES if n in f}
     if "TXXX:HEBREW_YEAR" in f:
@@ -165,6 +190,7 @@ def expected_keys(entry, has_comment, has_cover):
         keys.add("COMM::" + f["TLAN"])
     if has_cover:
         keys.add("APIC:")
+    keys.update(f.HashKey for f in kept)
     return keys
 
 
@@ -188,9 +214,10 @@ def cmd_apply(job):
         return {"ok": False, "errors": ["source is not a readable MP3: %r" % e]}
 
     extra = carried_comments(old, job.get("carryOver", []), list(entry["frames"]["COMM"]))
+    kept = kept_frames(old, job.get("keep", []), job.get("keepExcept", {}))
     shutil.copyfile(src, dst)
-    tag, lines = build_tag(entry, cover_bytes, extra)
-    tag.save(dst, v1=2, v2_version=3)
+    tag, lines = build_tag(entry, cover_bytes, extra, kept)
+    tag.save(dst, v1=2, v2_version=3, padding=padding)
 
     # ---- check what was written
     after_sha, after_head, after_tail = audio_sha(dst)
@@ -208,7 +235,7 @@ def cmd_apply(job):
         errors.append("ID3v1 genre is %d, not 101 (Speech)" % v1[127])
     back = ID3(dst)
     got = set(back.keys())
-    want = expected_keys(entry, bool(lines), cover_bytes is not None)
+    want = expected_keys(entry, bool(lines), cover_bytes is not None, kept)
     if got != want:
         errors.append("frames %s, expected %s" % (sorted(got), sorted(want)))
     f = entry["frames"]
@@ -236,6 +263,7 @@ def cmd_apply(job):
         "newTagBytes": after_head,
         "oldFrames": old_frames,
         "carried": extra,
+        "kept": sorted(f.HashKey for f in kept),
         "durationSec": round(before_len, 3),
     }
 

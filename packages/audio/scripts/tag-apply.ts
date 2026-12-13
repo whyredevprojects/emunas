@@ -97,12 +97,21 @@ export interface FrameDiff {
   readonly added: string[];
   readonly changed: string[];
   readonly dropped: string[];
+  /** Old frames copied unchanged (publisher attribution). */
+  readonly kept: string[];
   /** Old COMM / TXXX:comment texts that the new COMM keeps. */
   readonly carried: string[];
 }
 
 /** What tagging `entry` does to a file whose current frames are `old` ({key: texts}, from id3_tag.py read). */
-export function diffFrames(old: Readonly<Record<string, readonly string[]>>, entry: TagPlanEntry, hasCover: boolean, carryOver: readonly string[]): FrameDiff {
+export function diffFrames(
+  old: Readonly<Record<string, readonly string[]>>,
+  entry: TagPlanEntry,
+  hasCover: boolean,
+  carryOver: readonly string[],
+  keep: readonly string[] = [],
+  keepExcept: Readonly<Record<string, readonly string[]>> = {},
+): FrameDiff {
   const want = plannedFrames(entry, hasCover);
   const added: string[] = [];
   const changed: string[] = [];
@@ -112,7 +121,14 @@ export function diffFrames(old: Readonly<Record<string, readonly string[]>>, ent
     if (!o) added.push(k);
     else if (k === "APIC:" ? true : o.join("\n") !== v) changed.push(k);
   }
-  for (const k of Object.keys(old)) if (!want.has(k)) dropped.push(k);
+  const kept: string[] = [];
+  for (const [k, texts] of Object.entries(old)) {
+    if (want.has(k)) continue;
+    const name = k.split(":")[0]!;
+    const value = name.startsWith("W") && k.includes(":") ? k.slice(k.indexOf(":") + 1) : texts.join("\n");
+    if (keep.includes(name) && value.trim() !== "" && !(keepExcept[name] ?? []).includes(value)) kept.push(k);
+    else dropped.push(k);
+  }
   const carried: string[] = [];
   const planned = new Set(entry.frames.COMM);
   for (const [k, texts] of Object.entries(old)) {
@@ -125,7 +141,7 @@ export function diffFrames(old: Readonly<Record<string, readonly string[]>>, ent
       if (s && !planned.has(s) && !carried.includes(s)) carried.push(s);
     }
   }
-  return { added, changed, dropped, carried };
+  return { added, changed, dropped, kept, carried };
 }
 
 // ---------------------------------------------------------------- bucket and helper
@@ -183,6 +199,7 @@ interface ApplyResult {
   newTagBytes?: number;
   oldFrames?: Record<string, string[]>;
   carried?: string[];
+  kept?: string[];
   durationSec?: number;
 }
 
@@ -271,10 +288,10 @@ async function dryRun(opts: { sample: number; keep: number; concurrency: number 
     );
 
     const read = await helper<Record<string, ReadResult>>("read", [...headPaths.values()], work);
-    const tally = new Map<string, { added: number; changed: number; dropped: number }>();
-    const bump = (k: string, field: "added" | "changed" | "dropped") => {
+    const tally = new Map<string, { added: number; changed: number; dropped: number; kept: number }>();
+    const bump = (k: string, field: "added" | "changed" | "dropped" | "kept") => {
       const name = k.startsWith("PRIV:") ? "PRIV:*" : k.startsWith("COMM:") ? "COMM" : k;
-      const t = tally.get(name) ?? { added: 0, changed: 0, dropped: 0 };
+      const t = tally.get(name) ?? { added: 0, changed: 0, dropped: 0, kept: 0 };
       t[field]++;
       tally.set(name, t);
     };
@@ -292,10 +309,11 @@ async function dryRun(opts: { sample: number; keep: number; concurrency: number 
       }
       const v = r.version ?? "none";
       versions.set(v, (versions.get(v) ?? 0) + 1);
-      const d = diffFrames(r.frames ?? {}, t.entry, hasCover, plan.carryOver);
+      const d = diffFrames(r.frames ?? {}, t.entry, hasCover, plan.carryOver, plan.keep, plan.keepExcept);
       d.added.forEach((k) => bump(k, "added"));
       d.changed.forEach((k) => bump(k, "changed"));
       d.dropped.forEach((k) => bump(k, "dropped"));
+      d.kept.forEach((k) => bump(k, "kept"));
       if (d.carried.length > 0) carriedAll.push({ key: t.key, carried: d.carried });
       if (d.added.length + d.changed.length + d.dropped.length === 0) unchanged++;
     }
@@ -317,10 +335,10 @@ async function dryRun(opts: { sample: number; keep: number; concurrency: number 
       const keep = i < opts.keep;
       const name = `${String(i + 1).padStart(2, "0")} ${t.kind} - ${t.key.slice(t.key.lastIndexOf("/") + 1)}`;
       const dst = keep ? join(keepDir, name) : join(work, `s${i}.tagged.mp3`);
-      const r = await helper<ApplyResult>("apply", { src, dst, entry: t.entry, cover: coverJob(plan), carryOver: plan.carryOver }, work);
+      const r = await helper<ApplyResult>("apply", { src, dst, entry: t.entry, cover: coverJob(plan), carryOver: plan.carryOver, keep: plan.keep, keepExcept: plan.keepExcept }, work);
       rmSync(src, { force: true });
       if (!keep) rmSync(dst, { force: true });
-      return { key: t.key, kind: t.kind, bytes: bytes.length, kept: keep ? dst : null, ...r };
+      return { key: t.key, kind: t.kind, bytes: bytes.length, keptCopy: keep ? dst : null, ...r };
     });
 
     const totalBytes = targets.reduce((a, t) => a + (sizes.get(t.key) ?? 0), 0);
@@ -359,9 +377,9 @@ type DryRunReport = {
   id3v2Versions: Record<string, number>;
   withId3v1: number;
   alreadyAsPlanned: number;
-  frames: Record<string, { added: number; changed: number; dropped: number }>;
+  frames: Record<string, { added: number; changed: number; dropped: number; kept: number }>;
   carried: { key: string; carried: string[] }[];
-  sample: { key: string; kind: string; ok: boolean; errors: string[]; kept: string | null; carried?: string[]; oldTagBytes?: number; newTagBytes?: number }[];
+  sample: { key: string; kind: string; ok: boolean; errors: string[]; keptCopy: string | null; kept?: string[]; carried?: string[]; oldTagBytes?: number; newTagBytes?: number }[];
 };
 
 export function dryRunMarkdown(r: DryRunReport): string {
@@ -373,14 +391,14 @@ export function dryRunMarkdown(r: DryRunReport): string {
   L.push(`- ID3v2 versions now: ${Object.entries(r.id3v2Versions).map(([k, v]) => `${k}: ${v}`).join(", ")}; with an ID3v1 tag: ${r.withId3v1}`);
   L.push(`- Already exactly as planned: ${r.alreadyAsPlanned}`);
   L.push(`- Files with descriptions carried over into the comment: ${r.carried.length}`, ``);
-  L.push(`| Frame | Added | Changed | Dropped |`, `|---|---:|---:|---:|`);
-  for (const [k, v] of Object.entries(r.frames)) L.push(`| ${k} | ${v.added} | ${v.changed} | ${v.dropped} |`);
+  L.push(`| Frame | Added | Changed | Dropped | Kept |`, `|---|---:|---:|---:|---:|`);
+  for (const [k, v] of Object.entries(r.frames)) L.push(`| ${k} | ${v.added} | ${v.changed} | ${v.dropped} | ${v.kept} |`);
   L.push(``, `## Sample: full download, tag and check (${r.sample.filter((s) => s.ok).length}/${r.sample.length} passed)`, ``);
   for (const s of r.sample) {
     const status = s.ok ? "ok" : `FAILED: ${s.errors.join("; ")}`;
-    L.push(`- ${s.kind}: ${s.key} — ${status}; tag ${s.oldTagBytes ?? "?"} → ${s.newTagBytes ?? "?"} bytes${s.carried?.length ? `; carried: ${s.carried.join(" | ").slice(0, 100)}` : ""}`);
+    L.push(`- ${s.kind}: ${s.key} — ${status}; tag ${s.oldTagBytes ?? "?"} → ${s.newTagBytes ?? "?"} bytes${s.carried?.length ? `; carried: ${s.carried.join(" | ").slice(0, 100)}` : ""}${s.kept?.length ? `; kept: ${s.kept.join(", ")}` : ""}`);
   }
-  const kept = r.sample.filter((s) => s.kept);
+  const kept = r.sample.filter((s) => s.keptCopy);
   if (kept.length > 0) L.push(``, `Tagged copies to try on a player: ${kept.length} files in out/audio-tags/sample/`);
   return L.join("\n") + "\n";
 }
@@ -436,7 +454,7 @@ async function applyAll(opts: { limit: number; only: string | null; concurrency:
           const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: t.key, IfMatch: head.ETag }));
           const bytes = await res.Body!.transformToByteArray();
           writeFileSync(src, bytes);
-          const r = await helper<ApplyResult>("apply", { src, dst, entry: t.entry, cover: coverJob(plan), carryOver: plan.carryOver }, work);
+          const r = await helper<ApplyResult>("apply", { src, dst, entry: t.entry, cover: coverJob(plan), carryOver: plan.carryOver, keep: plan.keep, keepExcept: plan.keepExcept }, work);
           if (!r.ok) throw new Error(r.errors.join("; "));
 
           // Back up the original tag blocks once; a rerun never overwrites the first backup.

@@ -20,6 +20,7 @@
  *   appends any description already in the file's COMM or TXXX:comment (`CARRY_OVER_FRAMES`).
  * - APIC front cover: `assets/cover.jpg` (`PlannedCover`), the same picture in every file.
  * - ID3v1: rewritten from the above (Latin-1, 30-character fields, genre 101 = Speech).
+ * - Kept from the old tag: the publisher's attribution (`KEEP_FRAMES`), except known wrong values.
  * Every other frame is dropped: the Windows Media Player lookup data (PRIV:WM/*, wrong TPE2/TCOM),
  * "Blues", Hebrew-year TYER/TDRC, and old artist spellings.
  *
@@ -32,7 +33,7 @@ import { cleanedKey } from "./cleaned.ts";
 import { servedKey } from "./playable.ts";
 
 /** Bump when the rules change for the same input. */
-export const TAG_PLAN_VERSION = 2;
+export const TAG_PLAN_VERSION = 3;
 
 export const ARTIST = 'Harav Moshe Wolfson zt"l';
 export const GENRE = "Speech";
@@ -40,6 +41,16 @@ export const GENRE = "Speech";
 export const ID3V1_GENRE_SPEECH = 101;
 /** Frames whose existing text the applier keeps, as extra COMM lines (hand-written descriptions). */
 export const CARRY_OVER_FRAMES = ["COMM", "TXXX:comment"] as const;
+/**
+ * Frames the applier copies unchanged from the old tag: the publisher's attribution on the
+ * recordings that came with one (Heichal Menachem: copyright, publisher, its web pages and catalog
+ * numbers in TIT3). Not copied when the value is in `KEEP_EXCEPT`: those are wrong values from Windows
+ * Media Player's music lookup.
+ */
+export const KEEP_FRAMES = ["TCOP", "TPUB", "WPUB", "WOAF", "TIT3"] as const;
+export const KEEP_EXCEPT: Readonly<Record<string, readonly string[]>> = {
+  TPUB: ["Shlock Rock Inc", "Mama Doni Productions"],
+};
 
 const ID3_LANG: Readonly<Record<Lang, string>> = { yi: "yid", en: "eng" };
 
@@ -205,6 +216,9 @@ export const MAX_COVER_BYTES = 32 * 1024;
 export interface TagPlan {
   readonly version: number;
   readonly carryOver: readonly string[];
+  /** Frames copied unchanged from the old tag, unless their value is listed in `keepExcept`. */
+  readonly keep: readonly string[];
+  readonly keepExcept: Readonly<Record<string, readonly string[]>>;
   /** Embedded in every entry; null → no picture (and the applier removes any). */
   readonly cover: PlannedCover | null;
   readonly entries: readonly TagPlanEntry[];
@@ -358,7 +372,7 @@ export function buildTagPlan(input: TagPlanInput): TagPlan {
     cover = { path, mime: "image/jpeg", pictureType: 3, bytes: input.cover.bytes, sha256: input.cover.sha256 };
   }
 
-  return { version: TAG_PLAN_VERSION, carryOver: [...CARRY_OVER_FRAMES], cover, entries, errors, warnings };
+  return { version: TAG_PLAN_VERSION, carryOver: [...CARRY_OVER_FRAMES], keep: [...KEEP_FRAMES], keepExcept: KEEP_EXCEPT, cover, entries, errors, warnings };
 }
 
 function entryOf(
