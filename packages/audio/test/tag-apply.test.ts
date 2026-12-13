@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TagPlanEntry } from "../src/tag-plan.ts";
 import { assertTaggableKey, diffFrames, helper, id3v2Size, plannedFrames, sampleOf, targetsOf } from "../scripts/tag-apply.ts";
 
@@ -112,16 +112,23 @@ const haveTools = (() => {
 })();
 
 describe.runIf(haveTools)("id3_tag.py apply (mutagen)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "tag-rt-"));
+  // Setup runs in beforeAll: vitest runs a describe body while collecting, even when it is skipped.
+  let dir = "";
+  let src = "";
+  let cover = "";
+  let sha = "";
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "tag-rt-"));
+    src = join(dir, "in.mp3");
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-ac", "1", "-b:a", "32k",
+      "-metadata", "title=old", "-metadata", "artist=Shlock Rock", "-metadata", "genre=Blues", "-metadata", "comment=hand note",
+      "-metadata", "copyright=2001-2022 Heichal Menachem", "-metadata", "publisher=Shlock Rock Inc",
+      "-id3v2_version", "3", "-write_id3v1", "1", src]);
+    cover = join(dir, "cover.jpg");
+    writeFileSync(cover, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    sha = createHash("sha256").update(readFileSync(cover)).digest("hex");
+  });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
-  const src = join(dir, "in.mp3");
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-ac", "1", "-b:a", "32k",
-    "-metadata", "title=old", "-metadata", "artist=Shlock Rock", "-metadata", "genre=Blues", "-metadata", "comment=hand note",
-    "-metadata", "copyright=2001-2022 Heichal Menachem", "-metadata", "publisher=Shlock Rock Inc",
-    "-id3v2_version", "3", "-write_id3v1", "1", src]);
-  const cover = join(dir, "cover.jpg");
-  writeFileSync(cover, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
-  const sha = createHash("sha256").update(readFileSync(cover)).digest("hex");
 
   it("writes exactly the planned frames, keeps the audio bytes, carries the hand-written comment", async () => {
     const dst = join(dir, "out.mp3");
