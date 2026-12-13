@@ -10,7 +10,7 @@
 #
 # Usage: tools/downloader/publish.sh [rid ...]   (default: all five)
 # DOWNLOADER_VERSION=1.2.3 sets the program's version (the release workflow passes the tag's).
-# Needs the .NET 8 SDK and zip. Runs from any directory. No code-signing certificate is used (see
+# Needs the .NET 10 SDK and zip. Runs from any directory. No code-signing certificate is used (see
 # README.md); on a Mac the Mac files get the ad-hoc signature macOS requires, elsewhere a warning.
 set -euo pipefail
 

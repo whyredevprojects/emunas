@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Emunas.Downloader;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace Emunas.Downloader;
 /// </summary>
 public static class SafePath
 {
-    private static readonly char[] Forbidden = ['<', '>', ':', '"', '\\', '|', '?', '*'];
+    private static readonly SearchValues<char> Forbidden = SearchValues.Create("<>:\"\\|?*");
 
     /// <summary>Why a manifest path is unsafe, or null when it is fine.</summary>
     public static string? Problem(string? relative)
@@ -17,7 +19,7 @@ public static class SafePath
         {
             if (segment.Length == 0) return "empty segment";
             if (segment is "." or "..") return "relative segment";
-            if (segment.IndexOfAny(Forbidden) >= 0 || segment.Any(char.IsControl)) return "forbidden character";
+            if (segment.AsSpan().ContainsAny(Forbidden) || segment.Any(char.IsControl)) return "forbidden character";
             if (segment.EndsWith('.') || segment.EndsWith(' ') || segment.StartsWith(' ')) return "leading or trailing dot or space";
             if (segment.Length > 255) return "segment too long";
         }
