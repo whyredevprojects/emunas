@@ -73,7 +73,7 @@ Exit code 0 when everything is complete, 1 when something failed, 2 for bad opti
 
 ## For developers
 
-The program is a .NET 8 console app (`src/`, C#, nullable, warnings as errors) with Spectre.Console
+The program is a .NET 10 (LTS) console app (`src/`, C#, nullable, warnings as errors) with Spectre.Console
 for the screens; tests in `tests/` (xunit).
 
 Everything it downloads comes from one manifest, `https://media.emunas.com/downloads/manifest.json`,
@@ -105,7 +105,8 @@ dotnet test tests
 dotnet run --project src -- --manifest ../../out/downloads/manifest.json --dest /tmp/shiurim --yes
 ```
 
-The .NET 8 SDK: `apt-get install -y dotnet-sdk-8.0` on Ubuntu, or from dotnet.microsoft.com.
+The .NET 10 SDK (`global.json` pins the 10.0 feature band, which CI installs too): `apt-get install -y dotnet-sdk-10.0`
+on Ubuntu, or from dotnet.microsoft.com.
 
 ### Publishing
 
