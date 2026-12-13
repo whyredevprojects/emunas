@@ -145,6 +145,18 @@ export function trackNumber(trck: string): string {
   return n.padStart(width, "0");
 }
 
+/**
+ * The title without a leading number that only repeats the track number ("15 Bris Milah" on track
+ * 15 → "Bris Milah"), so the file name does not read "15 - 15 Bris Milah". A number that says
+ * something else ("04-01-3 Oir Hachaim" on track 8) stays.
+ */
+export function titleForFileName(title: string, trck: string): string {
+  const m = /^(\d+)[\s._-]+(?=\S)/.exec(title);
+  if (!m || Number(m[1]) !== Number(trck.split("/")[0])) return title;
+  const rest = title.slice(m[0].length);
+  return /^\d/.test(rest) || !/\p{L}{2,}/u.test(rest) ? title : rest;
+}
+
 /** The file name: `<disc->NN - <title><.ext>`, sanitized and at most `max` characters. */
 export function fileNameFor(entry: Pick<TagPlanEntry, "key" | "frames">, max: number): string {
   const ext = (/\.[A-Za-z0-9]{1,5}$/.exec(entry.key)?.[0] ?? ".mp3").toLowerCase();
@@ -152,7 +164,7 @@ export function fileNameFor(entry: Pick<TagPlanEntry, "key" | "frames">, max: nu
   const prefix = `${disc}${trackNumber(entry.frames.TRCK)} - `;
   const room = Math.min(max, MAX_SEGMENT) - prefix.length - ext.length;
   if (room < 8) throw new Error(`No room for a title in ${max} characters: ${entry.key}`);
-  return `${prefix}${sanitizeSegment(entry.frames.TIT2, room)}${ext}`;
+  return `${prefix}${sanitizeSegment(titleForFileName(entry.frames.TIT2, entry.frames.TRCK), room)}${ext}`;
 }
 
 /** The longest top folder name, so both versions get the same file names. */

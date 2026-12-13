@@ -5,6 +5,7 @@ import {
   buildManifest,
   collectionOf,
   fileNameFor,
+  titleForFileName,
   md5FromEtag,
   sanitizeSegment,
   trackNumber,
@@ -213,5 +214,18 @@ describe("HEAD", () => {
     });
     expect(out).toEqual([2, 4, 6, 8, 10]);
     expect(peak).toBe(2);
+  });
+});
+
+describe("titleForFileName", () => {
+  it("drops a leading number that repeats the track", () => {
+    expect(titleForFileName("15 Bris Milah (Chanukah)", "15/62")).toBe("Bris Milah (Chanukah)");
+    expect(titleForFileName("01 Bar Mitzva Vaera", "1/8")).toBe("Bar Mitzva Vaera");
+  });
+  it("keeps numbers that say something else", () => {
+    expect(titleForFileName("04-01-3 Oir Hachaim", "8/20")).toBe("04-01-3 Oir Hachaim");
+    expect(titleForFileName("06-02 Mishpatim", "6/29")).toBe("06-02 Mishpatim");
+    expect(titleForFileName("12 Tanya", "13/46")).toBe("12 Tanya");
+    expect(titleForFileName("5 5771", "5/9")).toBe("5 5771");
   });
 });
