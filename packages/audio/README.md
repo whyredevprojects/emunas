@@ -55,9 +55,42 @@ separate applier will rewrite the tags in the bucket from `plan.json`.
 The command exits 1 on errors: a folder without an album, an empty or non-Latin title, or a stale
 override or album row.
 
+## Download manifest
+
+`npm run downloads:manifest --workspace=@emunas/audio` (`scripts/download-manifest.ts`, rules in
+`src/download-manifest.ts`) reads `out/audio-tags/plan.json` (run `tags:plan` first) and writes
+`out/downloads/manifest.json` (gitignored). The downloader in `tools/downloader` reads it from
+`https://media.emunas.com/downloads/manifest.json`; everything it shows and fetches comes from there,
+so new recordings need only a new manifest, not a new program.
+
+- `schemaVersion` (1): bump it when an older downloader could not read the new format.
+- `collections` (`yiddish`, `english`, `purim`, by bucket key prefix, with a display name and
+  language) and `versions` (`original`, and `improved` = `Improved by AI`, the `fixed/sidon/` copy).
+- `files[]`: `url` (each key segment percent-encoded, as `mediaUrl`), `size`, `md5` (or null),
+  `collection`, `version` and `path`, the local path relative to the download folder:
+  `Original/Yiddish Shiurim/Parsha 1 - Bereishis (Yiddish)/01 - 01-01 Breishis.mp3`. The file name is
+  the zero-padded track (with the disc for multi-disc albums: `2-01 - …`) and the Latin title.
+  Paths are safe on Windows, macOS and FAT32 (no `<>:"/\|?*` or control characters, no trailing dots
+  or spaces, no reserved names such as `CON`, segments of at most 100 characters) and at most 160
+  characters, so they stay under 260 inside `C:\Users\<name>\Documents\Shiurim - Harav Moshe Wolfson\`.
+  Both versions get the same file names. Two files with the same path (ignoring case) are an error.
+- `size` and `md5` come from one HEAD per object on the public media host (no credentials; ~2,300
+  billed class B requests per run). An R2 ETag is the object's MD5 only for single-part uploads;
+  multipart objects (`<hex>-<parts>`) get `md5: null` and the downloader checks their size only.
+  `--hash-multipart` GETs those objects instead and computes the MD5 (one request each, every byte
+  read).
+
+**Regenerate the manifest whenever the bucket's files change.** Rewriting the ID3 tags (the tag
+applier) changes the size and ETag of every file. A manifest made before that would make the
+downloader reject every new file (wrong size) or keep stale ones. So after the tags are applied, or
+after any upload, run `tags:plan`, then `downloads:manifest`, check the totals it prints, and upload
+`out/downloads/manifest.json` to `downloads/manifest.json` in the bucket by hand (content type
+`application/json`). The script never uploads it.
+
 ## Tests
 
 `npm test`: origin validation, per-segment encoding round-trips (spaces, Hebrew, `#`, `?`, `%`,
 NFD), refused keys, playability, the table (duplicates → canonical URL, `.WMA` unplayable, broken
-chains), the table over the real `data/derived/ingest.json`, and the tag plan (rules, and invariants
+chains), the table over the real `data/derived/ingest.json`, the download manifest (path
+sanitization, file names, paths and URLs, HEAD parsing), and the tag plan (rules, and invariants
 over the real ingest: no errors, every recording once, tracks 1..n per folder).
