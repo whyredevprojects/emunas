@@ -12,8 +12,7 @@
 //   React 18 that npm nests under @counterscale/server, so its hoisted Radix UI renders with the
 //   same React as its server build (the repo root has Analyze's React 19); copy-assets checks it.
 // Secrets (wrangler secret put, per env): CF_ACCOUNT_ID, CF_BEARER_TOKEN (Account Analytics: Read).
-// D1: database_id values are placeholders until `wrangler d1 create emunas-analytics` (and
-// emunas-analytics-staging) has been run (ops-runbook).
+// D1: emunas-analytics (prod) and emunas-analytics-staging, created with `wrangler d1 create`.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "emunas-analytics",
@@ -35,7 +34,7 @@
     {
       "binding": "DB",
       "database_name": "emunas-analytics",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "31a51810-4f43-4212-8b29-c288ef557eae",
       "migrations_dir": "migrations"
     }
   ],
@@ -72,7 +71,7 @@
         {
           "binding": "DB",
           "database_name": "emunas-analytics-staging",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "36a6a061-d07e-413c-9450-70c173fc0c6b",
           "migrations_dir": "migrations"
         }
       ],
