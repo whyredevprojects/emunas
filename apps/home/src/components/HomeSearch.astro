@@ -21,6 +21,6 @@ const action = currentSiteEnv().hosts.quiet + quietPaths().search(lang);
 ---
 <form class="search" role="search" method="get" action={action} data-outbound-form>
   <label class="vh" for="home-q">{t("search.label")}</label>
-  <input id="home-q" type="search" name="q" placeholder={t("search.label")} autocomplete="off" enterkeyhint="search" required />
+  <input id="home-q" type="search" name="q" placeholder={t("search.label")} dir="auto" autocomplete="off" spellcheck="false" maxlength="256" enterkeyhint="search" required />
   <button type="submit">{t("search.button")}</button>
 </form>

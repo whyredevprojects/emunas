@@ -23,5 +23,5 @@ const title = file.kind === "article" ? (ARTICLE_INFO[file.path]?.headline ?? fi
 <li class="doc-card">
   <Cover lang={lang} file={file} />
   <a class="title" href={file.path} {...en}>{title}</a>
-  <p class="meta"><span>{t(file.kind === "article" ? "doc.article" : "doc.essay")}</span>{en.lang && <span>{t("note.inEnglish")}</span>}<span>{t("doc.pdf")}</span><span>{formatSize(file.sizeBytes)}</span></p>
+  <p class="meta"><span>{t(file.kind === "article" ? "doc.article" : "doc.essay")}</span>{en.lang && <span>{t("note.inEnglish")}</span>}<span>{t("doc.pdf")}</span><span><bdi dir="ltr">{formatSize(file.sizeBytes)}</bdi></span></p>
 </li>

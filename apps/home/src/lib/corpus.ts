@@ -1,7 +1,8 @@
 /**
  * Build-time reader for "This week" on the home page. Reads only the public corpus contract in
- * `.corpus/` (the output of `npm run corpus:build`): build.json, index.json, occasions.json and
- * audio-table.json. Never `data/`, never anything transcript-derived.
+ * `.corpus/` (the output of `npm run corpus:build`): index.json, occasions.json, audio-table.json,
+ * and `shiurim/<id>.json` of a picked shiur with several recordings, for its first recording's
+ * length. Never `data/`, never anything transcript-derived.
  *
  * Imported from `.astro` frontmatter only (runs in Node during `astro build`); nothing here
  * reaches a browser.
@@ -13,14 +14,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { OccasionsFile } from "@emunas/corpus/aggregate";
-import type { AudioTable, BuildInfo, CorpusIndex } from "@emunas/corpus/public";
+import type { AudioTable, CorpusIndex, PublicShiur } from "@emunas/corpus/public";
 
 export interface HomeCorpus {
   readonly dir: string;
-  readonly build: BuildInfo;
   readonly index: CorpusIndex;
   readonly occasions: OccasionsFile;
   readonly audio: AudioTable;
+  /** Seconds of a shiur's first recording, or null when unknown. */
+  readonly firstPartSeconds: (id: string) => number | null;
 }
 
 export const CORPUS_DIR_ENV = "EMUNAS_CORPUS_DIR";
@@ -62,12 +64,19 @@ export function loadHomeCorpus(dir?: string): HomeCorpus {
   }
   const hit = cache.get(where);
   if (hit) return hit;
+  const parts = new Map<string, number | null>();
   const corpus: HomeCorpus = {
     dir: where,
-    build: readJson<BuildInfo>(where, "build.json"),
     index: readJson<CorpusIndex>(where, "index.json"),
     occasions: readJson<OccasionsFile>(where, "occasions.json"),
     audio: readJson<AudioTable>(where, "audio-table.json"),
+    firstPartSeconds: (id) => {
+      if (!parts.has(id)) {
+        const first = readJson<Pick<PublicShiur, "recordings">>(where, join("shiurim", `${id}.json`)).recordings[0];
+        parts.set(id, first && first.duration > 0 ? first.duration : null);
+      }
+      return parts.get(id) ?? null;
+    },
   };
   cache.set(where, corpus);
   return corpus;

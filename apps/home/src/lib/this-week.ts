@@ -1,26 +1,30 @@
 /**
- * "This week" on the home page: for the visitor's day, the parsha of the week and the zman now or
- * next that have shiurim, each with one or two shiurim to play right there. The occasions of a day,
- * the build day and the window of days the page carries come from `@emunas/calendar/week`, the
- * same rule as the Library's "This week" (its catalog/model.ts); this module only picks the
+ * "This week" on the home page: for the visitor's day, the parsha of the week and the zman in
+ * progress or coming soon, with shiurim to play right there, at most three cards. The occasions of
+ * a day, the build day and the window of days the page carries come from `@emunas/calendar/week`,
+ * the same rule as the Library's "This week" (its catalog/model.ts); this module only picks the
  * shiurim and what a card shows.
  *
- * Which shiurim: the shiurim are spoken in Yiddish or English (`AudioLang`). A page shows the
- * shiurim spoken in its own language, when there are any, and Yiddish ones: the English page one
- * English and one Yiddish shiur per occasion, the Yiddish and Hebrew pages one Yiddish shiur. Within
- * a language the pick is stable between builds: a shiur with notes and a one-line summary first,
- * then the latest year, then the id. Only a shiur whose first recording plays from the media host.
+ * Which shiurim: the shiurim are spoken in Yiddish or English (`AudioLang`). The parsha gets one
+ * card per spoken language the page plays (`shiurLangsFor`): the English page one English and one
+ * Yiddish shiur, the Yiddish and Hebrew pages one Yiddish shiur. The zman now or soon gets one card,
+ * in the first of those languages that has one. A zman that is only the next one after a gap
+ * (weeks away) gets no card: it is a link line under the cards (`NextZman`, carried as the day's
+ * "season" so the visitor-day swap moves it too). Within a language the pick is stable between
+ * builds: a shiur with notes and a one-line summary first, then the latest year, then the id. Only
+ * a shiur whose first recording plays from the media host.
  *
  * Reads only the public corpus contract (lib/corpus.ts). Pure: no I/O, so the tests run it as is.
  */
 import { calendar as defaultCalendar, type Calendar } from "@emunas/calendar";
 import {
   hebrewDateLabel,
-  hebrewDayParts,
+  occasionLabel,
   parshaBlockKey,
   weekOccasions,
   weekWindow,
   zmanBlockKey,
+  zmanStartDay,
   type HebrewDayParts,
   type WeekBlockKey,
   type WeekWhen,
@@ -38,8 +42,6 @@ export function shiurLangsFor(lang: UiLang): readonly AudioLang[] {
   return [...new Set<AudioLang>([...own, "yi"])];
 }
 
-/** How many occasions a day shows: the parsha and the zman now or next (two zmanim without a parsha). */
-export const WEEK_OCCASIONS = 2;
 
 export interface WeekCard {
   readonly id: string;
@@ -50,8 +52,8 @@ export interface WeekCard {
   readonly titleAttrs: { readonly lang: UiLang; readonly dir: "ltr" | "rtl" };
   /** The one-line summary in the page language, else its fallback (with the language shown). */
   readonly oneLiner: PickedText | null;
-  /** Seconds, all parts together. */
-  readonly duration: number;
+  /** Seconds of what the card plays: the first recording (all of the shiur when it has one). */
+  readonly duration: number | null;
   /** Number of recordings; the card plays the first. */
   readonly parts: number;
   readonly recordingId: string;
@@ -68,11 +70,19 @@ export interface WeekBlock {
   readonly label: string;
   /** The occasion in the Library's calendar. */
   readonly href: string;
-  readonly when: WeekWhen;
-  /** A zman that has not begun yet: the Hebrew day it begins, and whether it is one day long. */
+  readonly when: Exclude<WeekWhen, "next">;
+  /** A zman that has not begun yet: the Hebrew day it begins (unless its name says it), and whether it is one day long. */
   readonly startDay: HebrewDayParts | null;
   readonly oneDay: boolean;
   readonly cards: readonly WeekCard[];
+}
+
+/** The next zman after a gap: a link to it in the Library, not a card. */
+export interface NextZman {
+  readonly key: string;
+  readonly label: string;
+  readonly href: string;
+  readonly startDay: HebrewDayParts | null;
 }
 
 export interface HomeWeekDay {
@@ -80,7 +90,7 @@ export interface HomeWeekDay {
   readonly hebrewDate: string | null;
 }
 
-export type HomeWeek = WeekWindow<HomeWeekDay, WeekBlock, never>;
+export type HomeWeek = WeekWindow<HomeWeekDay, WeekBlock, NextZman>;
 
 const isFull = (r: IndexRow) => r.status === "full" && r.oneLiner !== null;
 const latest = (r: IndexRow) => (r.years.length > 0 ? Math.max(...r.years) : -Infinity);
@@ -102,7 +112,7 @@ function card(row: IndexRow, corpus: HomeCorpus, lang: UiLang, hosts: Hosts): We
     title: row.catalog.titleOriginal,
     titleAttrs: { lang: tl, dir },
     oneLiner: picked && picked.text.trim() !== "" ? picked : null,
-    duration: row.duration,
+    duration: row.recordingIds.length === 1 ? row.duration : corpus.firstPartSeconds(row.id),
     parts: row.recordingIds.length,
     recordingId,
     audioUrl: audio.url,
@@ -111,11 +121,17 @@ function card(row: IndexRow, corpus: HomeCorpus, lang: UiLang, hosts: Hosts): We
   };
 }
 
-/** One card per spoken language of the page, for the shiurim of one occasion. */
-export function pickCards(refs: readonly OccasionShiurRef[], corpus: HomeCorpus, lang: UiLang, hosts: Hosts): WeekCard[] {
+/** One card per spoken language in `langs` (by default those of the page), for the shiurim of one occasion. */
+export function pickCards(
+  refs: readonly OccasionShiurRef[],
+  corpus: HomeCorpus,
+  lang: UiLang,
+  hosts: Hosts,
+  langs: readonly AudioLang[] = shiurLangsFor(lang),
+): WeekCard[] {
   const rows = new Map(corpus.index.shiurim.map((r) => [r.id, r]));
   const out: WeekCard[] = [];
-  for (const l of shiurLangsFor(lang)) {
+  for (const l of langs) {
     const candidates = refs
       .filter((r) => r.lang === l)
       .map((r) => rows.get(r.id))
@@ -132,9 +148,17 @@ export function pickCards(refs: readonly OccasionShiurRef[], corpus: HomeCorpus,
   return out;
 }
 
-/** The blocks of one day, by key: the parsha, then the zman now or next (at most {@link WEEK_OCCASIONS}). */
-export function homeWeekDay(corpus: HomeCorpus, lang: UiLang, date: string, hosts: Hosts, cal: Calendar = defaultCalendar): [WeekBlockKey, WeekBlock][] {
+export interface HomeWeekDayParts {
+  /** The parsha (a card per language), then the zman now or soon (one card). */
+  readonly blocks: [WeekBlockKey, WeekBlock][];
+  /** The next zman after a gap, as a link line; only when no zman is now or soon. */
+  readonly next: [WeekBlockKey, NextZman][];
+}
+
+/** What one day shows (see the module comment). */
+export function homeWeekDay(corpus: HomeCorpus, lang: UiLang, date: string, hosts: Hosts, cal: Calendar = defaultCalendar): HomeWeekDayParts {
   const week = weekOccasions(corpus.occasions, date, cal);
+  const langs = shiurLangsFor(lang);
   const blocks: [WeekBlockKey, WeekBlock][] = [];
   if (week.parsha) {
     const p = week.parsha.occasion;
@@ -142,37 +166,33 @@ export function homeWeekDay(corpus: HomeCorpus, lang: UiLang, date: string, host
     if (cards.length > 0) {
       blocks.push([
         parshaBlockKey(p.key),
-        { kind: "parsha", key: p.key, label: p[lang], href: hosts.quiet + quietPaths().parsha(lang, p.key), when: "now", startDay: null, oneDay: false, cards },
+        { kind: "parsha", key: p.key, label: occasionLabel(p, lang), href: hosts.quiet + quietPaths().parsha(lang, p.key), when: "now", startDay: null, oneDay: false, cards },
       ]);
     }
   }
+  const next: [WeekBlockKey, NextZman][] = [];
   for (const z of week.zmanim) {
-    if (blocks.length >= WEEK_OCCASIONS) break;
-    const cards = pickCards(z.refs, corpus, lang, hosts);
-    if (cards.length === 0) continue;
     const o = z.occasion;
-    blocks.push([
-      zmanBlockKey(o.key, z.hit.start, z.when),
-      {
-        kind: "zman",
-        key: o.key,
-        label: o[lang],
-        href: hosts.quiet + quietPaths().zman(lang, o.key),
-        when: z.when,
-        startDay: z.hit.active ? null : hebrewDayParts(cal, z.hit.start, lang),
-        oneDay: z.hit.length === 1,
-        cards,
-      },
-    ]);
+    const label = occasionLabel(o, lang);
+    const href = hosts.quiet + quietPaths().zman(lang, o.key);
+    const startDay = z.hit.active ? null : zmanStartDay(cal, z.hit.start, lang, label);
+    if (z.when === "next") {
+      // `currentAndUpcoming` gives a next zman only when none is now or soon
+      next.push([zmanBlockKey(o.key, z.hit.start, z.when), { key: o.key, label, href, startDay }]);
+      break;
+    }
+    const card = langs.map((l) => pickCards(z.refs, corpus, lang, hosts, [l])[0]).find((c) => c !== undefined);
+    if (!card) continue;
+    blocks.push([zmanBlockKey(o.key, z.hit.start, z.when), { kind: "zman", key: o.key, label, href, when: z.when, startDay, oneDay: z.hit.length === 1, cards: [card] }]);
+    break;
   }
-  return blocks;
+  return { blocks, next };
 }
 
 /** "This week" for every day of the window around the build day `date`. */
 export function homeWeek(corpus: HomeCorpus, lang: UiLang, date: string, hosts: Hosts, cal: Calendar = defaultCalendar): HomeWeek {
-  return weekWindow(date, (d) => ({
-    info: { hebrewDate: hebrewDateLabel(cal, d, lang) },
-    blocks: homeWeekDay(corpus, lang, d, hosts, cal),
-    seasons: [],
-  }));
+  return weekWindow(date, (d) => {
+    const { blocks, next } = homeWeekDay(corpus, lang, d, hosts, cal);
+    return { info: { hebrewDate: hebrewDateLabel(cal, d, lang) }, blocks, seasons: next };
+  });
 }

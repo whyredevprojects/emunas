@@ -190,9 +190,10 @@ describe("renderHeaders: Library origin", () => {
 });
 
 describe("libraryOriginFromEnv", () => {
-  it("follows the site hosts, is null without them, and fails a deploy build without them", () => {
+  it("follows the site hosts, is the placeholder Library without them, and fails a deploy build without them", () => {
     expect(libraryOriginFromEnv({ EMUNAS_DOMAIN: "example.org" })).toBe("https://library.example.org");
-    expect(libraryOriginFromEnv({})).toBeNull();
+    // a dev or PR build links the placeholder Library, so its search form may submit there
+    expect(libraryOriginFromEnv({})).toBe("https://library.example.invalid");
     expect(() => libraryOriginFromEnv({ CI: "1", EMUNAS_DEPLOY: "1" })).toThrow(/EMUNAS_DOMAIN/);
   });
 });
@@ -297,6 +298,9 @@ describe("CLI", () => {
 
     writeFileSync(file, LIBRARY_TEMPLATE);
     expect(run(file, deploy).code).toBe(1);
+    writeFileSync(file, LIBRARY_TEMPLATE);
+    expect(run(file, { EMUNAS_MEDIA_ORIGIN: "https://media.example.org" }).code).toBe(0);
+    expect(readFileSync(file, "utf8")).toContain("form-action 'self' https://library.example.invalid; frame-ancestors");
     writeFileSync(file, TEMPLATE);
     expect(run(file, deploy).code).toBe(0);
   });

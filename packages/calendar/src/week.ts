@@ -148,6 +148,11 @@ export function weekOccasions<P extends WeekParshaSource<unknown>, Z extends Wee
   return { date, parsha, zmanim, seasons };
 }
 
+/** An occasion's name in a language: the corpus occasions carry one in every UI language. */
+export function occasionLabel<L extends string>(occasion: Readonly<Record<L, string>>, lang: L): string {
+  return occasion[lang];
+}
+
 // ------------------------------------------------------------------ block keys
 
 /**
@@ -247,4 +252,14 @@ export function hebrewDateLabel(cal: Calendar, date: string, lang: UiLang): stri
   if (!h || !parts) return null;
   const year = latin(lang) ? String(h.year) : (hebrewYearParts(h.year)?.hebrew ?? String(h.year));
   return `${parts.day} ${parts.month} ${year}`;
+}
+
+/**
+ * The day a zman that has not begun starts, for "on/from {day} {month}", in `lang`; null when its
+ * name already says the day (`ט"ו בשבט`, `Yud-Tes Kislev`, a month), so the two never repeat, or
+ * past the table.
+ */
+export function zmanStartDay(cal: Calendar, start: string, lang: UiLang, label: string): HebrewDayParts | null {
+  const parts = hebrewDayParts(cal, start, lang);
+  return parts && !label.includes(parts.month) ? parts : null;
 }

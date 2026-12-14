@@ -6,7 +6,7 @@
  * The only file of this package that imports `@emunas/links`, so `index.ts` stays dependency-free.
  * It also gives the Library origin for home's `form-action` (`libraryOriginFromEnv`).
  */
-import { isDeployBuild, siteHostsFromEnv, statsCspSource, statsTarget } from "@emunas/links";
+import { isDeployBuild, productionHosts, siteHostsFromEnv, statsCspSource, statsTarget } from "@emunas/links";
 
 export function statsOriginFromEnv(env: Readonly<Record<string, string | undefined>>): string | null {
   return statsCspSource(statsTarget(env));
@@ -14,13 +14,17 @@ export function statsOriginFromEnv(env: Readonly<Record<string, string | undefin
 
 const HOST_VARS = ["EMUNAS_DOMAIN", "EMUNAS_WORKERS_SUBDOMAIN", "EMUNAS_QUIET_ORIGIN", "EMUNAS_LIVE_ORIGIN"] as const;
 
+/** The domain of the dev placeholder hosts, as home's build uses it (apps/home/src/lib/site-env.ts). */
+export const PLACEHOLDER_DOMAIN = "example.invalid";
+
 /**
- * The Library's origin from the same host settings the site builds read (`siteHostsFromEnv`), so
- * the search form's target and the CSP can't disagree. Null when no host is configured (dev and PR
- * builds, which link placeholder hosts); a deploy build (`CI` and `EMUNAS_DEPLOY`) without hosts fails.
+ * The Library's origin from the same host settings the site builds read, so the search form's
+ * target and the CSP can't disagree: `siteHostsFromEnv`, or without configured hosts (dev and PR
+ * builds) the placeholder Library host the build links to. A deploy build (`CI` and
+ * `EMUNAS_DEPLOY`) without hosts fails, as the build itself does.
  */
-export function libraryOriginFromEnv(env: Readonly<Record<string, string | undefined>>): string | null {
+export function libraryOriginFromEnv(env: Readonly<Record<string, string | undefined>>): string {
   if (HOST_VARS.some((k) => (env[k] ?? "").trim() !== "")) return siteHostsFromEnv(env).quiet;
   if (isDeployBuild(env)) throw new Error("no site hosts configured; set EMUNAS_DOMAIN or EMUNAS_WORKERS_SUBDOMAIN (the Library origin for form-action)");
-  return null;
+  return productionHosts(PLACEHOLDER_DOMAIN).quiet;
 }

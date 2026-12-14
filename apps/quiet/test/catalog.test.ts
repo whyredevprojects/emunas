@@ -233,12 +233,13 @@ describe("this week", () => {
     expect(w.parsha).toMatchObject({ kind: "parsha", key: "vayeitzei", label: "Vayeitzei", href: "/en/calendar/parsha/vayeitzei/" });
     expect(w.parsha!.rows.length).toBe(Math.min(THIS_WEEK_LIMIT, w.parsha!.count));
     expect(w.zmanim).toEqual([
-      expect.objectContaining({ kind: "zman", key: "yud-tes-kislev", active: false, when: "next", start: "2026-11-29", startDay: { day: "19", month: "Kislev" }, href: "/en/calendar/zman/yud-tes-kislev/" }),
+      expect.objectContaining({ kind: "zman", key: "yud-tes-kislev", active: false, when: "next", start: "2026-11-29", startDay: null, href: "/en/calendar/zman/yud-tes-kislev/" }),
     ]);
     const yi = thisWeekModel(corpus, "yi", "2026-11-15");
     expect(yi.hebrewDate).toBe("ה' כסלו תשפ\"ז");
     expect(yi.parsha!.label).toMatch(/[א-ת]/);
-    expect(yi.zmanim[0]!.startDay).toEqual({ day: "י\"ט", month: "כסלו" });
+    // its name is its date: the day is not said again
+    expect(yi.zmanim[0]!.startDay).toBeNull();
   });
 
   it("a gap of weeks still shows the next zman (2026-10-15: Yud-Tes Kislev, 45 days off)", () => {
@@ -367,15 +368,18 @@ describe("this week", () => {
     expect(texts["en"]).toContain("From 1 Elul");
     expect(texts["yi"]).toContain("פון א' אלול");
     expect(texts["he"]).toContain("מא' באלול");
-    // a one-day zman in Hebrew: "בכ"ה בכסלו" style
+    // a zman whose name is its date does not repeat it ("הזמן הבא: י"ט כסלו", not "· בי"ט בכסלו")
     const he = thisWeekWindow(corpus, "he", "2026-11-15");
     const html = text(await container.renderToString(ThisWeek, { props: { ed: "he", week: he } }));
-    expect(html).toContain("בי\"ט בכסלו");
+    expect(html).toContain("הזמן הבא: י\"ט כסלו");
+    expect(html).not.toContain("בי\"ט בכסלו");
     // an active long window says Now
     const adar = thisWeekWindow(corpus, "he", "2027-03-17");
     expect(adar.today.seasons).toEqual(["season:adar:2027-03-10:now"]);
     const adarText = text(await container.renderToString(ThisWeek, { props: { ed: "he", week: adar } }));
     expect(adarText).toContain("גם עכשיו ובקרוב: אדר עכשיו");
+    // a one-day zman in Hebrew: "בי"ד באדר" style
+    expect(adarText).toMatch(/בי"ד באדר/);
   });
 
   it("keys a zman that is on apart from one that is coming", () => {

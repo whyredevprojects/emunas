@@ -12,11 +12,13 @@ import { calendar as defaultCalendar, type Calendar } from "@emunas/calendar";
 import {
   hebrewDateLabel,
   hebrewDayParts,
+  occasionLabel,
   parshaBlockKey,
   seasonBlockKey,
   weekOccasions,
   weekWindow,
   zmanBlockKey,
+  zmanStartDay,
   type HebrewDayParts,
   type WeekBlockKey,
   type WeekWindow,
@@ -295,11 +297,6 @@ export interface SectionModel {
 /** A section is sub-grouped when it is large and nearly all its rows carry the key (parsha, zman). */
 export const GROUP_MIN_ROWS = 12;
 const GROUP_SHARE = 0.9;
-
-/** An occasion's name in the edition's language (occasions carry a name in every language). */
-function occasionLabel(o: Readonly<Record<Ed, string>>, ed: Ed): string {
-  return o[ed];
-}
 
 function parshaLayout(rows: CatalogRow[], parshiyos: readonly ParshaOccasion[], ed: Ed): SectionLayout {
   const byKey = new Map(parshiyos.map((p) => [p.key, p]));
@@ -630,7 +627,7 @@ export function thisWeekModel(corpus: CatalogCorpus, ed: Ed, date: string, cal: 
       active: z.hit.active,
       when: z.when,
       start: z.hit.start,
-      startDay: hebrewDayParts(cal, z.hit.start, ed),
+      startDay: zmanStartDay(cal, z.hit.start, ed, occasionLabel(z.occasion, ed)),
       oneDay: z.hit.length === 1,
     }),
   );

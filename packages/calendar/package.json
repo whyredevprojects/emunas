@@ -12,7 +12,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json && node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.dom.json",
     "test": "vitest run",
     "generate": "tsx scripts/generate.ts"
   },
@@ -22,6 +22,7 @@
     "@hebcal/core": "6.14.7",
     "@types/node": "26.6.6",
     "esbuild": "0.28.2",
+    "jsdom": "30.1.3",
     "tsx": "4.23.15",
     "vitest": "5.0.5"
   },

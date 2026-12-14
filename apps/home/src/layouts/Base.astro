@@ -8,8 +8,8 @@
  * Light is the default; components/ThemeHead.astro applies a dark choice before paint, and the sun
  * and moon switch (lib/theme.client.ts) is hidden until script shows it.
  * On narrow screens (under 640px) the header is one row: the brand, the Library and Analyze pills,
- * and a menu (a plain `<details>` disclosure, no script) with the nav, the language links, the
- * theme switch and the phone line; the top bar and the header-row nav and switches are hidden there.
+ * and a menu (a plain `<details>` disclosure; lib/menu.client.ts only adds Escape to close it) with
+ * the nav, the language links, the theme switch and the phone line; the top bar and the header-row nav and switches are hidden there.
  * The footer's "This site" list ends with the Privacy page (all three sites link it), which is not
  * in the header. The head script also starts the analytics (lib/stats.client.ts; nothing in a
  * build without analytics).
@@ -82,7 +82,9 @@ const others = otherUiLangs(lang).map((l) => ({ lang: l, dir: UI_DIR[l], href: h
     <script>
       import { themeSwitch } from "../lib/theme.client.ts";
       import { startHomeStats } from "../lib/stats.client.ts";
+      import { startMenu } from "../lib/menu.client.ts";
       themeSwitch(document, location, window);
+      startMenu(document);
       startHomeStats(document, window);
     </script>
   </head>

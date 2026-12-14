@@ -13,9 +13,9 @@
  *   CSP stays `connect-src 'self'`. It may only stand in a `connect-src` directive.
  * - `{{EMUNAS_LIBRARY_ORIGIN}}`: the Library's origin (from the site hosts, `hostsFromEnv` of
  *   `@emunas/links`), for home's search field, a form that submits to the Library's search page.
- *   It may only stand in a `form-action` directive. With no origin (a build without configured
- *   hosts, whose links point at placeholder hosts anyway) it is removed: `form-action 'self'`. The
- *   CLI refuses a deploy build without one (stats-env.ts `libraryOriginFromEnv`).
+ *   It may only stand in a `form-action` directive. The CLI always passes one: without configured
+ *   hosts the placeholder Library the dev build links to, and a deploy build without hosts fails
+ *   (stats-env.ts `libraryOriginFromEnv`). Rendered without one, it is removed: `form-action 'self'`.
  *
  * Pure: no Node APIs. The command-line wrapper is `cli.ts`.
  */

@@ -218,11 +218,24 @@ describe("the built home site", () => {
   });
 
   it("follows the naming rules and never mentions transcripts", () => {
+    // שליט"א in any quote form (in HTML `&quot;`); not the word שליטה, "dominion"
+    const shlita = /shlit|שליט(?:["״'׳]|&quot;)א/i;
+    // The shiurim's own titles and summaries (This week's cards and their templates) name other
+    // people, "the Rav of Sanz", "דער רבונו של עולם": only the site's copy is held to "the Rav".
+    const generated = /<template\b[\s\S]*?<\/template>|<h3 class="wk-title"[^>]*>[\s\S]*?<\/h3>|<p class="wk-summary"[^>]*>[\s\S]*?<\/p>/g;
+    let cardTexts = 0;
     for (const f of htmlFiles()) {
-      const text = read(f).replace(/<[^>]+>/g, " ");
-      // (שליט"א as written in HTML: `&quot;`; the word שליטה, "dominion", in a shiur summary is fine)
-      expect(text, f).not.toMatch(/\bthe Ro?v\b|\bthe Rav\b|דער רב|(?<![א-ת])הרב(?![א-ת])|shlit|שליט(?:["״]|&quot;)א|transcri|\bASR\b|תמלול|תמליל/i);
+      const html = read(f);
+      const copy = html.replace(generated, " ").replace(/<[^>]+>/g, " ");
+      expect(copy, f).not.toMatch(/\bthe Ro?v\b|דער רב(?![א-ת])|(?<![א-ת])הרב(?![א-ת])|transcri|\bASR\b|תמלול|תמליל/i);
+      expect(copy, f).not.toMatch(shlita);
+      for (const m of html.match(generated) ?? []) {
+        cardTexts++;
+        expect(m.replace(/<[^>]+>/g, " "), f).not.toMatch(shlita);
+        expect(m, f).not.toMatch(/transcri|\bASR\b|תמלול|תמליל/i);
+      }
     }
+    expect(cardTexts).toBeGreaterThan(0);
   });
 
   it("loads nothing from outside the site and has no inline styles or scripts but the theme init", () => {
@@ -308,16 +321,24 @@ describe("the home page: This week", () => {
       const today = new RegExp(`<p data-day="${BUILD_DATE}" data-blocks="([^"]*)"`).exec(s)?.[1] ?? "";
       expect(today, lang).toBe("parsha:vayeitzei zman:yud-tes-kislev:2026-11-29:soon");
       expect([...new Set(cards(grid(s)).map((c) => c[1]))], lang).toEqual(["vayeitzei", "yud-tes-kislev"]);
+      // at most three cards: the parsha per language, one for the zman
+      expect(cards(grid(s)).length, lang).toBeLessThanOrEqual(3);
+      expect(cards(grid(s)).filter((c) => c[2] === "zman").length, lang).toBe(1);
+      // the Hebrew date is shown by the script only for the visitor's own day
+      expect(s, lang).toMatch(/<p class="wk-date" data-week-lead hidden>/);
+      expect(s, lang).not.toMatch(/<section class="wk"[^>]*\shidden/);
     }
   });
 
   it("carries every day of the window and every block it names as a template", () => {
     for (const lang of UI_LANGS) {
       const s = section(page(lang));
-      const days = [...s.matchAll(/<p data-day="([^"]+)" data-blocks="([^"]*)" data-seasons="">/g)];
+      const days = [...s.matchAll(/<p data-day="([^"]+)" data-blocks="([^"]*)" data-seasons(?:="([^"]*)")?>/g)];
       const want = Array.from({ length: WEEK_DAYS_BEFORE + 1 + WEEK_DAYS_AFTER }, (_, i) => addIsoDays(BUILD_DATE, i - WEEK_DAYS_BEFORE));
       expect(days.map((d) => d[1]), lang).toEqual(want);
-      const keys = new Set(days.flatMap((d) => d[2]!.split(" ").filter(Boolean)));
+      const keys = new Set(days.flatMap((d) => `${d[2]} ${d[3] ?? ""}`.split(" ").filter(Boolean)));
+      // the day before, Yud-Tes Kislev is eleven days off: a link line, not a card
+      expect(days[0]![3], lang).toBe("zman:yud-tes-kislev:2026-11-29:next");
       // Sunday is Vayishlach's week
       expect(keys.has("parsha:vayishlach"), lang).toBe(true);
       for (const k of keys) expect(s, `${lang} ${k}`).toContain(`<template data-week-block="${k}">`);
@@ -357,6 +378,10 @@ describe("the home page: This week", () => {
         const id = c[3]!;
         const rec = all.get(id)!.recordingIds[0]!;
         expect(body, id).toMatch(new RegExp(`<audio class="wk-audio" controls preload="none" src="${MEDIA.replace(/\./g, "\\.")}/[^"]+\\.mp3" data-rec="${rec}"`));
+        // the player is named by the shiur's title alone
+        const unescape = (x: string) => x.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+        const title = unescape(/<h3 class="wk-title"[^>]*>([^<]+)<\/h3>/.exec(body)?.[1] ?? "");
+        expect(unescape(/<audio [^>]*aria-label="([^"]*)"/.exec(body)?.[1] ?? ""), id).toBe(title);
         expect(body, id).toContain(`<a href="https://library.${DOMAIN}/${lang}/shiur/${id}/">${esc(useT(lang)("week.openLibrary"))}</a>`);
         expect(body, id).toMatch(new RegExp(`<a href="https://analyze\\.${DOMAIN.replace(".", "\\.")}/${lang}/[^"]*${id}[^"]*">`));
         expect(body, id).toMatch(/<h3 class="wk-title"[^>]*>[^<]+<\/h3>/);

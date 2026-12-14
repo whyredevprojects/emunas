@@ -7,7 +7,6 @@
  * interface language (lib/lang-path.ts).
  */
 import type { UiLang } from "@emunas/i18n";
-import { buildDate } from "@emunas/calendar/week";
 import { homePath } from "@emunas/links";
 import Base from "../../layouts/Base.astro";
 import DocCard from "../../components/DocCard.astro";
@@ -18,6 +17,7 @@ import Rich from "../../components/Rich.astro";
 import { useT } from "../../i18n/index.ts";
 import { ARTICLES, ESSAYS, fileAt } from "../../lib/legacy-files.ts";
 import { CONTACT, EXTERNAL, FEATURED_ESSAYS, SEFARIM, SEFARIM_TEASER } from "../../lib/content.ts";
+import { homeBuildDate } from "../../lib/build-day.ts";
 import { loadHomeCorpus } from "../../lib/corpus.ts";
 import { langStaticPaths } from "../../lib/lang-path.ts";
 import { siteLinks } from "../../lib/langs.ts";
@@ -34,7 +34,7 @@ const { lang } = Astro.props;
 const t = useT(lang);
 const env = currentSiteEnv();
 const links = siteLinks(env.hosts, lang);
-const week = homeWeek(loadHomeCorpus(), lang, buildDate(process.env), env.hosts);
+const week = homeWeek(loadHomeCorpus(), lang, homeBuildDate(), env.hosts);
 const featured = [...FEATURED_ESSAYS.map(fileAt), ...ARTICLES];
 const portrait = fileAt("/files/images/portrait.jpg");
 const teaser = SEFARIM_TEASER.map((title) => SEFARIM.find((s) => s.title === title)).filter((s) => s !== undefined);
