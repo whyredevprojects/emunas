@@ -1,5 +1,6 @@
 /**
- * Browser side of the light/dark switch (sun and moon) in the header. The switch is rendered `hidden` and shown
+ * Browser side of the light/dark switch (sun and moon) in the header (twice: in the header row and
+ * in the narrow screens' menu; both stay in step). Each switch is rendered `hidden` and shown
  * here, so there are no dead buttons without script. The choice is the shared `emunas_theme` cookie
  * (@emunas/tokens), which the Library and Listen sites read too; the inline head script applied it before paint.
  */
@@ -17,9 +18,9 @@ export function themeSwitch(
   win: Pick<Window, "addEventListener" | "removeEventListener">,
 ): void {
   refreshThemeCookie(doc, loc);
-  const group = doc.querySelector<HTMLElement>(THEME_SWITCH_SELECTOR);
-  if (!group) return;
-  const buttons = Array.from(group.querySelectorAll<HTMLButtonElement>("button[data-theme-value]"));
+  const groups = Array.from(doc.querySelectorAll<HTMLElement>(THEME_SWITCH_SELECTOR));
+  if (groups.length === 0) return;
+  const buttons = groups.flatMap((g) => Array.from(g.querySelectorAll<HTMLButtonElement>("button[data-theme-value]")));
   const show = (theme: Theme): void => {
     for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset["themeValue"] === theme));
   };
@@ -33,5 +34,5 @@ export function themeSwitch(
   }
   show(currentTheme(doc));
   resyncTheme(win, doc, show);
-  group.hidden = false;
+  for (const g of groups) g.hidden = false;
 }

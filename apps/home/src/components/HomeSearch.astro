@@ -1,0 +1,26 @@
+---
+/**
+ * A search field for the Library, in the page's language: a plain GET form to `/{lang}/search/?q=`
+ * on the Library host (`quietPaths().search` of @emunas/links), which the Library's search page
+ * reads. Works without script. The page's CSP names the Library origin in `form-action`
+ * (public/_headers, rendered by @emunas/site-headers). In a build with analytics, submitting it
+ * counts as an `outbound` event to the Library host (lib/stats.client.ts); the query is never sent.
+ */
+import type { UiLang } from "@emunas/i18n";
+import { quietPaths } from "@emunas/links";
+import { useT } from "../i18n/index.ts";
+import { currentSiteEnv } from "../lib/site-env.ts";
+
+interface Props {
+  lang: UiLang;
+}
+
+const { lang } = Astro.props;
+const t = useT(lang);
+const action = currentSiteEnv().hosts.quiet + quietPaths().search(lang);
+---
+<form class="search" role="search" method="get" action={action} data-outbound-form>
+  <label class="vh" for="home-q">{t("search.label")}</label>
+  <input id="home-q" type="search" name="q" placeholder={t("search.label")} autocomplete="off" enterkeyhint="search" required />
+  <button type="submit">{t("search.button")}</button>
+</form>

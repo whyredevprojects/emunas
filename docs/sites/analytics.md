@@ -68,10 +68,10 @@ makes a build without stats. All the other e2e, cross-site and Lighthouse jobs b
 | A pageview: site, host, path (pathname only, language prefix kept), referrer host, country (`cf.country`), browser family and major version, device type, UTM tags | `metricsDataset` (Counterscale) | which pages are read, in which language, from where |
 | Counterscale's "new visitor" and bounce flags, from its cookieless `/cache` hit counter | `metricsDataset` | daily visitors per site (§3) |
 | A `visit` event per counted pageview: first visit of the UTC day / ISO week / UTC month (`d`/`w`/`m`) and the time since the last visit (`since`) | `emunas_events` | weekly and monthly uniques and the share of returning readers (§3) |
-| Listening: `play_start`, `listen_milestone` (25/50/75/90% of the duration *actually listened*), `listen` (seconds, in 10 s steps), `listen_end`, `audio_version` | `emunas_events` | which shiurim are heard, and how far |
+| Listening: `play_start`, `listen_milestone` (25/50/75/90% of the duration *actually listened*), `listen` (seconds, in 10 s steps), `listen_end`, `audio_version` | `emunas_events` | which shiurim are heard, and how far. Library and Analyze send all of them; home sends the first four from its This week players (the recording id, version `o`; `apps/home/src/lib/listen-stats.ts`, loaded on the first play) |
 | `download` (audio), `file_download` (home's PDFs, written by the home Worker itself) | `emunas_events` | what is taken away |
 | `search` (result-count bucket, query-length bucket, zero results, mode, filter count, script), `search_pick` (rank, kind) | `emunas_events` | whether search finds things. **Never the words searched for.** |
-| UI choices: `ui_switch`, `lang_settings`, `timelink`, `transcript_open`, `room_tab`, `transcript_back`, `explore_filter`, `explore_view`, `skip_undo`, `shelf`, `feedback` (never the note text), `outbound` (host only) | `emunas_events` | which features are used |
+| UI choices: `ui_switch`, `lang_settings`, `timelink`, `transcript_open`, `room_tab`, `transcript_back`, `explore_filter`, `explore_view`, `skip_undo`, `shelf`, `feedback` (never the note text), `outbound` (host only) | `emunas_events` | which features are used. Home's search field submits to the Library's search page and counts as an `outbound` to the Library host: **never the query** |
 | The daily visitor hash `vh` on every event row (server-side only) | `emunas_events` blob13 | daily uniques per site and across the three sites (§3) |
 
 Every event prop is an enum, an id pattern, a bounded number, a boolean or a UI language
@@ -426,7 +426,7 @@ already has.
       `npx tsx scripts/analytics-report.ts --staging pageviews events --days 1` shows a `library`
       pageview and a `visit` event, and `cross-site` shows a non-zero `vh` count.
 - [ ] Repeat on the staging home and Analyze hosts (`sid=home`, `sid=analyze`). Play a shiur on
-      Analyze; `play_start` appears.
+      Analyze and in home's This week block; `play_start` appears for both sites.
 - [ ] With GPC on (or `emunas_noanalytics=1`), a page load sends no `/_e` request.
 - [ ] The next day after 03:17 UTC: `npx tsx scripts/analytics-report.ts --staging --source d1
       pageviews --days 2` shows yesterday's rows, and `salts` holds at most two days

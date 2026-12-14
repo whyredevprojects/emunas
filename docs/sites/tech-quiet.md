@@ -300,7 +300,7 @@ API surface (the whole backend): `GET|HEAD /audio/{recordingId}.mp3[?download=1]
 - HTML: the platform default (revalidating); pages change daily.
 
 **Deploy and rebuild** (`.github/workflows/quiet.yml`; the reconciler may merge it into shared CI):
-- triggers: push to the main branch touching `data/derived/**`, `data/catalog/**`, `apps/quiet/**`, `packages/**`; manual dispatch. `refresh-quiet.yml` rebuilds and deploys Quiet alone every second day at 05:17 UTC, so the "this week" window (build day −1…+3, the build day in America/New_York) stays current.
+- triggers: push to the main branch touching `data/derived/**`, `data/catalog/**`, `apps/quiet/**`, `packages/**`; manual dispatch. `refresh-quiet.yml` rebuilds and deploys Quiet (and home) every second day at 05:17 UTC, so the "this week" window (build day −1…+3, the build day in America/New_York) stays current.
 - `concurrency: quiet-deploy, cancel-in-progress: true`, since data commits arrive in bursts
 - steps: install → `build-data` → `astro build` → `build-search` → guards (§11) → `wrangler deploy` (secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
 - PRs: `wrangler versions upload` gives a preview URL, no promotion

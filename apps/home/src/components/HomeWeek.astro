@@ -1,0 +1,52 @@
+---
+/**
+ * "This week" on the home page (lib/this-week.ts): for the build day, the parsha of the week and
+ * the zman now or next, with shiurim to play right here and links into the Library and Analyze.
+ * Self-contained (its own section and script), so the page can place it anywhere.
+ *
+ * Built for the build day and shown as such without script. The days around it are carried as
+ * inert templates (`weekWindow` of @emunas/calendar/week), and `showVisitorDay`
+ * (@emunas/calendar/week-client, shared with the Library's "This week") swaps in the visitor's own
+ * day on load; lib/week.client.ts also lets one card play at a time and, in a build with
+ * analytics, counts listening (lib/listen-stats.ts, its own chunk).
+ */
+import type { WeekBlockKey } from "@emunas/calendar/week";
+import type { UiLang } from "@emunas/i18n";
+import { useT } from "../i18n/index.ts";
+import type { HomeWeek, WeekBlock as Block } from "../lib/this-week.ts";
+import WeekBlock from "./WeekBlock.astro";
+
+interface Props {
+  lang: UiLang;
+  week: HomeWeek;
+  /** The Library in the page language, for "All shiurim in the Library". */
+  library: string;
+}
+
+const { lang, week, library } = Astro.props;
+const t = useT(lang);
+const blocksOf = (keys: readonly WeekBlockKey[]) => keys.map((k) => week.blocks.get(k)).filter((b): b is Block => b !== undefined);
+---
+{week.days.some((d) => d.blocks.length > 0) && (
+  <section class="wk" aria-labelledby="wk-h" data-this-week data-week-date={week.today.date}>
+    <div class="wk-head">
+      <h2 id="wk-h" class="label">{t("week.heading")}</h2>
+      <p class="wk-date" data-week-lead hidden={!week.today.hebrewDate}>{week.today.hebrewDate ?? ""}</p>
+    </div>
+    <div class="wk-grid" data-week-grid>
+      {blocksOf(week.today.blocks).map((b) => <WeekBlock lang={lang} block={b} />)}
+    </div>
+    <p class="wk-all"><a href={library}>{t("week.all")} <span aria-hidden="true">{t("arrow.forward")}</span></a></p>
+    <template data-week-days>
+      {week.days.map((d) => <p data-day={d.date} data-blocks={d.blocks.join(" ")} data-seasons="">{d.hebrewDate ?? ""}</p>)}
+    </template>
+    {[...week.blocks].map(([key, b]) => (
+      <template data-week-block={key}><WeekBlock lang={lang} block={b} /></template>
+    ))}
+  </section>
+)}
+
+<script>
+  import { startWeek } from "../lib/week.client.ts";
+  startWeek(document);
+</script>

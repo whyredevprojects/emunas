@@ -11,12 +11,18 @@
  * - `{{EMUNAS_STATS_ORIGIN}}`: the analytics collector origin, only under the direct transport
  *   (option A). Always optional: with no origin it is removed with the space before it, so the
  *   CSP stays `connect-src 'self'`. It may only stand in a `connect-src` directive.
+ * - `{{EMUNAS_LIBRARY_ORIGIN}}`: the Library's origin (from the site hosts, `hostsFromEnv` of
+ *   `@emunas/links`), for home's search field, a form that submits to the Library's search page.
+ *   It may only stand in a `form-action` directive. With no origin (a build without configured
+ *   hosts, whose links point at placeholder hosts anyway) it is removed: `form-action 'self'`. The
+ *   CLI refuses a deploy build without one (stats-env.ts `libraryOriginFromEnv`).
  *
  * Pure: no Node APIs. The command-line wrapper is `cli.ts`.
  */
 
 export const MEDIA_ORIGIN_PLACEHOLDER = "{{EMUNAS_MEDIA_ORIGIN}}";
 export const STATS_ORIGIN_PLACEHOLDER = "{{EMUNAS_STATS_ORIGIN}}";
+export const LIBRARY_ORIGIN_PLACEHOLDER = "{{EMUNAS_LIBRARY_ORIGIN}}";
 export const MAX_RULES = 100;
 export const MAX_LINE = 2000;
 
@@ -49,6 +55,11 @@ export function parseCspOrigin(raw: string, label: string): string {
 /** Validates a media origin (`EMUNAS_MEDIA_ORIGIN`). */
 export function parseMediaOrigin(raw: string): string {
   return parseCspOrigin(raw, "EMUNAS_MEDIA_ORIGIN");
+}
+
+/** Validates the Library's origin (from the site hosts). */
+export function parseLibraryOrigin(raw: string): string {
+  return parseCspOrigin(raw, "the Library origin (EMUNAS_DOMAIN, EMUNAS_WORKERS_SUBDOMAIN or EMUNAS_QUIET_ORIGIN)");
 }
 
 /** Validates a stats collector origin (from `EMUNAS_STATS_URL`). */
@@ -99,6 +110,8 @@ export interface RenderOptions {
   allowMissing?: boolean;
   /** The stats collector origin (`statsCspSource(statsTarget(env))`); null or absent removes the placeholder. */
   statsOrigin?: string | null;
+  /** The Library's origin; null or absent removes the placeholder. */
+  libraryOrigin?: string | null;
 }
 
 /** Removes a placeholder and the space before it: `connect-src 'self' {{…}};` → `connect-src 'self';`. */
@@ -106,14 +119,14 @@ function drop(text: string, placeholder: string): string {
   return text.split(` ${placeholder}`).join("").split(placeholder).join("");
 }
 
-/** Throws unless every occurrence of the stats placeholder stands in a `connect-src` directive. */
-function checkStatsPlacement(template: string): void {
+/** Throws unless every occurrence of `placeholder` stands in a `directive` directive. */
+function checkPlacement(template: string, placeholder: string, directiveName: string): void {
   for (const line of template.split(/\r?\n/)) {
-    if (!line.includes(STATS_ORIGIN_PLACEHOLDER) || line.trimStart().startsWith("#")) continue;
+    if (!line.includes(placeholder) || line.trimStart().startsWith("#")) continue;
     const value = line.replace(/^\s+[A-Za-z0-9-]+:\s*/, "");
     for (const directive of value.split(";")) {
-      if (directive.includes(STATS_ORIGIN_PLACEHOLDER) && directive.trim().split(/\s+/)[0] !== "connect-src") {
-        throw new Error(`_headers: ${STATS_ORIGIN_PLACEHOLDER} may only stand in a connect-src directive`);
+      if (directive.includes(placeholder) && directive.trim().split(/\s+/)[0] !== directiveName) {
+        throw new Error(`_headers: ${placeholder} may only stand in a ${directiveName} directive`);
       }
     }
   }
@@ -136,8 +149,14 @@ export function renderHeaders(template: string, opts: RenderOptions): string {
   // Validate the origin even when the template has no placeholder, so a bad setting never passes silently.
   const statsOrigin = stats === "" ? null : parseStatsOrigin(stats);
   if (out.includes(STATS_ORIGIN_PLACEHOLDER)) {
-    checkStatsPlacement(out);
+    checkPlacement(out, STATS_ORIGIN_PLACEHOLDER, "connect-src");
     out = statsOrigin === null ? drop(out, STATS_ORIGIN_PLACEHOLDER) : out.split(STATS_ORIGIN_PLACEHOLDER).join(statsOrigin);
+  }
+
+  if (out.includes(LIBRARY_ORIGIN_PLACEHOLDER)) {
+    checkPlacement(out, LIBRARY_ORIGIN_PLACEHOLDER, "form-action");
+    const library = opts.libraryOrigin?.trim() ?? "";
+    out = library === "" ? drop(out, LIBRARY_ORIGIN_PLACEHOLDER) : out.split(LIBRARY_ORIGIN_PLACEHOLDER).join(parseLibraryOrigin(library));
   }
 
   const left = /\{\{[A-Z0-9_]+\}\}/.exec(out);

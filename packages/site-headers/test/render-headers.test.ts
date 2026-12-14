@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_LINE, MAX_RULES, parseHeaders, parseMediaOrigin, parseStatsOrigin, renderHeaders } from "../src/index.ts";
+import { MAX_LINE, MAX_RULES, parseHeaders, parseLibraryOrigin, parseMediaOrigin, parseStatsOrigin, renderHeaders } from "../src/index.ts";
+import { libraryOriginFromEnv } from "../src/stats-env.ts";
 
 const TEMPLATE = `# comment
 /*
@@ -156,6 +157,46 @@ describe("renderHeaders: stats origin", () => {
   });
 });
 
+/** Home's shape: the Library origin in form-action, for its search field. */
+const LIBRARY_TEMPLATE = `/*
+  Content-Security-Policy: default-src 'self'; media-src 'self' {{EMUNAS_MEDIA_ORIGIN}}; connect-src 'self'; form-action 'self' {{EMUNAS_LIBRARY_ORIGIN}}; frame-ancestors 'none'
+`;
+
+describe("renderHeaders: Library origin", () => {
+  const media = "https://media.example.org";
+
+  it("adds the Library origin to form-action only", () => {
+    const d = cspOf(renderHeaders(LIBRARY_TEMPLATE, { mediaOrigin: media, libraryOrigin: "https://library.example.org/" }));
+    expect(d.get("form-action")).toEqual(["'self'", "https://library.example.org"]);
+    expect(d.get("connect-src")).toEqual(["'self'"]);
+    expect(d.get("default-src")).toEqual(["'self'"]);
+  });
+
+  it("drops the placeholder without an origin", () => {
+    for (const libraryOrigin of [undefined, null, "", " "]) {
+      const out = renderHeaders(LIBRARY_TEMPLATE, libraryOrigin === undefined ? { mediaOrigin: media } : { mediaOrigin: media, libraryOrigin });
+      expect(cspOf(out).get("form-action")).toEqual(["'self'"]);
+      expect(out).not.toContain("{{");
+    }
+  });
+
+  it("refuses the placeholder outside form-action, and a bad origin", () => {
+    const bad = `/*\n  Content-Security-Policy: script-src 'self' {{EMUNAS_LIBRARY_ORIGIN}}; form-action 'self'\n`;
+    expect(() => renderHeaders(bad, { mediaOrigin: undefined, libraryOrigin: "https://library.example.org" })).toThrow(/form-action/);
+    for (const raw of ["http://library.example.org", "https://library.example.org/search", "library.example.org"]) {
+      expect(() => parseLibraryOrigin(raw), raw).toThrow(/Library origin/);
+    }
+  });
+});
+
+describe("libraryOriginFromEnv", () => {
+  it("follows the site hosts, is null without them, and fails a deploy build without them", () => {
+    expect(libraryOriginFromEnv({ EMUNAS_DOMAIN: "example.org" })).toBe("https://library.example.org");
+    expect(libraryOriginFromEnv({})).toBeNull();
+    expect(() => libraryOriginFromEnv({ CI: "1", EMUNAS_DEPLOY: "1" })).toThrow(/EMUNAS_DOMAIN/);
+  });
+});
+
 describe("parseStatsOrigin", () => {
   it("normalises an origin", () => {
     expect(parseStatsOrigin(" https://E.example.org/ ")).toBe("https://e.example.org");
@@ -243,5 +284,20 @@ describe("CLI", () => {
     writeFileSync(file, STATS_TEMPLATE);
     expect(run(file, { EMUNAS_MEDIA_ORIGIN: "https://media.example.org", EMUNAS_STATS_URL: "https://e.example.org" }).code).toBe(0);
     expect(readFileSync(file, "utf8")).toContain("connect-src 'self' https://e.example.org; frame-ancestors");
+  });
+
+  it("puts the Library origin from the site hosts into form-action, and needs hosts only for that template", () => {
+    const dir = mkdtempSync(join(tmpdir(), "render-headers-"));
+    dirs.push(dir);
+    const file = join(dir, "_headers");
+    const deploy = { CI: "1", EMUNAS_DEPLOY: "1", EMUNAS_MEDIA_ORIGIN: "https://media.example.org" };
+    writeFileSync(file, LIBRARY_TEMPLATE);
+    expect(run(file, { ...deploy, EMUNAS_DOMAIN: "example.org" }).code).toBe(0);
+    expect(readFileSync(file, "utf8")).toContain("form-action 'self' https://library.example.org; frame-ancestors");
+
+    writeFileSync(file, LIBRARY_TEMPLATE);
+    expect(run(file, deploy).code).toBe(1);
+    writeFileSync(file, TEMPLATE);
+    expect(run(file, deploy).code).toBe(0);
   });
 });

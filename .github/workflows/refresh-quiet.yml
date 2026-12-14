@@ -1,14 +1,16 @@
 name: refresh-quiet
 
-# Rebuilds and redeploys only the Quiet site from main, so the build-day "this week" window on the
-# title page (model.ts thisWeekWindow: build day −1…+3) stays current between content deploys.
+# Rebuilds and redeploys the two sites with a build-day "this week" window from main, so it stays
+# current between content deploys: Quiet's title page (catalog/model.ts thisWeekWindow) and
+# Home's This week block (apps/home/src/lib/this-week.ts), both build day −1…+3
+# (@emunas/calendar/week). The name stays refresh-quiet.
 # Every second day: one missed or late run is still covered by the window. Pushes to main run the
-# full deploy.yml instead. Same corpus build and guard as deploy.yml, scoped to Quiet: no tests
-# (main already passed them), no Live, no D1/Vectorize, no emunas-api, no emunas-analytics.
+# full deploy.yml instead. Same corpus build and guard as deploy.yml, scoped to Quiet and Home: no
+# tests (main already passed them), no Live, no D1/Vectorize, no emunas-api, no emunas-analytics.
 # wrangler uploads only changed assets, so a refresh uploads the few pages that carry the date.
-# emunas-quiet is a Worker (worker/index.ts forwards /_e/* over its ANALYTICS service binding to
-# emunas-analytics), so its bundle is dry-run and scanned too; the binding target must already
-# exist, which it does after the first full deploy.
+# emunas-quiet and emunas-home are Workers (each forwards /_e/* over its ANALYTICS service binding
+# to emunas-analytics), so their bundles are dry-run and scanned too; the binding target must
+# already exist, which it does after the first full deploy.
 
 on:
   schedule:
@@ -74,6 +76,7 @@ jobs:
           path: |
             .corpus
             apps/quiet/node_modules/.astro
+            apps/home/node_modules/.astro
             node_modules/.astro
           key: site-build-${{ env.TARGET }}-${{ github.sha }}
           restore-keys: site-build-${{ env.TARGET }}-
@@ -91,22 +94,30 @@ jobs:
 
       - name: Build Quiet
         run: npm run build --workspace=@emunas/quiet
-      - name: Render _headers (media and stats origins into CSP; fails without the media origin)
-        run: npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers
-      - name: Bundle the Quiet Worker for the guard (dry run)
-        working-directory: apps/quiet
-        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/quiet
+      - name: Build Home
+        run: npm run build --workspace=@emunas/home
+      - name: Render _headers (media, stats and Library origins into CSP; fails without the media origin)
+        run: |
+          npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers
+          npx tsx packages/site-headers/src/cli.ts apps/home/dist/_headers
+      - name: Bundle the Quiet and Home Workers for the guard (dry run)
+        run: |
+          (cd apps/quiet && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/quiet)
+          (cd apps/home && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/home)
 
-      - name: Guard post-pass (Quiet output and Worker bundle; any finding stops the deploy)
+      - name: Guard post-pass (Quiet and Home output and Worker bundles; any finding stops the deploy)
         run: >-
           npm run guard --workspace=@emunas/corpus-guard --
-          post --scan .corpus apps/quiet/dist .wrangler/bundles/quiet
+          post --scan .corpus apps/quiet/dist apps/home/dist .wrangler/bundles/quiet .wrangler/bundles/home
           --corpus .corpus --corpus-data data/derived/corpus --report "$RUNNER_TEMP/guard-post.json"
       - name: Budgets
-        run: npm run guard --workspace=@emunas/corpus-guard -- budgets apps/quiet/dist
+        run: npm run guard --workspace=@emunas/corpus-guard -- budgets apps/quiet/dist apps/home/dist
 
       - name: Deploy emunas-quiet
         working-directory: apps/quiet
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --message "refresh ${GITHUB_SHA:0:12}"
+      - name: Deploy emunas-home
+        working-directory: apps/home
         run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --message "refresh ${GITHUB_SHA:0:12}"
 
       - name: Job summary
@@ -115,7 +126,7 @@ jobs:
           GUARD_REPORT: ${{ runner.temp }}/guard-post.json
         run: |
           {
-            echo "## Quiet refresh (${TARGET})"
+            echo "## Quiet and Home refresh (${TARGET})"
             echo ""
             echo "main at ${GITHUB_SHA:0:12}"
             if [ -f "$GUARD_REPORT" ]; then

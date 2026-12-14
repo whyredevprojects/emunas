@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCalendar, calendar } from "@emunas/calendar";
+import { WEEK_DAYS_AFTER, WEEK_DAYS_BEFORE } from "@emunas/calendar/week";
 import { buildCorpusWithAggregates } from "@emunas/corpus/build/aggregate";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,8 +17,6 @@ import CatalogTable from "../src/components/catalog/CatalogTable.astro";
 import ThisWeek from "../src/components/catalog/ThisWeek.astro";
 import { findCorpusDir, loadCatalogCorpus, type CatalogCorpus } from "../src/components/catalog/corpus.ts";
 import {
-  addIsoDays,
-  buildDate,
   catalogRow,
   contentsModel,
   corpusTotals,
@@ -32,8 +31,6 @@ import {
   seriesSummaries,
   thisWeekModel,
   thisWeekWindow,
-  WEEK_DAYS_AFTER,
-  WEEK_DAYS_BEFORE,
   THIS_WEEK_LIMIT,
   type CatalogRow,
 } from "../src/components/catalog/model.ts";
@@ -116,21 +113,6 @@ describe("addresses and helpers", () => {
     for (const p of ["א", "י\"ב", "כ”ח", "ו-ז", "י\"א וי\"ב", "כ\"ג וכ\"ד"]) expect(perekIsNumeral(p), p).toBe(true);
     expect(perekIsNumeral("הקדמה")).toBe(false);
     expect(perekIsNumeral("")).toBe(false);
-  });
-
-  it("takes the build date from EMUNAS_BUILD_DATE, else today in New York", () => {
-    expect(buildDate({ EMUNAS_BUILD_DATE: "2027-03-01" }, new Date("2026-11-15T12:00:00Z"))).toBe("2027-03-01");
-    expect(buildDate({ EMUNAS_BUILD_DATE: "soon" }, new Date("2026-11-16T04:30:00Z"))).toBe("2026-11-15");
-    expect(buildDate({}, new Date("2026-11-16T05:30:00Z"))).toBe("2026-11-16");
-    // EDT: midnight is 04:00 UTC
-    expect(buildDate({}, new Date("2026-07-01T03:59:00Z"))).toBe("2026-06-30");
-    expect(buildDate({}, new Date("2026-07-01T04:01:00Z"))).toBe("2026-07-01");
-  });
-
-  it("adds civil days across month and year ends", () => {
-    expect(addIsoDays("2026-11-30", 1)).toBe("2026-12-01");
-    expect(addIsoDays("2027-01-01", -1)).toBe("2026-12-31");
-    expect(addIsoDays("2027-03-14", 3)).toBe("2027-03-17");
   });
 
   it("finds .corpus/ by walking up, or via EMUNAS_CORPUS_DIR", () => {
