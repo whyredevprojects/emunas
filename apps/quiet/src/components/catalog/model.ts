@@ -15,7 +15,7 @@ import { SOURCE_LANGS, UI_DIR, hebrewNumeral, hebrewYearParts, pickLocalized, pi
 import { formatQuiet } from "@emunas/links";
 import { LANG_SCRIPT } from "@emunas/tokens";
 import { shownText } from "../../lib/content.ts";
-import { weekRowIds } from "../../lib/spoken.ts";
+import { langCounts, weekRowIds } from "../../lib/spoken.ts";
 import type { Ed } from "../../lib/edition.ts";
 import type { CatalogCorpus } from "./corpus.ts";
 
@@ -537,6 +537,8 @@ export interface OccasionPick {
   readonly href: string;
   /** All shiurim of the occasion (both languages, by year). */
   readonly count: number;
+  /** Of those, how many in each spoken language (`langCounts`). */
+  readonly counts: Partial<Record<AudioLang, number>>;
   /**
    * The first few, titles only: up to {@link THIS_WEEK_LIMIT} per spoken language, English first in
    * the English edition (`weekRowIds`, ../../lib/spoken.ts); the first {@link THIS_WEEK_LIMIT} show
@@ -599,6 +601,7 @@ function pick(
     label: occasionLabel(o, ed),
     href: formatQuiet({ kind: "occasion", ed, key: o.key, occasion: kind }),
     count: refs.length,
+    counts: langCounts(refs),
     rows: rowsOf(corpus, weekRowIds(refs, ed, THIS_WEEK_LIMIT), ed),
     ...at,
   };

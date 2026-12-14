@@ -9,7 +9,7 @@
  *   set as Analyze's audio filter). The choice only filters, by CSS on `:root[data-lang-pref]`;
  *   nothing is reordered after the page is built.
  */
-import type { AudioLang } from "@emunas/i18n";
+import { SOURCE_LANGS, type AudioLang } from "@emunas/i18n";
 import type { Ed } from "./edition.ts";
 
 /**
@@ -27,16 +27,39 @@ export const DEFAULT_SPOKEN_PREF: SpokenPref = "both";
  */
 export const SPOKEN_PREF_KEY = "emunas.spokenLang";
 
-/**
- * The control's options in order: All, then the spoken languages, Yiddish (most of the shiurim)
- * before English. A test checks it covers `SOURCE_LANGS`.
- */
-export const SPOKEN_PREFS: readonly SpokenPref[] = [DEFAULT_SPOKEN_PREF, "yi", "en"];
+/** The spoken language the control lists first: Yiddish, the language of most of the shiurim. */
+const SPOKEN_FIRST: AudioLang = "yi";
+
+/** The spoken languages (`SOURCE_LANGS`), `SPOKEN_FIRST` first, the rest in their given order. */
+export const SPOKEN_LANGS: readonly AudioLang[] = [...SOURCE_LANGS].sort((a, b) => Number(b === SPOKEN_FIRST) - Number(a === SPOKEN_FIRST));
+
+/** The control's options in order: All, then `SPOKEN_LANGS`. */
+export const SPOKEN_PREFS: readonly SpokenPref[] = [DEFAULT_SPOKEN_PREF, ...SPOKEN_LANGS];
+
+/** Narrows a value to a spoken language, or null. */
+export function spokenLang(value: unknown): AudioLang | null {
+  return SPOKEN_LANGS.find((l) => l === value) ?? null;
+}
 
 /** Narrows a stored value: a known choice stays, anything else (missing, garbage) is the default. */
 export function parseSpokenPref(value: unknown): SpokenPref {
   return SPOKEN_PREFS.find((p) => p === value) ?? DEFAULT_SPOKEN_PREF;
 }
+
+/** The stored choice (`SPOKEN_PREF_KEY`), the default when there is none or storage is blocked. */
+export function storedSpokenPref(win: Pick<Window, "localStorage"> | null): SpokenPref {
+  try {
+    return parseSpokenPref(win?.localStorage.getItem(SPOKEN_PREF_KEY));
+  } catch {
+    return DEFAULT_SPOKEN_PREF;
+  }
+}
+
+/**
+ * Dispatched on the document by scripts/spoken-pref.ts after the choice is applied (on load when it
+ * is not All, and on every change); `detail` is the choice. Scripts that build lists (search) listen.
+ */
+export const SPOKEN_PREF_EVENT = "spokenpref";
 
 /** The `data-langs` of a list: the spoken languages of its rows, sorted, space-separated ("en yi"). */
 export function langsOf(rows: readonly { readonly lang: AudioLang }[]): string {
@@ -68,4 +91,14 @@ export function weekRowIds(refs: readonly { readonly id: string; readonly lang: 
   const first = preferredLang(ed);
   if (first === null) return kept.map((r) => r.id);
   return [...kept.filter((r) => r.lang === first), ...kept.filter((r) => r.lang !== first)].map((r) => r.id);
+}
+
+/** How many rows there are in each spoken language (a language with none is left out). */
+export function langCounts(rows: readonly { readonly lang: string }[]): Partial<Record<AudioLang, number>> {
+  const out: Partial<Record<AudioLang, number>> = {};
+  for (const r of rows) {
+    const l = spokenLang(r.lang);
+    if (l) out[l] = (out[l] ?? 0) + 1;
+  }
+  return out;
 }

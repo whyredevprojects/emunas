@@ -1,7 +1,8 @@
 ---
 /**
- * The spoken-language control (concept-quiet §8, tech-quiet §7.1): "Shiurim in: All · Yiddish ·
- * English", on a page whose lists mix Yiddish and English shiurim. A preference, not a hard hide:
+ * The spoken-language control (concept-quiet §8, tech-quiet §7.1): "Spoken in: All | Yiddish |
+ * English" (the options a segmented pill, `aria-pressed` on the chosen one), on a page whose lists
+ * mix Yiddish and English shiurim. A preference, not a hard hide:
  * the built page shows All, and the control is `hidden` until scripts/spoken-pref.ts reads the
  * reader's stored choice and shows it. The choice filters by CSS only (rows carry `data-lang`,
  * lists `data-langs`; styles/quiet.css); the script sets `data-lang-pref` on `<html>`. One per page.
@@ -21,12 +22,11 @@ const label = (p: SpokenPref): string => (p === "both" ? t("spoken.both") : lang
 ---
 <div class="spoken-pref" role="group" aria-labelledby="spoken-pref-label" data-spoken-pref data-print="hide" hidden>
   <span id="spoken-pref-label">{t("spoken.label")}</span>
-  {SPOKEN_PREFS.map((p, i) => (
-    <>
-      {i > 0 && <span class="spoken-pref-sep" aria-hidden="true">·</span>}
+  <span class="spoken-pref-options">
+    {SPOKEN_PREFS.map((p) => (
       <button type="button" data-lang-set={p} aria-pressed={p === DEFAULT_SPOKEN_PREF ? "true" : "false"}>{label(p)}</button>
-    </>
-  ))}
+    ))}
+  </span>
 </div>
 
 <script>

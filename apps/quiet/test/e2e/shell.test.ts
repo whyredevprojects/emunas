@@ -716,20 +716,22 @@ describe("analytics", () => {
       expect(total).toBeLessThanOrEqual(3.5 * 1024);
     });
 
-    it("keeps this week's script within 1.5 KB, the spoken-language control within 0.75 KB and the week-stats chunk within 1 KB brotli", () => {
-      // The title page's own script (this week and its player) with the chunks only it imports;
-      // the stats glue and Vite's preload helper are shared with every page and counted above.
-      const week = one((n) => n.startsWith("ThisWeek.astro"), "this week entry");
+    it("keeps this week's script within 2.25 KB, the spoken-language control within 0.75 KB and the week-stats chunk within 1 KB brotli", () => {
+      // An entry's own script with the chunks only it and its siblings import; the stats glue and
+      // Vite's preload helper are shared with every page and counted above.
       const shared = (f: string) => f.startsWith("Base.astro") || f.startsWith("preload-helper") || readFileSync(join(astro(), f), "utf8").includes(OPT_OUT_COOKIE);
-      const imports = [...readFileSync(join(astro(), week), "utf8").matchAll(/from\s*"\.\/([^"]+\.js)"/g)].map((m) => m[1]!).filter((f) => !shared(f));
-      const total = [week, ...imports].reduce((n, f) => n + br(f), 0);
-      log("this week entry", week);
-      console.log(`[quiet analytics] this week with its own imports (${imports.join(", ") || "none"}): ${total} B brotli`);
-      expect(total).toBeLessThanOrEqual(1.5 * 1024);
+      const own = (entry: string) => {
+        const imports = [...readFileSync(join(astro(), entry), "utf8").matchAll(/from\s*"\.\/([^"]+\.js)"/g)].map((m) => m[1]!).filter((f) => !shared(f));
+        const total = [entry, ...imports].reduce((n, f) => n + br(f), 0);
+        console.log(`[quiet analytics] ${entry} with its own imports (${imports.join(", ") || "none"}): ${total} B brotli`);
+        return total;
+      };
+      // The title page: the visitor's day (this-week.ts) and the player, with its resume store.
+      const week = one((n) => n.startsWith("ThisWeek.astro"), "this week entry");
+      expect(own(week)).toBeLessThanOrEqual(2.25 * 1024);
       expect(readFileSync(join(astro(), week), "utf8")).toContain("week-stats.");
-      const spoken = one((n) => n.startsWith("spoken-pref."), "spoken-pref chunk");
-      log("spoken-pref", spoken);
-      expect(br(spoken)).toBeLessThanOrEqual(0.75 * 1024);
+      const spoken = one((n) => n.startsWith("SpokenPref.astro"), "spoken-language control entry");
+      expect(own(spoken)).toBeLessThanOrEqual(0.75 * 1024);
       const stats = one((n) => n.startsWith("week-stats."), "week-stats chunk");
       log("week-stats", stats);
       expect(br(stats)).toBeLessThanOrEqual(1024);

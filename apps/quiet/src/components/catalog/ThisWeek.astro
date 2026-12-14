@@ -15,6 +15,7 @@
  */
 import type { Ed } from "../../lib/edition.ts";
 import { mixesLangs } from "../../lib/spoken.ts";
+import { useT } from "../../i18n/index.ts";
 import SpokenPref from "../SpokenPref.astro";
 import type { OccasionPick, SeasonPick, ThisWeekDay, ThisWeekWindow } from "./model.ts";
 import { useCatalogT } from "./strings.ts";
@@ -31,6 +32,7 @@ interface Props {
 
 const { ed, week, tracks } = Astro.props;
 const c = useCatalogT(ed);
+const t = useT(ed);
 const picksOf = (d: ThisWeekDay) => d.blocks.map((k) => week.blocks.get(k)).filter((p): p is OccasionPick => p !== undefined);
 const seasonsOf = (d: ThisWeekDay) => d.seasons.map((k) => week.seasons.get(k)).filter((p): p is SeasonPick => p !== undefined);
 const lead = (d: ThisWeekDay) => (d.hebrewDate ? c("home.thisWeekLead", { date: d.hebrewDate }) : "");
@@ -39,7 +41,7 @@ const todaySeasons = seasonsOf(week.today);
 const mixed = mixesLangs([...week.blocks.values()].flatMap((p) => p.rows));
 ---
 {week.days.some((d) => d.blocks.length > 0) && (
-  <section class="this-week" aria-labelledby="this-week" data-this-week data-week-date={week.today.date}>
+  <section class="this-week" aria-labelledby="this-week" data-this-week data-week-date={week.today.date} data-msg-play={t("week.play")} data-msg-pause={t("week.pause")}>
     <h2 id="this-week">{c("home.thisWeek")}</h2>
     <p class="this-week-lead" data-week-lead hidden={todayLead === ""}>{todayLead}</p>
     {mixed && <SpokenPref ed={ed} />}

@@ -16,6 +16,8 @@ export interface WeekTrack {
   readonly url: string;
   /** Its copy with the sound improved by AI, or null. */
   readonly cleaned: string | null;
+  /** True when this recording is the whole shiur (one part), so its length is the shiur's. */
+  readonly whole: boolean;
 }
 
 /** The first recording of one shiur, or null when the shiur has none that can be played. */
@@ -26,7 +28,7 @@ export function weekTrack(corpus: Pick<CatalogCorpus, "audio">, recordingIds: re
   if (!entry?.playable) return null;
   const r = { audioUrl: entry.url, cleanedUrl: entry.cleanedUrl };
   const url = playableUrl(r);
-  return url === null ? null : { rec, url, cleaned: cleanedUrl(r) };
+  return url === null ? null : { rec, url, cleaned: cleanedUrl(r), whole: recordingIds.length === 1 };
 }
 
 /** The track of every title the window carries (every day's blocks), by shiur id. */

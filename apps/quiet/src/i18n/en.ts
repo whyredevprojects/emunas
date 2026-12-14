@@ -45,11 +45,14 @@ export const en = {
   "listen.noSupport": "This browser cannot play the recording here. Use the download link.",
 
   "week.play": "Play",
+  "week.pause": "Pause",
 
-  "spoken.label": "Shiurim in:",
+  "spoken.label": "Spoken in:",
   "spoken.both": "All",
   "spoken.empty": "No shiurim in {language} here.",
   "spoken.showAll": "Show all",
+  "spoken.shown": "{shown} of {count} shown",
+  "spoken.inLang": "{count} in {language}",
 
   "citation.label": "Details",
   "citation.number": "no. {n}",

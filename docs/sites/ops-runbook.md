@@ -583,7 +583,7 @@ debugging from scratch.
   (`npm run -s writeup:budget -- <shiurId>`). If the shiur is long, raise the target to the new
   largest file plus ~20% and update the comment. If not, fix the write-up in the pipeline.
 
-**Library stats glue over 2.5 KB brotli** (`quiet-e2e`, `shell.test.ts` "keeps the stats glue every page loads within 2.5 KB brotli")
+**Library stats glue over its brotli budget** (`quiet-e2e`, `shell.test.ts` "keeps the stats glue every page loads, with the shared chunk it imports, within 3.5 KB brotli")
 - *What it checks:* the analytics glue every Library page loads, in the shell suite's stats test
   build. The other analytics budgets: listen-stats chunk ≤ 1.5 KB (958 B at merge), Counterscale tracker chunk ≤ 1.5 KB
   (1,283 B), the player ≤ 6 KB and the search glue ≤ 3 KB with analytics on. Analyze's analytics
@@ -594,6 +594,15 @@ debugging from scratch.
 - *Fix:* find what grew (`EVENTS` in `@emunas/analytics` is tree-shaken per site; check that new
   top-level code is marked `/* @__PURE__ */`). Move Library-only code into a lazy chunk. Don't raise
   the budget silently.
+- *Seen 2026-12-14 (title-page play buttons):* the glue went from 2,512 to 2,564 B with no glue code
+  changed. Rollup moved the UI-language tables of `@emunas/i18n` (`UI_LANGS`, `UI_DIR`, `isUiLang`)
+  out of Vite's preload-helper chunk (825 → 729 B) into the glue, because the title page's entry now
+  has an `import()` (the lazy `week-stats` chunk) but no use of the tables, so the helper no longer
+  has the same set of importers as the tables. Not the `@emunas/i18n` barrel: importing the
+  audio-version choice by a subpath gave byte-identical chunks. Both chunks load on every page, and
+  their sum fell (3,337 → 3,293 B). *Fix used:* the test measures the glue (≤ 2.75 KB) and the glue
+  with the chunks it imports (≤ 3.5 KB) together. If the glue alone fails again, check whether the
+  sum grew: if not, it is the tables moving again.
 
 **Quiet Lighthouse: LCP over 1.8 s on `/en/sources/`** (ci.yml `lighthouse`)
 - *Why it fails:* the works index is one long page, and its LCP follows its HTML size. Works with

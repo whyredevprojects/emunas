@@ -6,15 +6,12 @@
  * `button[data-lang-set]` (the control's options, and "Show all" in an emptied list's note)
  * stores and applies the choice; focus leaving a note that disappears goes to the control.
  *
- * Other scripts that build lists (search) listen for `SPOKEN_PREF_EVENT` on the document and read
- * the choice with `currentSpokenPref`. In a build with analytics a change is counted
+ * Other scripts that build lists (search) listen for `SPOKEN_PREF_EVENT` (lib/spoken.ts) on the
+ * document, whose `detail` is the choice. In a build with analytics a change is counted
  * (`lang_filter`, the choice only).
  */
 import { withStats } from "../lib/stats.client.ts";
-import { DEFAULT_SPOKEN_PREF, SPOKEN_PREF_KEY, parseSpokenPref, type SpokenPref } from "../lib/spoken.ts";
-
-/** Dispatched on the document after the choice is applied (on load when it is not All, and on every change). */
-export const SPOKEN_PREF_EVENT = "spokenpref";
+import { DEFAULT_SPOKEN_PREF, SPOKEN_PREF_EVENT, SPOKEN_PREF_KEY, parseSpokenPref, storedSpokenPref, type SpokenPref } from "../lib/spoken.ts";
 
 /** The choice applied to the page (`data-lang-pref` on `<html>`), All when none. */
 export function currentSpokenPref(doc: Document): SpokenPref {
@@ -29,18 +26,13 @@ export function applySpokenPref(doc: Document, pref: SpokenPref): void {
   for (const b of doc.querySelectorAll<HTMLButtonElement>("[data-spoken-pref] button[data-lang-set]")) {
     b.setAttribute("aria-pressed", String(b.dataset["langSet"] === pref));
   }
-  doc.dispatchEvent(new CustomEvent(SPOKEN_PREF_EVENT));
+  doc.dispatchEvent(new CustomEvent(SPOKEN_PREF_EVENT, { detail: pref }));
 }
 
 export function initSpokenPref(doc: Document, win: Window): void {
   const controls = doc.querySelectorAll<HTMLElement>("[data-spoken-pref]");
   if (controls.length === 0) return;
-  let pref: SpokenPref;
-  try {
-    pref = parseSpokenPref(win.localStorage.getItem(SPOKEN_PREF_KEY));
-  } catch {
-    pref = DEFAULT_SPOKEN_PREF;
-  }
+  let pref = storedSpokenPref(win);
   for (const c of controls) c.hidden = false;
   if (pref !== DEFAULT_SPOKEN_PREF) applySpokenPref(doc, pref);
 

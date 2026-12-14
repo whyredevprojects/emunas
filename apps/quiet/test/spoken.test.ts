@@ -11,7 +11,8 @@ import { AUDIO_FILTERS, EVENTS } from "@emunas/analytics";
 import { SOURCE_LANGS } from "@emunas/i18n";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_SPOKEN_PREF, SPOKEN_PREFS, SPOKEN_PREF_KEY, langsOf, mixesLangs, parseSpokenPref, preferredLang, weekRowIds } from "../src/lib/spoken.ts";
-import { SPOKEN_PREF_EVENT, applySpokenPref, currentSpokenPref, initSpokenPref } from "../src/scripts/spoken-pref.ts";
+import { SPOKEN_PREF_EVENT } from "../src/lib/spoken.ts";
+import { applySpokenPref, currentSpokenPref, initSpokenPref } from "../src/scripts/spoken-pref.ts";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -20,7 +21,6 @@ describe("the stored choice", () => {
     expect([...SPOKEN_PREFS].sort()).toEqual([...AUDIO_FILTERS].sort());
     expect(SPOKEN_PREFS[0]).toBe(DEFAULT_SPOKEN_PREF);
     expect(SPOKEN_PREFS.slice(1).sort()).toEqual([...SOURCE_LANGS].sort());
-    expect(SPOKEN_PREFS).toEqual(["both", "yi", "en"]);
     expect(SPOKEN_PREF_KEY).toBe("emunas.spokenLang");
   });
 
@@ -74,11 +74,15 @@ describe("the filter rules", () => {
   const css = readFileSync(join(app, "src/styles/quiet.css"), "utf8");
   it("has a block of rules for every spoken language", () => {
     for (const l of SOURCE_LANGS) {
-      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-langs] > [data-lang]:not([data-lang="${l}"])`);
-      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-langs] > tbody > [data-lang]:not([data-lang="${l}"])`);
-      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-langs]:not([data-langs~="${l}"]) ~ .lang-empty[data-for="${l}"]`);
+      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-langs] > [data-lang]:not([data-lang="${l}"]):not([data-playing])`);
+      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-langs] > tbody > [data-lang]:not([data-lang="${l}"]):not([data-playing])`);
+      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-langs]:not([data-langs~="${l}"]):not(:has(> [data-playing])) ~ .lang-empty[data-for="${l}"]`);
+      expect(css).toContain(`:root[data-lang-pref="${l}"] [data-pref-only="${l}"]`);
     }
-    expect(css).toContain(":root:not([data-lang-pref]) [data-langs] > [data-extra]");
+    expect(css).toContain(":root:not([data-lang-pref]) [data-langs] > [data-extra]:not([data-playing])");
+    // the choice is for the screen: the filter rules are inside `@media not print`
+    const screen = css.slice(css.indexOf("@media not print"));
+    expect(screen).toContain(':root[data-lang-pref="yi"] [data-langs] > [data-lang]');
   });
 });
 

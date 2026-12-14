@@ -22,7 +22,8 @@ import { loadCatalogCorpus } from "../../../components/catalog/corpus.ts";
 import { contentsHref, sectionModel, sectionSummaries, type CatalogRow, type RowGroup } from "../../../components/catalog/model.ts";
 import { useCatalogT, type CatalogKey } from "../../../components/catalog/strings.ts";
 import { runAttrs } from "../../../lib/bidi.ts";
-import { mixesLangs } from "../../../lib/spoken.ts";
+import SpokenCount from "../../../components/SpokenCount.astro";
+import { langCounts, mixesLangs } from "../../../lib/spoken.ts";
 import { EDS, type Ed } from "../../../lib/edition.ts";
 import { useT } from "../../../i18n/index.ts";
 
@@ -70,7 +71,7 @@ const mixed = mixesLangs(model.rows);
 >
   <header class="section-head">
     <h1><bdi {...titleAttrs}>{section.title}</bdi></h1>
-    <p class="section-meta">{c("count.shiurim", { count: section.count })}</p>
+    <p class="section-meta"><SpokenCount ed={ed} all={c("count.shiurim", { count: section.count })} total={section.count} counts={mixed ? langCounts(model.rows) : {}} /></p>
     {model.series.length > 0 && (
       <p class="section-series">
         {c("section.alsoSeries")}{" "}

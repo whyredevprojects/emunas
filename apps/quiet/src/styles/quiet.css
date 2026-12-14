@@ -218,15 +218,18 @@
   /* Every item has its "·" before it, and the list is pulled back by one separator's width inside
      a nav that clips its inline overflow: the separator that starts a line (the first, and any
      after a wrap on a narrow screen) falls outside and is never seen. The nav keeps a sliver of
-     padding so a focus ring on the first item is not clipped. */
+     padding on both sides, so a focus ring on the first or last item of a line is not clipped.
+     `overflow-x`, not the logical `overflow-inline`, which Safari lacks: in this horizontal text
+     it is the same axis in both directions, and the config forbids only physical sides, so it
+     passes stylelint as it is. `clip` (not `hidden`) leaves the block axis visible. */
   .site-nav {
     --nav-sep: calc(2 * var(--space-s) + 0.3em);
     --nav-ring: var(--space-2xs);
 
     flex: 1 1 auto;
     overflow-x: clip;
-    padding-inline-start: var(--nav-ring);
-    margin-inline-start: calc(-1 * var(--nav-ring));
+    padding-inline: var(--nav-ring);
+    margin-inline: calc(-1 * var(--nav-ring));
   }
 
   .site-nav ul {
@@ -537,13 +540,15 @@
     cursor: pointer;
   }
 
-  /* The spoken-language control: one muted line, "Shiurim in: All · Yiddish · English"; the
-     options are text buttons (≥ 24px target), the chosen one in ink and semibold. */
+  /* The spoken-language control, "Spoken in: All | Yiddish | English": its muted label, then the
+     options as one segmented pill (32 px high), the chosen one filled in ink; clear of the
+     heading above and of what follows. */
   .spoken-pref {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-2xs);
+    align-items: center;
+    gap: var(--space-2xs) var(--space-xs);
+    margin-block: var(--space-s);
     font-size: var(--step-0);
     color: var(--color-ink-muted);
   }
@@ -552,7 +557,37 @@
     display: none;
   }
 
-  .spoken-pref button,
+  .spoken-pref-options {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    border: var(--rule-hairline) solid var(--color-rule-strong);
+    border-radius: 999px;
+  }
+
+  .spoken-pref-options button {
+    min-block-size: 32px;
+    padding-block: 2px;
+    padding-inline: var(--space-s);
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--color-ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .spoken-pref-options button:hover {
+    background: var(--color-paper-sunk);
+  }
+
+  .spoken-pref-options button[aria-pressed="true"] {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-weight: var(--weight-semibold);
+  }
+
   .lang-empty-all {
     min-block-size: 24px;
     padding-block: 2px;
@@ -567,15 +602,8 @@
     cursor: pointer;
   }
 
-  .spoken-pref button:hover,
   .lang-empty-all:hover {
     color: var(--color-accent-hover);
-  }
-
-  .spoken-pref button[aria-pressed="true"] {
-    color: var(--color-ink);
-    font-weight: var(--weight-semibold);
-    text-decoration-line: none;
   }
 
   /* Times: the one way a time is shown. Ordinary digits, aligned in lists. */
@@ -667,40 +695,67 @@
  * §7.1). Built pages show All. On a page with the control, the script sets `data-lang-pref` on
  * <html> for a choice; then rows (`[data-lang]`, children of a list or table body with
  * `data-langs`) of another language and whole lists without the language are hidden, and a list's
- * note (`.lang-empty[data-for]`, SpokenEmpty.astro) says it is empty. The rows past the first few
- * of a "this week" block (`data-extra`) show only under a choice. One block of rules per spoken
- * language (`SOURCE_LANGS`; test/spoken.test.ts checks each is here). `!important` because the
- * components' own (unlayered) rules set `display` on these rows.
+ * note (`.lang-empty[data-for]`, SpokenEmpty.astro) says it is empty. A count says what is left
+ * (`[data-pref-only]`, SpokenCount.astro, in place of `[data-pref-all]`). The rows past the first
+ * few of a "this week" block (`data-extra`) show only under a choice. The row that is playing or
+ * paused part way (`data-playing`, scripts/week-player.ts) stays whatever the choice. One block of
+ * rules per spoken language (`SOURCE_LANGS`; test/spoken.test.ts checks each is here).
+ * `!important` because the components' own (unlayered) rules set `display` on these rows. On paper
+ * the choice does not apply: a printed page has every row, as built.
  */
 @layer utilities {
-  :root:not([data-lang-pref]) [data-langs] > [data-extra] {
-    display: none !important;
-  }
-
   .lang-empty {
     display: none;
     font-size: var(--step-0);
     color: var(--color-ink-muted);
   }
 
-  :root[data-lang-pref="yi"] [data-langs] > [data-lang]:not([data-lang="yi"]),
-  :root[data-lang-pref="yi"] [data-langs] > tbody > [data-lang]:not([data-lang="yi"]),
-  :root[data-lang-pref="yi"] [data-langs]:not([data-langs~="yi"]) {
-    display: none !important;
+  [data-pref-only] {
+    display: none;
   }
 
-  :root[data-lang-pref="yi"] [data-langs]:not([data-langs~="yi"]) ~ .lang-empty[data-for="yi"] {
-    display: block;
+  @media print {
+    [data-langs] > [data-extra] {
+      display: none !important;
+    }
   }
 
-  :root[data-lang-pref="en"] [data-langs] > [data-lang]:not([data-lang="en"]),
-  :root[data-lang-pref="en"] [data-langs] > tbody > [data-lang]:not([data-lang="en"]),
-  :root[data-lang-pref="en"] [data-langs]:not([data-langs~="en"]) {
-    display: none !important;
-  }
+  @media not print {
+    :root:not([data-lang-pref]) [data-langs] > [data-extra]:not([data-playing]) {
+      display: none !important;
+    }
 
-  :root[data-lang-pref="en"] [data-langs]:not([data-langs~="en"]) ~ .lang-empty[data-for="en"] {
-    display: block;
+    :root[data-lang-pref] [data-pref-all] {
+      display: none !important;
+    }
+
+    :root[data-lang-pref="yi"] [data-langs] > [data-lang]:not([data-lang="yi"]):not([data-playing]),
+    :root[data-lang-pref="yi"] [data-langs] > tbody > [data-lang]:not([data-lang="yi"]):not([data-playing]),
+    :root[data-lang-pref="yi"] [data-langs]:not([data-langs~="yi"]):not(:has(> [data-playing])) {
+      display: none !important;
+    }
+
+    :root[data-lang-pref="yi"] [data-pref-only="yi"] {
+      display: inline;
+    }
+
+    :root[data-lang-pref="yi"] [data-langs]:not([data-langs~="yi"]):not(:has(> [data-playing])) ~ .lang-empty[data-for="yi"] {
+      display: block;
+    }
+
+    :root[data-lang-pref="en"] [data-langs] > [data-lang]:not([data-lang="en"]):not([data-playing]),
+    :root[data-lang-pref="en"] [data-langs] > tbody > [data-lang]:not([data-lang="en"]):not([data-playing]),
+    :root[data-lang-pref="en"] [data-langs]:not([data-langs~="en"]):not(:has(> [data-playing])) {
+      display: none !important;
+    }
+
+    :root[data-lang-pref="en"] [data-pref-only="en"] {
+      display: inline;
+    }
+
+    :root[data-lang-pref="en"] [data-langs]:not([data-langs~="en"]):not(:has(> [data-playing])) ~ .lang-empty[data-for="en"] {
+      display: block;
+    }
   }
 }
 

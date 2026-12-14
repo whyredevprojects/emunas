@@ -163,7 +163,8 @@ describe("search index", () => {
     for (const ed of EDS) {
       const html = readFileSync(join(outDir, ed, "search", "index.html"), "utf8");
       const srcs = [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!);
-      const glue = srcs.filter((s) => !s.includes("Base.astro"));
+      // the page's own glue; the spoken-language control has its own entry (budget: shell.test.ts)
+      const glue = srcs.filter((s) => !s.includes("Base.astro") && !s.includes("SpokenPref.astro"));
       expect(glue.length, srcs.join(",")).toBe(1);
       const js = readFileSync(join(outDir, glue[0]!));
       const br = brotliCompressSync(js, { params: { [zc.BROTLI_PARAM_QUALITY]: 11 } }).length;
@@ -235,6 +236,71 @@ describe.each(EDS)("search page, %s edition", (ed) => {
     const r = await search(page, "״ ״");
     expect(r.hrefs).toEqual([]);
     expect(r.status).toBe(await page.getAttribute("[data-search]", "data-msg-none"));
+    await page.context().close();
+  });
+});
+
+describe("search page and the spoken-language choice", () => {
+  /** A stand-in Pagefind: "only" finds two Yiddish shiurim, "mixed" also an English one; it counts the searches narrowed to English. */
+  const FAKE_PAGEFIND = `
+    const rec = (i, lang) => ({ id: "r" + i, lang, score: 1, data: async () => ({ url: "shiur/s" + i + "/", meta: { titleOriginal: "T" + i, lang } }) });
+    export async function search(term, o) {
+      const f = (o && o.filters) || {};
+      if (f.type === "entry") return { results: [] };
+      if (f.lang === "en") window.__enSearches = (window.__enSearches || 0) + 1;
+      const all = /mixed/.test(term) ? [rec(1, "yi"), rec(2, "yi"), rec(3, "en")] : [rec(1, "yi"), rec(2, "yi")];
+      return { results: f.lang ? all.filter((r) => r.lang === f.lang) : all };
+    }`;
+
+  async function openWith(path: string, pref: string | null): Promise<ErrPage> {
+    const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
+    await context.route("**/pagefind/pagefind.js", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: FAKE_PAGEFIND }));
+    if (pref) await context.addInitScript((p) => localStorage.setItem("emunas.spokenLang", p), pref);
+    const page: ErrPage = await context.newPage();
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors!.push(String(e)));
+    await page.goto(origin + path, { waitUntil: "load" });
+    return page;
+  }
+  const settled = (page: Page) =>
+    page.waitForFunction(() => {
+      const s = document.querySelector("[data-search-status]")?.textContent ?? "";
+      return s !== "" && s !== document.querySelector<HTMLElement>("[data-search]")?.dataset["msgSearching"];
+    });
+
+  it("searches once on load with the stored choice; a choice that leaves nothing shows its note, not 'No results'", async () => {
+    const page = await openWith("/en/search/?q=only", "en");
+    await settled(page);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as { __enSearches?: number }).__enSearches)).toBe(1);
+    expect(await page.locator("[data-search-shiurim] .lang-empty[data-for=en]").isVisible()).toBe(true);
+    const status = page.locator("[data-search-status]");
+    expect(await status.textContent()).toBe(await page.getAttribute("[data-search]", "data-msg-none"));
+    expect(await status.getAttribute("class")).toContain("visually-hidden");
+    expect(await page.locator("[data-search-showall]").isVisible()).toBe(false);
+    // the note's Show all brings back every shiur
+    await page.locator("[data-search-shiurim] .lang-empty[data-for=en] button").click();
+    await expect.poll(() => page.locator(".search-result").count()).toBe(2);
+    expect(await status.textContent()).toBe("2 shiurim");
+    expect(await status.getAttribute("class")).not.toContain("visually-hidden");
+    expect(await page.locator("[data-search-shiurim] .lang-empty:visible").count()).toBe(0);
+    expect(page.errors).toEqual([]);
+    await page.context().close();
+  });
+
+  it("says how many of all are shown under a choice, with Show all", async () => {
+    const page = await openWith("/en/search/?q=mixed", "en");
+    await settled(page);
+    const status = page.locator("[data-search-status]");
+    expect(await status.textContent()).toBe("1 of 3 shown");
+    const showAll = page.locator("[data-search-showall] button");
+    expect(await showAll.isVisible()).toBe(true);
+    await showAll.click();
+    await expect.poll(() => status.textContent()).toBe("3 shiurim");
+    expect(await page.locator("[data-search-showall]").isVisible()).toBe(false);
+    expect(await page.getAttribute("html", "data-lang-pref")).toBeNull();
+    expect(await axe(page)).toEqual([]);
+    expect(page.errors).toEqual([]);
     await page.context().close();
   });
 });

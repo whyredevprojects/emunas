@@ -429,12 +429,14 @@ describe("search: synonyms and headword results", () => {
     const pf = localPagefind(allRecords());
     const q = query("Shabbos");
     const all = await searchAll(pf, q);
+    expect(all.all).toBe(all.total);
     expect(new Set(all.shiurim.map((s) => s.meta["lang"]))).toEqual(new Set(["yi", "en"]));
     for (const lang of ["yi", "en"] as const) {
       const only = await searchAll(pf, q, 50, lang);
       expect(only.shiurim.length).toBeGreaterThan(0);
       expect(only.shiurim.every((s) => s.meta["lang"] === lang)).toBe(true);
       expect(only.total).toBe(all.shiurim.filter((s) => s.meta["lang"] === lang).length);
+      expect(only.all).toBe(all.total);
       expect(only.entries).toEqual(all.entries);
     }
   });

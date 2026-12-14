@@ -352,24 +352,35 @@ describe.each(EDS)("%s edition", (ed) => {
     expect(await buttons.count()).toBeGreaterThan(1);
     const first = buttons.nth(0);
     const second = buttons.nth(1);
+    const name = (b: typeof first) => b.evaluate((el) => el.querySelector(".visually-hidden")!.textContent);
+    const play = await page.getAttribute("[data-this-week]", "data-msg-play");
+    const pause = await page.getAttribute("[data-this-week]", "data-msg-pause");
+    expect(await name(first)).toBe(play);
+    // a 44 px target
+    const box = (await first.boundingBox())!;
+    expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     await first.click();
-    await expect.poll(() => first.getAttribute("aria-pressed")).toBe("true");
+    await expect.poll(() => first.getAttribute("data-playing")).toBe("");
+    expect(await name(first)).toBe(pause);
     await expect.poll(() => page.locator("[data-this-week] .week-time").count()).toBe(1);
     expect(await page.locator("[data-this-week] audio").count()).toBe(1);
     await second.click();
-    await expect.poll(() => second.getAttribute("aria-pressed")).toBe("true");
-    expect(await first.getAttribute("aria-pressed")).toBe("false");
+    await expect.poll(() => second.getAttribute("data-playing")).toBe("");
+    expect(await first.getAttribute("data-playing")).toBeNull();
+    expect(await name(first)).toBe(play);
     expect(await page.locator("[data-this-week] audio").getAttribute("src")).toBe(await second.getAttribute("data-src"));
     await second.click();
-    await expect.poll(() => second.getAttribute("aria-pressed")).toBe("false");
-    // the pressed state is a toggle button with a name: "Play" and the title
+    await expect.poll(() => second.getAttribute("data-playing")).toBeNull();
+    // the name: "Play" or "Pause", then the title; no pressed state
     expect(await second.getAttribute("aria-labelledby")).toMatch(/-play \S+-title$/);
+    expect(await second.getAttribute("aria-pressed")).toBeNull();
     expect(errors).toEqual([]);
     await page.context().close();
     // axe (injected, so without the CSP) with a title playing
     const playing = await open(`/${ed}/`, { media: true });
     await playing.locator("[data-week-grid] button.week-play:visible").first().click();
-    await expect.poll(() => playing.locator("[data-week-grid] button.week-play[aria-pressed=true]").count()).toBeGreaterThan(0);
+    await expect.poll(() => playing.locator("[data-week-grid] button.week-play[data-playing]").count()).toBeGreaterThan(0);
     const v = await axe(playing);
     expect(v, JSON.stringify(v, null, 1)).toEqual([]);
     await playing.context().close();
@@ -380,11 +391,36 @@ describe.each(EDS)("%s edition", (ed) => {
     await off.context().close();
   });
 
+  it("this week: the playing row stays when the spoken-language choice would hide it, paused part way too", async () => {
+    const page = await open(`/${ed}/`, { media: true });
+    const rec = await page.locator("[data-week-grid] li[data-lang=yi]:visible button.week-play").first().getAttribute("data-rec");
+    const row = page.locator(`[data-week-grid] li:has(button.week-play[data-rec="${rec}"])`).first();
+    await row.locator("button.week-play").click();
+    await expect.poll(() => row.getAttribute("data-playing")).toBe("");
+    await page.locator("[data-spoken-pref] button[data-lang-set=en]").click();
+    expect(await row.isVisible()).toBe(true);
+    // only the playing shiur's rows (it may be in two blocks)
+    expect(await page.locator("[data-week-grid] li[data-lang=yi]:not([data-playing]):visible").count()).toBe(0);
+    // paused part way it stays; the next title played lets the filter take it
+    await expect.poll(() => page.evaluate(() => document.querySelector<HTMLAudioElement>("[data-this-week] audio")!.currentTime)).toBeGreaterThan(0);
+    await row.locator("button.week-play").click();
+    await expect.poll(() => row.locator("button.week-play").getAttribute("data-playing")).toBeNull();
+    expect(await row.isVisible()).toBe(true);
+    const en = page.locator("[data-week-grid] li[data-lang=en] button.week-play:visible").first();
+    if ((await en.count()) > 0) {
+      await en.click();
+      await expect.poll(() => row.isVisible()).toBe(false);
+    }
+    await page.context().close();
+  });
+
   it("the spoken-language choice filters this week and the contents, is kept, and says when a list is empty", async () => {
     const page = await open(`/${ed}/contents/`);
     const control = page.locator("[data-spoken-pref]");
     await expect.poll(() => control.isVisible()).toBe(true);
     expect(await control.locator("button[aria-pressed=true]").getAttribute("data-lang-set")).toBe("both");
+    // not link-styled: the options are a segmented pill
+    expect(await control.locator("button").first().evaluate((b) => getComputedStyle(b).textDecorationLine)).toBe("none");
     await control.locator("button[data-lang-set=en]").click();
     expect(await page.getAttribute("html", "data-lang-pref")).toBe("en");
     expect(await page.locator("#yiddish").isVisible()).toBe(false);
@@ -418,6 +454,26 @@ describe.each(EDS)("%s edition", (ed) => {
     expect(await p.getAttribute("html", "data-lang-pref")).toBeNull();
     expect(await p.locator("[data-spoken-pref] button[data-lang-set=both]").evaluate((b) => b === document.activeElement)).toBe(true);
     await ctx.close();
+  });
+
+  it("a filtered list says how many of all it shows, and a printed page has every row", async () => {
+    const page = await open(`/${ed}/calendar/parsha/vayigash/`);
+    const all = page.locator(".cal-intro [data-pref-all]");
+    expect(await all.isVisible()).toBe(true);
+    const total = (await page.locator("ol[data-langs] > li").count());
+    await page.locator("[data-spoken-pref] button[data-lang-set=en]").click();
+    expect(await all.isVisible()).toBe(false);
+    const shown = page.locator(".cal-intro [data-pref-only=en]");
+    expect(await shown.isVisible()).toBe(true);
+    const visible = await page.locator("ol[data-langs] > li:visible").count();
+    expect(await shown.innerText()).toContain(ed === "en" ? `${visible} of ${total} shown` : String(visible));
+    await page.emulateMedia({ media: "print" });
+    expect(await page.locator("ol[data-langs] > li:visible").count()).toBe(total);
+    expect(await all.isVisible()).toBe(true);
+    await page.emulateMedia({ media: "screen" });
+    await shown.locator("button").click();
+    expect(await page.getAttribute("html", "data-lang-pref")).toBeNull();
+    await page.context().close();
   });
 
   it("section page: jump list targets exist, catalog-only rows have an empty notes cell, greyed rows say so", async () => {

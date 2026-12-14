@@ -12,7 +12,8 @@ import NotesKey from "../../../../../components/calendar/NotesKey.astro";
 import OccasionName from "../../../../../components/calendar/OccasionName.astro";
 import ShiurList from "../../../../../components/calendar/ShiurList.astro";
 import SpokenPref from "../../../../../components/SpokenPref.astro";
-import { mixesLangs } from "../../../../../lib/spoken.ts";
+import SpokenCount from "../../../../../components/SpokenCount.astro";
+import { langCounts, mixesLangs } from "../../../../../lib/spoken.ts";
 import TopicLine from "../../../../../components/calendar/TopicLine.astro";
 import { loadCalendarData } from "../../../../../components/calendar/data.ts";
 import { calendarHref, occasionPage, parshaKeys } from "../../../../../components/calendar/model.ts";
@@ -53,7 +54,7 @@ const mixed = mixesLangs(page.shiurim);
   <TopicLine ed={ed} kind="parsha" occasionKey={key} name={page.name} />
   {page.count > 0 ? (
     <>
-      <p class="cal-intro">{t("cal.parsha.pageIntro")} <span class="count">{t("cal.count", { count: page.count })}</span></p>
+      <p class="cal-intro">{t("cal.parsha.pageIntro")} <SpokenCount ed={ed} all={t("cal.count", { count: page.count })} total={page.count} counts={mixed ? langCounts(page.shiurim) : {}} /></p>
       {mixed && <SpokenPref ed={ed} />}
       <NotesKey ed={ed} entries={page.shiurim} />
       <ShiurList ed={ed} entries={page.shiurim} filterable={mixed} />

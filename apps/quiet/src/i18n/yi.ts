@@ -48,11 +48,14 @@ export const yi: MessageTable<UiKey> = {
   "listen.noSupport": "דער בראוזער קען דא נישט שפילן די רעקארדירונג. נוצט דעם לינק צום אראפלאדן.",
 
   "week.play": "שפילן",
+  "week.pause": "אפשטעלן",
 
   "spoken.label": "שיעורים אויף:",
   "spoken.both": "אלע",
   "spoken.empty": "דא זענען נישטא קיין שיעורים אויף {language}.",
   "spoken.showAll": "ווייזט אלע",
+  "spoken.shown": "מ'ווייזט {shown} פון {count}",
+  "spoken.inLang": "{count} אויף {language}",
 
   "citation.label": "פרטים",
   "citation.number": "נומ׳ {n}",

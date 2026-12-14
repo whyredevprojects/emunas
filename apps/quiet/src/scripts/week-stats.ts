@@ -11,7 +11,8 @@
  * - `listen_end` once per recording, on `ended`.
  *
  * The recording is taken on `play`, so the `pause` the player causes when it switches titles is
- * still counted for the title that was playing.
+ * still counted for the title that was playing. `play_start` is sent on `playing`, once a file
+ * really plays: when the improved copy fails and the original plays instead, it says "o".
  */
 import { ListenMeter } from "@emunas/analytics/listen";
 import { withStats } from "../lib/stats.client.ts";
@@ -32,15 +33,19 @@ export function weekStats(a: HTMLAudioElement): void {
       const sec = cur ? meter().takeDelta() : 0;
       if (sec > 0) t.track("listen", { id: cur, sec });
     };
-    const start = (): void => {
+    const take = (): void => {
       cur = a.dataset["rec"] ?? "";
+    };
+    const start = (): void => {
+      take();
       if (!cur) return;
       const cleaned = a.dataset["cleaned"];
       const version = cleaned && a.getAttribute("src") === cleaned ? "c" : "o";
       t.once(`play:${cur}`, "play_start", { id: cur, version, resume: a.currentTime > 1, from: WEEK_FROM });
     };
 
-    a.addEventListener("play", start);
+    a.addEventListener("play", take);
+    a.addEventListener("playing", start);
     a.addEventListener("timeupdate", () => {
       if (!cur) return;
       const m = meter();
@@ -57,6 +62,7 @@ export function weekStats(a: HTMLAudioElement): void {
       if (cur) t.once(`end:${cur}`, "listen_end", { id: cur });
     });
     t.beforeHide(flush);
-    if (!a.paused) start();
+    if (!a.paused) take();
+    if (!a.paused && a.readyState > 2) start();
   });
 }

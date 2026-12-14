@@ -436,7 +436,8 @@ describe("this week", () => {
       wma: { canonicalId: "wma", size: 1, playable: true, url: "https://m.example/a.WMA", cleanedUrl: null },
       off: { canonicalId: "off", size: 0, playable: false, url: null, cleanedUrl: null },
     } as unknown as CatalogCorpus["audio"];
-    expect(weekTrack({ audio }, ["ok", "off"])).toEqual({ rec: "ok", url: "https://m.example/a%20b.mp3", cleaned: "https://m.example/fixed/a.mp3" });
+    expect(weekTrack({ audio }, ["ok", "off"])).toEqual({ rec: "ok", url: "https://m.example/a%20b.mp3", cleaned: "https://m.example/fixed/a.mp3", whole: false });
+    expect(weekTrack({ audio }, ["ok"])?.whole).toBe(true);
     expect(weekTrack({ audio }, ["off", "ok"])).toBeNull();
     expect(weekTrack({ audio }, ["wma"])).toBeNull();
     expect(weekTrack({ audio }, ["missing"])).toBeNull();
@@ -454,7 +455,8 @@ describe("this week", () => {
     const buttons = [...grid.matchAll(/<button type="button" class="week-play"([^>]*)>/g)].map((m) => m[1]!);
     expect(buttons.length).toBeGreaterThan(0);
     for (const b of buttons) {
-      expect(b).toContain('aria-pressed="false"');
+      expect(b).not.toContain("aria-pressed");
+      expect(b).toMatch(/data-shiur="[^"]+"/);
       const rec = /data-rec="([^"]+)"/.exec(b)![1]!;
       const [self, title] = /aria-labelledby="([^"]+)"/.exec(b)![1]!.split(" ");
       expect(b).toContain(`id="${self}"`);
@@ -462,6 +464,9 @@ describe("this week", () => {
       expect(b).toContain(`data-src="${corpus.audio[rec]!.url}"`);
     }
     expect(grid).toMatch(/<span class="visually-hidden"[^>]*>Play<\/span>/);
+    expect(html).toMatch(/data-this-week[^>]*data-msg-play="Play" data-msg-pause="Pause"/);
+    // under a choice, the link to all of a mixed block adds the count in that language
+    expect(grid).toMatch(/<span class="count" data-pref-only="en"[^>]*> \(\d+ in English\)<\/span>/);
     // every row has its language, every list its languages
     const rows = [...grid.matchAll(/<li data-lang="(yi|en)"( data-extra)?/g)];
     expect(rows.length).toBe(week.today.blocks.reduce((n, k) => n + week.blocks.get(k)!.rows.length, 0));

@@ -11,7 +11,8 @@ import CalendarViews from "../../../../components/calendar/CalendarViews.astro";
 import NotesKey from "../../../../components/calendar/NotesKey.astro";
 import ShiurList from "../../../../components/calendar/ShiurList.astro";
 import SpokenPref from "../../../../components/SpokenPref.astro";
-import { mixesLangs } from "../../../../lib/spoken.ts";
+import SpokenCount from "../../../../components/SpokenCount.astro";
+import { langCounts, mixesLangs } from "../../../../lib/spoken.ts";
 import { loadCalendarData } from "../../../../components/calendar/data.ts";
 import { calendarHref, yearList, yearPage, yearSlug, yearsHref } from "../../../../components/calendar/model.ts";
 import { useCalendarT } from "../../../../components/calendar/strings.ts";
@@ -44,7 +45,7 @@ const title = formatHebrewYear(year, ed);
 >
   <h1><HebrewYear year={year} /></h1>
   <CalendarViews ed={ed} current="years" />
-  <p class="cal-intro">{t("years.page.intro")} <span class="count">{t("cal.count", { count: entries.length })}</span></p>
+  <p class="cal-intro">{t("years.page.intro")} <SpokenCount ed={ed} all={t("cal.count", { count: entries.length })} total={entries.length} counts={langCounts(entries)} /></p>
   {mixesLangs(entries) && <SpokenPref ed={ed} />}
   <NotesKey ed={ed} entries={entries} />
   <ShiurList ed={ed} entries={entries} showYear={false} filterable={mixesLangs(entries)} />
