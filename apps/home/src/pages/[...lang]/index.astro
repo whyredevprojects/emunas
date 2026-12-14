@@ -1,6 +1,6 @@
 ---
 /**
- * Home: a framed title page, "Start here", the Library and Analyze doorways with the offline ways
+ * Home: a framed title page and lede, the Library and Analyze doorways with the offline ways
  * to hear the shiurim, a few covers from the archive, About + Sefarim, and supporting the sefarim.
  * Built once per interface language (lib/lang-path.ts).
  */
@@ -13,7 +13,7 @@ import { useT } from "../../i18n/index.ts";
 import { ARTICLES, ESSAYS, fileAt } from "../../lib/legacy-files.ts";
 import { CONTACT, EXTERNAL, FEATURED_ESSAYS } from "../../lib/content.ts";
 import { homePath } from "@emunas/links";
-import { englishAttrs, langStaticPaths } from "../../lib/lang-path.ts";
+import { langStaticPaths } from "../../lib/lang-path.ts";
 import { siteLinks } from "../../lib/langs.ts";
 import { bareHost, currentSiteEnv } from "../../lib/site-env.ts";
 
@@ -25,11 +25,9 @@ interface Props {
 
 const { lang } = Astro.props;
 const t = useT(lang);
-const en = englishAttrs(lang);
 const env = currentSiteEnv();
 const links = siteLinks(env.hosts, lang);
 const featured = [...FEATURED_ESSAYS.map(fileAt), ...ARTICLES];
-const firstEssay = fileAt("/files/essays/bereishis.pdf");
 const spines = Array.from({ length: 10 });
 const bars = Array.from({ length: 19 });
 ---
@@ -48,15 +46,6 @@ const bars = Array.from({ length: 19 });
       </div>
       <div class="hero-side">
         <p class="lede">{t("home.lede")}</p>
-        <nav class="start" aria-labelledby="start-h">
-          <h2 id="start-h">{t("start.heading")}</h2>
-          <ol>
-            <li><a href={homePath(lang, "/about/")}><span class="t">{t("start.who")}</span><span class="d">{t("start.whoNote")}</span></a></li>
-            <li><a href={firstEssay.path}><span class="t">{t("start.essay")}</span><span class="d"><Rich text={t("start.essayNote")}><bdi slot="title" {...en}>{firstEssay.title}</bdi></Rich></span></a></li>
-            <li><a href={links.library}><span class="t">{t("start.library")}</span><span class="d">{t("start.libraryNote")}</span></a></li>
-            <li><a href={links.listen}><span class="t">{t("start.analyze")}</span><span class="d">{t("start.analyzeNote")}</span></a></li>
-          </ol>
-        </nav>
       </div>
     </div>
   </section>
