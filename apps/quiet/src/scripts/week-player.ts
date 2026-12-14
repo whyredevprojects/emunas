@@ -5,7 +5,7 @@
  * block; without script the title's link to the shiur page is the way to listen).
  *
  * - One player for the block: a single `<audio>`, created on the first press and kept in the
- *   block (outside the grid that scripts/this-week.ts swaps). One plays at a time; pressing the
+ *   block (outside the grid that `showVisitorDay` of @emunas/calendar/week-client swaps). One plays at a time; pressing the
  *   playing title pauses it, another title switches to it.
  * - Clicks are delegated on the block and every state is read back from the live DOM, so buttons
  *   from a day swapped in from a template work the same. The button's name is "Play …" or
@@ -15,7 +15,7 @@
  *   it on screen whatever the spoken-language choice (styles/quiet.css), and shows elapsed /
  *   length ("3:12 / 56:04") in a `span.week-time`; once it ends, neither.
  * - Each row keeps its place: a title played again goes on from where it was left on this page,
- *   else from the shiur page's resume store (lib/resume.ts, `emunas:resume`), which this writes
+ *   else from the shiur page's resume store (lib/resume-store.ts, `emunas:resume`, also read by scripts/continue.ts), which this writes
  *   too (on pause, on a switch and every 10 s), so the shiur page offers "Continue from …".
  * - The improved copy plays when the reader chose it on a shiur page (`AUDIO_VERSION_KEY`), else
  *   the original; if the improved file fails to load, the original plays instead, from the same
@@ -24,7 +24,7 @@
  *   (its own chunk) and counts listening like the shiur page does.
  */
 import { AUDIO_VERSION_KEY, parseAudioVersion } from "@emunas/i18n";
-import { RESUME_KEY, RESUME_SAVE_MS, parseResume, withPosition } from "../lib/resume.ts";
+import { RESUME_KEY, RESUME_SAVE_MS, parseResume, withPosition } from "../lib/resume-store.ts";
 
 /** `75` → `"1:15"`, `3723` → `"1:02:03"`; `"0:00"` for anything not a finite positive number. */
 export function clock(seconds: number): string {

@@ -4,17 +4,22 @@
  * titles and credits are marked English (`lang="en" dir="ltr"`); the heading above says so.
  */
 import type { UiLang } from "@emunas/i18n";
-import { SEFARIM } from "../lib/content.ts";
+import { SEFARIM, type Sefer } from "../lib/content.ts";
 import { englishAttrs } from "../lib/lang-path.ts";
 
 interface Props {
   lang: UiLang;
+  /** The sefarim to list (default: all); the home page's teaser passes three. */
+  items?: readonly Sefer[];
+  /** A row of titles (the home page's teaser). */
+  row?: boolean;
 }
 
+const { items = SEFARIM, row = false } = Astro.props;
 const en = englishAttrs(Astro.props.lang);
 ---
-<ul class="shelf">
-  {SEFARIM.map((s) => (
+<ul class:list={["shelf", { "shelf--row": row }]}>
+  {items.map((s) => (
     <li {...en}>
       <span class="bt"><a href={s.href}>{s.title}</a></span>
       {s.subtitle && <span class="bs">{s.subtitle}</span>}

@@ -194,6 +194,10 @@ describe.each(EDS)("the 7 sample shiurim, %s edition", (ed) => {
     expect([...html.matchAll(/<audio\b[^>]*\ssrc="([^"]+)"/g)].map((x) => x[1])).toEqual(playable.map((r) => r.audioUrl));
     expect([...html.matchAll(/<a class="download" href="([^"]+)"/g)].map((x) => x[1])).toEqual(playable.map((r) => r.audioUrl));
 
+    // Structured data: none with placeholder hosts (no canonical either); the production-host
+    // build checks it (components/seo/test/site.build.test.ts).
+    expect(html).not.toContain("application/ld+json");
+
     // Size budget (tech-quiet §3.5): ≤ 120 KB raw, ≤ 30 KB brotli.
     const bytes = Buffer.byteLength(html);
     expect(bytes).toBeLessThanOrEqual(120 * 1024);
@@ -325,6 +329,31 @@ describe("full page details", () => {
     if (n.prev) expect(nav).toContain(`href="/en/shiur/${n.prev}/" rel="prev"`);
     else expect(nav).not.toContain('rel="prev"');
     expect(nav).not.toMatch(/ of \d|no\. /);
+  });
+
+  it("carries a hidden resume line and a hidden up-next card for the next in the series", async () => {
+    const shiur = corpus.shiur("yi-tanya-1-01");
+    const html = await renderPage("en", shiur);
+    const listen = /<section class="listen"[\s\S]*?<\/section>/.exec(html)![0];
+    // resume above the tracks, up next inside the player section (so it stays in the dock)
+    expect(listen).toMatch(/<p class="resume" data-resume data-label="Continue from \{time\}" data-label-part="Continue from \{time\} \(part \{part\}\)"[^>]* hidden>[\s\S]*<ol class="tracks"/);
+    expect(listen).toContain('<aside class="up-next"');
+    const n = corpus.neighbours[shiur.id]!.series!;
+    expect(n.next).toBeTruthy();
+    const card = /<aside class="up-next"[\s\S]*?<\/aside>/.exec(html)![0];
+    expect(card).toContain(" hidden");
+    expect(card).toContain(shiurEn["upNext.series"]);
+    expect(card).toContain('href="/en/series/tanya-yi/"');
+    expect(card).toMatch(/<p class="up-next-title"><a [^>]*><span aria-hidden="true">→<\/span> <bdi lang="yi" dir="rtl">/);
+    expect(card).toContain(`aria-label="${shiurEn["upNext.close"]}"`);
+    expect(card).toContain(`href="/en/shiur/${n.next}/" rel="next"`);
+  });
+
+  it("has no up-next card on the last shiur of its order", async () => {
+    const last = Object.entries(corpus.neighbours).find(([, v]) => v.series === null && v.section.next === null)?.[0];
+    expect(last).toBeTruthy();
+    const html = await renderPage("en", corpus.shiur(last!));
+    expect(html).not.toContain('class="up-next"');
   });
 
   it("follows the section order when the shiur is in no series", async () => {

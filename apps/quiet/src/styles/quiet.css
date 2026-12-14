@@ -489,7 +489,8 @@
     color: var(--color-ink-muted);
   }
 
-  .listen-version-switch {
+  .listen-version-switch,
+  .text-button {
     display: inline-block;
     min-block-size: 24px;
     padding-block: 2px;
@@ -504,7 +505,8 @@
     cursor: pointer;
   }
 
-  button.listen-version-switch:hover {
+  button.listen-version-switch:hover,
+  .text-button:hover {
     color: var(--color-accent-hover);
     text-decoration-thickness: var(--rule-thick);
   }

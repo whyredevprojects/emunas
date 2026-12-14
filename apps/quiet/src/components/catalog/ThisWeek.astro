@@ -5,13 +5,15 @@
  * one), each as a short list of shiur titles with a link into the calendar index. From the third
  * zman of a day on (the parsha does not count), the grid shows a block compact, without its titles.
  * Long windows (a month, Sefirah) are one line of links under the grid. Built for the build day and shown as such without script.
- * The days around it (model.ts `thisWeekWindow`) are carried in inert templates, and
- * scripts/this-week.ts swaps in the visitor's own day on load.
+ * The days around it (model.ts `thisWeekWindow`, over `weekWindow` of @emunas/calendar) are carried
+ * in inert templates, and `showVisitorDay` (@emunas/calendar/week-client, shared with home) swaps in
+ * the visitor's own day on load.
  *
  * Each title with a playable first recording has a play button (`tracks`, ./week-audio.ts), driven
- * by one shared player for the block (scripts/week-player.ts, delegated, so swapped-in days work
- * too). The spoken-language control (SpokenPref.astro) sits under the heading when the window's
- * titles mix Yiddish and English.
+ * by one shared player for the block (scripts/week-player.ts, delegated on the block and with its
+ * audio element outside the grid that `showVisitorDay` swaps, so swapped-in days work too). The
+ * spoken-language control (SpokenPref.astro) sits under the heading when the window's titles mix
+ * Yiddish and English.
  */
 import type { Ed } from "../../lib/edition.ts";
 import { mixesLangs } from "../../lib/spoken.ts";
@@ -67,7 +69,7 @@ const mixed = mixesLangs([...week.blocks.values()].flatMap((p) => p.rows));
 )}
 
 <script>
-  import { showVisitorDay } from "../../scripts/this-week.ts";
+  import { showVisitorDay } from "@emunas/calendar/week-client";
   import { initWeekPlayer } from "../../scripts/week-player.ts";
   showVisitorDay(document, new Date());
   initWeekPlayer(document, window);

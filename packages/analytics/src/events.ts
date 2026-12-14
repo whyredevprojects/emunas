@@ -201,6 +201,8 @@ const en = <V extends readonly string[]>(values: V, col: Column) => ({ t: "enum"
 const opt = <S extends PropSpec>(s: S) => ({ ...s, opt: true }) as const;
 
 const LIB_AN = ["library", "analyze"] as const;
+/** Listening: the shiur pages of both sites, and the "This week" cards on home. */
+const LISTEN = ["library", "analyze", "home"] as const;
 const AN = ["analyze"] as const;
 
 /**
@@ -209,17 +211,17 @@ const AN = ["analyze"] as const;
  */
 export const EVENTS = /* @__PURE__ */ (() => ({
   play_start: {
-    sites: LIB_AN,
+    sites: LISTEN,
     client: true,
     props: { id: id(), version: en(VERSION_CODES, "k1"), resume: { t: "bool", col: "v1" }, from: opt({ t: "route", col: "k2" }) },
   },
-  listen_milestone: { sites: LIB_AN, client: true, props: { id: id(), pct: { t: "nums", values: MILESTONES, col: "v1" } } },
+  listen_milestone: { sites: LISTEN, client: true, props: { id: id(), pct: { t: "nums", values: MILESTONES, col: "v1" } } },
   listen: {
-    sites: LIB_AN,
+    sites: LISTEN,
     client: true,
     props: { id: id(), sec: { t: "int", min: LISTEN_STEP, max: MAX_LISTEN_SECONDS, step: LISTEN_STEP, col: "v1" } },
   },
-  listen_end: { sites: LIB_AN, client: true, props: { id: id() } },
+  listen_end: { sites: LISTEN, client: true, props: { id: id() } },
   audio_version: { sites: LIB_AN, client: true, props: { to: en(VERSION_CODES, "k1") } },
   download: {
     sites: LIB_AN,

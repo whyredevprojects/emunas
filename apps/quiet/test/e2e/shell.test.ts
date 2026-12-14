@@ -726,7 +726,7 @@ describe("analytics", () => {
         console.log(`[quiet analytics] ${entry} with its own imports (${imports.join(", ") || "none"}): ${total} B brotli`);
         return total;
       };
-      // The title page: the visitor's day (this-week.ts) and the player, with its resume store.
+      // The title page: the visitor's day (`showVisitorDay`, @emunas/calendar/week-client) and the player, with its resume store.
       const week = one((n) => n.startsWith("ThisWeek.astro"), "this week entry");
       expect(own(week)).toBeLessThanOrEqual(2.25 * 1024);
       expect(readFileSync(join(astro(), week), "utf8")).toContain("week-stats.");

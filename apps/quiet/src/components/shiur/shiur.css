@@ -38,6 +38,81 @@
     outline-offset: 2px;
   }
 
+  /* Resume and up next (scripts/continue.ts), inside Listen: resume above the tracks, up next after
+     them, so it stays in view inside the docked player. */
+  .resume[hidden],
+  .up-next[hidden] {
+    display: none;
+  }
+
+  .listen > .resume {
+    margin-block: var(--space-xs);
+  }
+
+  .resume-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-block-size: 44px;
+    padding-block: var(--space-2xs);
+    padding-inline: var(--space-s);
+    border: var(--rule-hairline) solid var(--color-accent);
+    border-radius: 999px;
+    background: var(--color-paper);
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .resume-button:hover {
+    color: var(--color-accent-hover);
+    border-color: var(--color-accent-hover);
+  }
+
+  .resume-button:focus-visible {
+    outline: var(--rule-focus) solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .listen > .up-next {
+    position: relative;
+    margin-block-start: var(--space-s);
+    border: var(--rule-hairline) solid var(--color-rule-strong);
+    padding-block: var(--space-xs);
+    padding-inline: var(--space-m) calc(var(--space-m) + 44px);
+  }
+
+  .up-next-close {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    inline-size: 44px;
+    block-size: 44px;
+    border: 0;
+    background: none;
+    color: var(--color-ink-muted);
+    font: inherit;
+    font-size: var(--step-1);
+    cursor: pointer;
+  }
+
+  .up-next-close:hover {
+    color: var(--color-ink);
+  }
+
+  .up-next-close:focus-visible {
+    outline: var(--rule-focus) solid var(--color-focus);
+    outline-offset: -2px;
+  }
+
+  .up-next > * + * {
+    margin-block-start: var(--space-2xs);
+  }
+
+  .up-next-title {
+    font-size: var(--step-1);
+  }
+
   .open-live,
   .report-error,
   .notes-pending,

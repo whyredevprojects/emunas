@@ -8,7 +8,7 @@ const assert = <T extends true>(): T => true as T;
 
 describe("types", () => {
   it("narrows events per site", () => {
-    assert<Equal<ClientEventName<"home">, "outbound" | "visit">>();
+    assert<Equal<ClientEventName<"home">, "outbound" | "visit" | "play_start" | "listen_milestone" | "listen" | "listen_end">>();
     assert<Equal<PropsOf<"listen_milestone">, { readonly id: string; readonly pct: 25 | 50 | 75 | 90 }>>();
     const lib: Tracker<"library"> = noopTracker();
     lib.track("play_start", { id: "s1", version: "o", resume: false });

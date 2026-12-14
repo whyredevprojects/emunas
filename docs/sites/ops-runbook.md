@@ -363,13 +363,15 @@ sites bind to the two Workers before them) → job summary (full/total, newly fu
 counts, suppressed ids; never text). `concurrency: deploy-<target>`, cancel in progress.
 
 **refresh-quiet.yml** (every second day at 05:17 UTC; manual dispatch): rebuilds and deploys Quiet
-alone from `main`, so the title page's "this week" window stays current: build day −1…+3, with
-the build day taken in America/New_York. Steps: configuration check → corpus:build → guard pre →
-corpus:build --suppress → search:build → Quiet build → render `_headers` → Quiet Worker dry run
-into `.wrangler/bundles/quiet` → guard post over `.corpus`, `apps/quiet/dist` and that bundle →
-budgets → deploy `emunas-quiet` (Worker and assets; its `ANALYTICS` binding needs
-`emunas-analytics`, which the full deploy keeps in place). It skips the tests (main has passed
-them), Live, home, D1/Vectorize, emunas-api and emunas-analytics. It shares the `deploy-production` concurrency
+and home from `main`, so the two build-day "this week" windows stay current (Quiet's title page and
+home's This week block): build day −1…+3, with the build day taken in America/New_York. The name
+stays `refresh-quiet`. Steps: configuration check → corpus:build → guard pre →
+corpus:build --suppress → search:build → Quiet build → home build → render both `_headers` → Quiet
+and home Worker dry runs into `.wrangler/bundles/quiet` and `.wrangler/bundles/home` → guard post
+over `.corpus`, both dists and both bundles → budgets on both dists → deploy `emunas-quiet` and
+`emunas-home` (Workers and assets; their `ANALYTICS` bindings need `emunas-analytics`, which the
+full deploy keeps in place). It skips the tests (main has passed
+them), Live, D1/Vectorize, emunas-api and emunas-analytics. It shares the `deploy-production` concurrency
 group without cancelling: a full deploy cancels a refresh, and a refresh waits for a full deploy.
 If GitHub's schedule runs late or one run fails, the window still covers the next day. If runs
 keep failing, dispatch it by hand or push to `main`.

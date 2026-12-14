@@ -1,0 +1,44 @@
+---
+/**
+ * One occasion of "This week" on the home page (components/HomeWeek.astro): one card per shiur
+ * picked for it (lib/this-week.ts), each with the occasion it is for, the catalog title, the
+ * one-line summary, the length of what it plays and the spoken language, a native player for the
+ * first recording (named by the title), and the shiur in the Library and in Analyze. The cards sit straight in the grid (no wrapper), so a
+ * block is a run of grid cells; rendered in the visible grid and inside the per-day templates.
+ */
+import { formatDuration, languageName, type UiLang } from "@emunas/i18n";
+import { useT } from "../i18n/index.ts";
+import type { WeekBlock } from "../lib/this-week.ts";
+
+interface Props {
+  lang: UiLang;
+  block: WeekBlock;
+}
+
+const { lang, block: b } = Astro.props;
+const t = useT(lang);
+const occasion =
+  b.kind === "parsha" ? t("week.parsha", { name: b.label }) : b.when === "now" ? t("week.zmanNow", { name: b.label }) : t("week.zmanSoon", { name: b.label });
+const day = b.startDay ? t(b.oneDay ? "week.zmanOn" : "week.zmanFrom", { ...b.startDay }) : null;
+// The other text of the card follows the page; the title and a summary in another language carry their own.
+const own = (l: UiLang, dir: "ltr" | "rtl") => (l === lang ? {} : { lang: l, dir });
+---
+{b.cards.map((c) => (
+  <article class="wk-card" data-occasion={b.key} data-kind={b.kind} data-shiur={c.id} data-lang={c.lang}>
+    <p class="wk-occasion"><a href={b.href}>{occasion}</a>{day && <span class="wk-day"> &middot; {day}</span>}</p>
+    <h3 class="wk-title" {...own(c.titleAttrs.lang, c.titleAttrs.dir)}>{c.title}</h3>
+    {c.oneLiner && <p class="wk-summary" {...own(c.oneLiner.lang, c.oneLiner.dir)}>{c.oneLiner.text}</p>}
+    <p class="wk-meta">
+      {c.parts > 1 && <span>{t("week.parts", { count: c.parts })}</span>}
+      {c.duration !== null && <span>{formatDuration(c.duration, lang)}</span>}
+      <span>{languageName(c.lang, lang)}</span>
+    </p>
+    <audio class="wk-audio" controls preload="none" src={c.audioUrl} data-rec={c.recordingId} aria-label={c.title} {...own(c.titleAttrs.lang, c.titleAttrs.dir)}>
+      <a href={c.audioUrl}>{t("week.noAudio")}</a>
+    </audio>
+    <p class="wk-links">
+      <a href={c.libraryHref}>{t("week.openLibrary")}</a>
+      <a href={c.analyzeHref}>{t("week.openAnalyze")}</a>
+    </p>
+  </article>
+))}

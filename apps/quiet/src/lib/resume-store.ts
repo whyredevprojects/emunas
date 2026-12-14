@@ -1,16 +1,14 @@
 /**
- * The shiur page's resume store, as "this week"'s player writes it (scripts/week-player.ts). One
- * localStorage key, `RESUME_KEY`: `{ "<shiur id>": <global seconds> }`, oldest first, the newest
- * `RESUME_MAX`; a position inside the first or last `RESUME_MARGIN` seconds is not kept. The shiur
- * page reads it to offer "Continue from …".
- *
- * MIRROR: this is the format of `scripts/continue.ts` (`RESUME_KEY`, `parseResume`,
- * `withPosition`) on the branch that adds the shiur page's resume; once that is merged, this file
- * goes and the player imports them from there.
+ * The resume store of the shiur page (scripts/continue.ts), apart so that "this week"'s player
+ * (scripts/week-player.ts) writes and reads the same map without loading the shiur page's code.
+ * One localStorage key; pure helpers only.
  */
 
+/** The one localStorage key: `{ "<shiur id>": <global seconds> }`, oldest first. */
 export const RESUME_KEY = "emunas:resume";
+/** Shiurim remembered at most. */
 export const RESUME_MAX = 50;
+/** Seconds from the start and from the end within which no position is kept. */
 export const RESUME_MARGIN = 30;
 /** How often a playing position is written, in ms. */
 export const RESUME_SAVE_MS = 10_000;
@@ -33,7 +31,7 @@ export function parseResume(raw: string | null): ResumeMap {
 
 /**
  * The map with `id` at `g` seconds (moved to the newest place), or without `id` when `g` is null
- * or within the margins of `total` (0 when unknown); trimmed to the newest `RESUME_MAX`.
+ * or within the margins of `total`; trimmed to the newest {@link RESUME_MAX}.
  */
 export function withPosition(map: ResumeMap, id: string, g: number | null, total: number): ResumeMap {
   const rest = Object.entries(map).filter(([k]) => k !== id);

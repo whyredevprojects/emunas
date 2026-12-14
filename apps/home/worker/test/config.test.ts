@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ANALYTICS_WORKER, productionHosts } from "@emunas/links";
-import { MEDIA_ORIGIN_PLACEHOLDER, STATS_ORIGIN_PLACEHOLDER, renderHeaders } from "@emunas/site-headers";
+import { LIBRARY_ORIGIN_PLACEHOLDER, MEDIA_ORIGIN_PLACEHOLDER, STATS_ORIGIN_PLACEHOLDER, renderHeaders } from "@emunas/site-headers";
 import { THEME_INIT_SCRIPT } from "@emunas/tokens";
 import { describe, expect, it } from "vitest";
 import { readJsonc } from "./jsonc.ts";
@@ -107,20 +107,32 @@ describe("apps/home/public/_headers", () => {
 
   const directives = (csp: string) =>
     new Map(csp.split(";").map((x) => { const [k = "", ...v] = x.trim().split(/\s+/); return [k, v] as const; }));
-  const renderedCsp = (statsOrigin?: string): string => {
-    const out = renderHeaders(headers, statsOrigin === undefined ? { mediaOrigin: undefined } : { mediaOrigin: undefined, statsOrigin });
+  const MEDIA = "https://media.example.org";
+  const LIBRARY = "https://library.example.org";
+  const renderedCsp = (statsOrigin?: string, libraryOrigin: string | null = LIBRARY): string => {
+    const base = { mediaOrigin: MEDIA, libraryOrigin };
+    const out = renderHeaders(headers, statsOrigin === undefined ? base : { ...base, statsOrigin });
     const ls = out.split("\n");
     const i = ls.findIndex((l) => l.trim() === "/*");
     const line = ls.slice(i + 1).find((l) => /^\s+Content-Security-Policy:/.test(l)) ?? "";
     return line.replace(/^\s+Content-Security-Policy:\s*/, "");
   };
 
-  it("is a template with the stats placeholder in connect-src only, and no media placeholder", () => {
-    expect(headers.split(STATS_ORIGIN_PLACEHOLDER)).toHaveLength(2);
-    expect(headers).not.toContain(MEDIA_ORIGIN_PLACEHOLDER);
-    expect(headers.match(/\{\{[A-Z0-9_]+\}\}/g)).toEqual([STATS_ORIGIN_PLACEHOLDER]);
-    const csp = value("/*", "Content-Security-Policy") ?? "";
-    expect(directives(csp).get("connect-src")).toEqual(["'self'", STATS_ORIGIN_PLACEHOLDER]);
+  it("is a template with the media origin in media-src, the stats origin in connect-src and the Library in form-action", () => {
+    expect(headers.match(/\{\{[A-Z0-9_]+\}\}/g)).toEqual([MEDIA_ORIGIN_PLACEHOLDER, STATS_ORIGIN_PLACEHOLDER, LIBRARY_ORIGIN_PLACEHOLDER]);
+    const csp = directives(value("/*", "Content-Security-Policy") ?? "");
+    expect(csp.get("media-src")).toEqual(["'self'", MEDIA_ORIGIN_PLACEHOLDER]);
+    expect(csp.get("connect-src")).toEqual(["'self'", STATS_ORIGIN_PLACEHOLDER]);
+    expect(csp.get("form-action")).toEqual(["'self'", LIBRARY_ORIGIN_PLACEHOLDER]);
+  });
+
+  it("renders the media host for the This week players and the Library for the search field", () => {
+    const d = directives(renderedCsp());
+    expect(d.get("media-src")).toEqual(["'self'", MEDIA]);
+    expect(d.get("form-action")).toEqual(["'self'", LIBRARY]);
+    // without configured hosts (dev and PR builds) the search target is not allowed: 'self' only
+    expect(directives(renderedCsp(undefined, null)).get("form-action")).toEqual(["'self'"]);
+    expect(() => renderHeaders(headers, { mediaOrigin: undefined })).toThrow(/EMUNAS_MEDIA_ORIGIN/);
   });
 
   it("renders connect-src 'self' without a stats origin, and adds only that origin with one", () => {
@@ -139,7 +151,7 @@ describe("apps/home/public/_headers", () => {
     expect(() => renderedCsp("http://stats.example.org")).toThrow();
   });
 
-  it("has a strict CSP with no inline styles, only the theme init script inline, and no outside origins", () => {
+  it("has a strict CSP with no inline styles, only the theme init script inline, and no outside origins but its placeholders", () => {
     const csp = value("/*", "Content-Security-Policy") ?? "";
     const d = directives(csp);
     expect(d.get("default-src")).toEqual(["'self'"]);

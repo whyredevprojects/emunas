@@ -1,0 +1,20 @@
+---
+/**
+ * The next zman of "This week" on the home page when it is weeks away (lib/this-week.ts
+ * `NextZman`): one quiet link to it in the Library, "Next: Tu BiShvat →". Rendered in the visible
+ * line and inside its template, as the day's "season" link of @emunas/calendar/week-client.
+ */
+import type { UiLang } from "@emunas/i18n";
+import { useT } from "../i18n/index.ts";
+import type { NextZman } from "../lib/this-week.ts";
+
+interface Props {
+  lang: UiLang;
+  next: NextZman;
+}
+
+const { lang, next: n } = Astro.props;
+const t = useT(lang);
+const text = n.startDay ? t("week.zmanNextOn", { name: n.label, ...n.startDay }) : t("week.zmanNext", { name: n.label });
+---
+<a href={n.href}>{text} <span aria-hidden="true">{t("arrow.forward")}</span></a>
