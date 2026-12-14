@@ -170,7 +170,7 @@ describe("the built home site", () => {
     for (const lang of UI_LANGS) {
       const t = useT(lang);
       const html = read(fileOf(homePath(lang, "/")));
-      expect(html).toContain(`<h2 id="start-h">${t("start.heading")}</h2>`);
+      expect(html).toContain(`<h1 id="h1">${t("home.h1")}</h1>`);
       expect(html).toContain(`<title>${t("site.homeTitle").replace(/"/g, "&quot;")}</title>`);
     }
     // No placeholder left unfilled anywhere.

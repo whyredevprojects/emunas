@@ -626,88 +626,14 @@ a:hover {
   color: var(--ink-muted);
 }
 
+.hero-side {
+  align-self: center;
+}
+
 .hero-side .lede {
   font-size: var(--d1);
   line-height: 1.5;
-  margin: 0 0 28px;
-}
-
-.start {
-  border-top: 3px solid var(--ink);
-  padding-top: 16px;
-}
-
-.start h2 {
-  margin: 0 0 4px;
-  font-size: var(--d2);
-  font-weight: 500;
-}
-
-.start ol {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
-  counter-reset: s;
-}
-
-.start li {
-  counter-increment: s;
-  border-bottom: 1px solid var(--rule);
-}
-
-.start a {
-  display: grid;
-  grid-template-columns: 2.4rem 1fr auto;
-  gap: 4px 10px;
-  align-items: baseline;
-  padding: 14px 0;
-  text-decoration: none;
-  color: var(--ink);
-}
-
-.start a::before {
-  content: counter(s, decimal-leading-zero);
-  font-family: var(--sans);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.start a::after {
-  content: "\2192";
-  font-family: var(--sans);
-  color: var(--ink-faint);
-  transition: transform 0.15s;
-}
-
-.start a:hover::after {
-  transform: translateX(3px);
-  color: var(--accent);
-}
-
-/* Right to left: the arrow points left and moves left. */
-:root[dir="rtl"] .start a::after {
-  content: "\2190";
-}
-
-:root[dir="rtl"] .start a:hover::after {
-  transform: translateX(-3px);
-}
-
-.start .t {
-  font-size: 1.12rem;
-  font-weight: 600;
-}
-
-.start a:hover .t {
-  text-decoration: underline;
-}
-
-.start .d {
-  grid-column: 2;
-  font-size: 0.95rem;
-  color: var(--ink-muted);
-  line-height: 1.45;
+  margin: 0;
 }
 
 @media (max-width: 900px) {

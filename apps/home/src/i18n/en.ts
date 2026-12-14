@@ -55,15 +55,6 @@ export const en = {
   "home.quoteBy": "Harav Moshe Wolfson zt\"l",
   "home.lede":
     "The Mashgiach connected us to a deeper level of Torah, giving us new perceptions of a pulsating Judaism. Here are his shiurim, to read and to hear, with essays and sefarim drawn from his teaching.",
-  "start.heading": "Start here",
-  "start.who": "Who was the Mashgiach",
-  "start.whoNote": "A short introduction, and two magazine features to read next.",
-  "start.essay": "Read one essay",
-  "start.essayNote": "{title} (PDF)",
-  "start.library": "Find a shiur in the Library",
-  "start.libraryNote": "Hear it and read its summary. Search by parsha, Yom Tov, sefer or idea.",
-  "start.analyze": "Go deeper in Analyze",
-  "start.analyzeNote": "More data: the seforim, people, maasios and ideas across all the shiurim.",
   "doors.label": "The two shiur sites",
   "door.libraryLabel": "Read & listen",
   "door.libraryBlurb":
