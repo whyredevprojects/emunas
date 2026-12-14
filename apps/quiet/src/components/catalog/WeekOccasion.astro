@@ -5,19 +5,35 @@
  * II", "From 25 Kislev"); a few shiur titles; and a link to all of them. Rendered in the visible
  * grid and inside the per-day templates of ThisWeek.astro; from the third zman of a day on, the
  * grid shows it compact (heading, day and link only).
+ *
+ * Each title is a row with `data-lang` (its spoken language) in a list with `data-langs`, so the
+ * spoken-language choice can filter it (SpokenPref.astro); the rows past the first
+ * {@link THIS_WEEK_LIMIT} (`data-extra`) show only under a choice. A title whose first recording can
+ * be played has a play button (`button.week-play`, scripts/week-player.ts), hidden until that
+ * script runs: its name is "Play" (or "Pause" while it plays) and the title. Under a spoken-language
+ * choice the link to all of the occasion's shiurim adds how many are in that language.
  */
+import { SOURCE_LANGS, languageName } from "@emunas/i18n";
 import { runAttrs } from "../../lib/bidi.ts";
 import type { Ed } from "../../lib/edition.ts";
-import type { OccasionPick } from "./model.ts";
+import { langsOf } from "../../lib/spoken.ts";
+import { useT } from "../../i18n/index.ts";
+import SpokenEmpty from "../SpokenEmpty.astro";
+import { THIS_WEEK_LIMIT, type OccasionPick } from "./model.ts";
 import { useCatalogT } from "./strings.ts";
+import type { WeekTrack } from "./week-audio.ts";
 
 interface Props {
   ed: Ed;
   pick: OccasionPick;
+  /** The recording each title plays, by shiur id (`weekTracks`); a title without one has no button. */
+  tracks: ReadonlyMap<string, WeekTrack>;
 }
 
-const { ed, pick: p } = Astro.props;
+const { ed, pick: p, tracks } = Astro.props;
 const c = useCatalogT(ed);
+const t = useT(ed);
+const langs = langsOf(p.rows);
 const heading =
   p.kind === "parsha"
     ? c("home.parsha", { name: p.label })
@@ -32,12 +48,44 @@ const id = `week-${p.kind}-${p.key}`;
 <section class="occasion" aria-labelledby={id} data-occasion={p.key} data-kind={p.kind} data-when={p.when}>
   <h3 id={id}><a href={p.href}>{heading}</a></h3>
   {day && <p class="occasion-day">{day}</p>}
-  <ul role="list">
-    {p.rows.map((r) => (
-      <li><a href={r.href}><bdi {...runAttrs(r.title, r.lang, ed)}>{r.title}</bdi></a></li>
-    ))}
+  <ul role="list" data-langs={langs}>
+    {p.rows.map((r, i) => {
+      const track = tracks.get(r.id);
+      const rowId = `${id}-${r.id}`;
+      return (
+        <li data-lang={r.lang} data-extra={i >= THIS_WEEK_LIMIT ? "" : undefined}>
+          {track && (
+            <button
+              type="button"
+              class="week-play"
+              id={`${rowId}-play`}
+              aria-labelledby={`${rowId}-play ${rowId}-title`}
+              data-shiur={r.id}
+              data-rec={track.rec}
+              data-src={track.url}
+              data-cleaned={track.cleaned ?? undefined}
+              data-whole={track.whole ? "" : undefined}
+            >
+              <span class="visually-hidden">{t("week.play")}</span>
+              <span class="week-play-disc">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+                  <path class="week-play-icon" d="M4 2v12l10-6z" />
+                  <path class="week-pause-icon" d="M3 2h3.75v12H3zM9.25 2h3.75v12H9.25z" />
+                </svg>
+              </span>
+            </button>
+          )}
+          <a href={r.href} id={`${rowId}-title`} {...runAttrs(r.title, r.lang, ed)}>{r.title}</a>
+        </li>
+      );
+    })}
   </ul>
-  <p class="occasion-all"><a href={p.href}>{c("home.allOn", { count: p.count, name: p.label })}</a></p>
+  <SpokenEmpty ed={ed} langs={langs} />
+  <p class="occasion-all">
+    <a href={p.href}>{c("home.allOn", { count: p.count, name: p.label })}</a>{SOURCE_LANGS.filter((l) => (p.counts[l] ?? 0) > 0 && (p.counts[l] ?? 0) < p.count).map((l) => (
+      <span class="count" data-pref-only={l}> ({t("spoken.inLang", { count: p.counts[l] ?? 0, language: languageName(l, ed) })})</span>
+    ))}
+  </p>
 </section>
 
 <style>
@@ -47,6 +95,86 @@ const id = `week-${p.kind}-${p.key}`;
 
   .occasion li + li {
     margin-block-start: var(--space-2xs);
+  }
+
+  /* With the player script: the button before the title, the title wrapping beside it. */
+  .occasion li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--space-xs);
+  }
+
+  /* The title is its own block with its own direction (runAttrs), so a Hebrew or mixed title
+     breaks its lines as one paragraph in that direction; it stays aligned with the page's start. */
+  .occasion li > a {
+    flex: 1 1 12em;
+    min-inline-size: 0;
+    /* Chromium and WebKit know only the prefixed value; Firefox the standard one. */
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+  }
+
+  /* A 44 px target around a 28 px disc, which lines up with the edge of the text above. */
+  .week-play {
+    display: none;
+    flex: 0 0 auto;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-inline-start: -0.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    cursor: pointer;
+  }
+
+  :global([data-week-player]) .week-play {
+    display: inline-grid;
+  }
+
+  .week-play-disc {
+    display: grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+
+  .week-play:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .week-play svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    fill: currentColor;
+  }
+
+  .week-play .week-pause-icon,
+  .week-play[data-playing] .week-play-icon {
+    display: none;
+  }
+
+  .week-play[data-playing] {
+    color: var(--color-now-playing);
+  }
+
+  .week-play[data-playing] .week-pause-icon {
+    display: inline;
+  }
+
+  .occasion :global(.week-time) {
+    flex: 0 0 auto;
+    font-size: var(--step--1);
+    color: var(--color-ink-muted);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .occasion-all .count {
+    color: var(--color-ink-muted);
   }
 
   .occasion ul {

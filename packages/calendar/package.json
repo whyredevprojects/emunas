@@ -3,14 +3,16 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Hebrew calendar for both sites: a build-time generator over @hebcal/core writes a committed table; the runtime thisWeek()/nearestOccasion() read only that table.",
+  "description": "Hebrew calendar for both sites: a build-time generator over @hebcal/core writes a committed table; the runtime thisWeek()/nearestOccasion() read only that table. `./week` is the shared \"this week\" model of the front pages, `./week-client` its browser swap.",
   "exports": {
     ".": "./src/index.ts",
+    "./week": "./src/week.ts",
+    "./week-client": "./src/week-client.ts",
     "./table": "./table/5787-5800.json",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json && node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.dom.json",
     "test": "vitest run",
     "generate": "tsx scripts/generate.ts"
   },
@@ -20,7 +22,11 @@
     "@hebcal/core": "6.14.7",
     "@types/node": "26.6.6",
     "esbuild": "0.28.2",
+    "jsdom": "30.1.3",
     "tsx": "4.23.15",
     "vitest": "5.0.5"
+  },
+  "dependencies": {
+    "@emunas/i18n": "0.0.0"
   }
 }

@@ -1,0 +1,30 @@
+---
+/**
+ * What a filterable list says when the spoken-language choice empties it (tech-quiet §7.1): "No
+ * shiurim in English here. Show all", one line per spoken language the list does not hold
+ * (`langs`, the list's `data-langs`). Rendered right after the list, hidden by CSS unless the
+ * reader chose that language (styles/quiet.css); the button goes back to All. Nothing is rendered
+ * for a list that holds every spoken language, since no choice can empty it.
+ */
+import { SOURCE_LANGS, languageName } from "@emunas/i18n";
+import type { Ed } from "../lib/edition.ts";
+import { DEFAULT_SPOKEN_PREF } from "../lib/spoken.ts";
+import { useT } from "../i18n/index.ts";
+
+interface Props {
+  ed: Ed;
+  /** The list's `data-langs` ("yi", "en", "" for a list filled by script). */
+  langs: string;
+}
+
+const { ed, langs } = Astro.props;
+const t = useT(ed);
+const held = new Set(langs.split(" "));
+const missing = SOURCE_LANGS.filter((l) => !held.has(l));
+---
+{missing.map((l) => (
+  <p class="lang-empty" data-for={l}>
+    {t("spoken.empty", { language: languageName(l, ed) })}{" "}
+    <button type="button" class="lang-empty-all" data-lang-set={DEFAULT_SPOKEN_PREF}>{t("spoken.showAll")}</button>
+  </p>
+))}

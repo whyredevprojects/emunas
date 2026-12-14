@@ -12,6 +12,9 @@ import CalendarViews from "../../../../../components/calendar/CalendarViews.astr
 import NotesKey from "../../../../../components/calendar/NotesKey.astro";
 import OccasionName from "../../../../../components/calendar/OccasionName.astro";
 import ShiurList from "../../../../../components/calendar/ShiurList.astro";
+import SpokenPref from "../../../../../components/SpokenPref.astro";
+import SpokenCount from "../../../../../components/SpokenCount.astro";
+import { langCounts, mixesLangs } from "../../../../../lib/spoken.ts";
 import TopicLine from "../../../../../components/calendar/TopicLine.astro";
 import { loadCalendarData } from "../../../../../components/calendar/data.ts";
 import { calendarHref, occasionPage, zmanKeys } from "../../../../../components/calendar/model.ts";
@@ -36,6 +39,8 @@ const t = useCalendarT(ed);
 // `he` is null in a Hebrew-script edition (the name is already Hebrew).
 const title = `${page.name} ${page.he ?? ""}`.trim();
 const all = [...page.shiurim, ...page.subs.flatMap((s) => s.shiurim)];
+// Chronological: the spoken-language choice filters these lists, they are never reordered.
+const mixed = mixesLangs(all);
 ---
 <Base
   ed={ed}
@@ -51,13 +56,14 @@ const all = [...page.shiurim, ...page.subs.flatMap((s) => s.shiurim)];
   <TopicLine ed={ed} kind="zman" occasionKey={key} name={page.name} />
   {page.count > 0 ? (
     <>
-      <p class="cal-intro">{t("cal.zman.pageIntro")} <span class="count">{t("cal.count", { count: page.count })}</span></p>
+      <p class="cal-intro">{t("cal.zman.pageIntro")} <SpokenCount ed={ed} all={t("cal.count", { count: page.count })} total={page.count} counts={mixed ? langCounts(all) : {}} /></p>
+      {mixed && <SpokenPref ed={ed} />}
       <NotesKey ed={ed} entries={all} />
-      {page.shiurim.length > 0 && <ShiurList ed={ed} entries={page.shiurim} />}
+      {page.shiurim.length > 0 && <ShiurList ed={ed} entries={page.shiurim} filterable={mixed} />}
       {page.subs.map((s, i) => (
         <section class="cal-sub" aria-labelledby={`sub-${i}`}>
           <h2 id={`sub-${i}`}>{t(s.labelKey)}</h2>
-          <ShiurList ed={ed} entries={s.shiurim} />
+          <ShiurList ed={ed} entries={s.shiurim} filterable={mixed} />
         </section>
       ))}
     </>

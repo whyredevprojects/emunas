@@ -700,13 +700,41 @@ describe("analytics", () => {
       expect(br(f)).toBeLessThanOrEqual(1.5 * 1024);
     });
 
-    it("keeps the stats glue every page loads within 2.5 KB brotli", () => {
-      // The shared chunk with the gate, the event queue, the pageview starter and the click glue.
+    it("keeps the stats glue every page loads, with the shared chunk it imports, within 3.5 KB brotli", () => {
+      // The shared chunk with the gate, the event queue, the pageview starter and the click glue,
+      // and what it imports. Rollup moves small shared modules (the UI language tables) between
+      // the glue and Vite's preload-helper chunk as the site's scripts change, so the two are
+      // measured together: both load on every page.
       const f = one((_, t) => t.includes(OPT_OUT_COOKIE), "stats glue chunk");
       log("stats glue", f);
       const base = one((n) => n.startsWith("Base.astro"), "Base glue");
       expect(readFileSync(join(astro(), base), "utf8")).toContain(f);
-      expect(br(f), "needs the tree-shakable @emunas/analytics schema (cs-plan T4 report)").toBeLessThanOrEqual(2.5 * 1024);
+      const imports = [...readFileSync(join(astro(), f), "utf8").matchAll(/from\s*"\.\/([^"]+\.js)"/g)].map((m) => m[1]!);
+      for (const i of imports) log("stats glue imports", i);
+      const total = [f, ...imports].reduce((n, x) => n + br(x), 0);
+      expect(br(f), "needs the tree-shakable @emunas/analytics schema (cs-plan T4 report)").toBeLessThanOrEqual(2.75 * 1024);
+      expect(total).toBeLessThanOrEqual(3.5 * 1024);
+    });
+
+    it("keeps this week's script within 2.25 KB, the spoken-language control within 0.75 KB and the week-stats chunk within 1 KB brotli", () => {
+      // An entry's own script with the chunks only it and its siblings import; the stats glue and
+      // Vite's preload helper are shared with every page and counted above.
+      const shared = (f: string) => f.startsWith("Base.astro") || f.startsWith("preload-helper") || readFileSync(join(astro(), f), "utf8").includes(OPT_OUT_COOKIE);
+      const own = (entry: string) => {
+        const imports = [...readFileSync(join(astro(), entry), "utf8").matchAll(/from\s*"\.\/([^"]+\.js)"/g)].map((m) => m[1]!).filter((f) => !shared(f));
+        const total = [entry, ...imports].reduce((n, f) => n + br(f), 0);
+        console.log(`[quiet analytics] ${entry} with its own imports (${imports.join(", ") || "none"}): ${total} B brotli`);
+        return total;
+      };
+      // The title page: the visitor's day (`showVisitorDay`, @emunas/calendar/week-client) and the player, with its resume store.
+      const week = one((n) => n.startsWith("ThisWeek.astro"), "this week entry");
+      expect(own(week)).toBeLessThanOrEqual(2.25 * 1024);
+      expect(readFileSync(join(astro(), week), "utf8")).toContain("week-stats.");
+      const spoken = one((n) => n.startsWith("SpokenPref.astro"), "spoken-language control entry");
+      expect(own(spoken)).toBeLessThanOrEqual(0.75 * 1024);
+      const stats = one((n) => n.startsWith("week-stats."), "week-stats chunk");
+      log("week-stats", stats);
+      expect(br(stats)).toBeLessThanOrEqual(1024);
     });
 
     it("keeps the player entry within 6 KB and the search glue within 3 KB brotli with analytics on", () => {
@@ -714,7 +742,9 @@ describe("analytics", () => {
       log("player entry", player);
       expect(br(player)).toBeLessThanOrEqual(6 * 1024);
       const search = readFileSync(join(outDir, "en", "search", "index.html"), "utf8");
-      const glue = [...search.matchAll(/<script[^>]*\ssrc="\/_astro\/([^"]+)"/g)].map((m) => m[1]!).filter((s) => !s.includes("Base.astro"));
+      const glue = [...search.matchAll(/<script[^>]*\ssrc="\/_astro\/([^"]+)"/g)]
+        .map((m) => m[1]!)
+        .filter((s) => !s.includes("Base.astro") && !s.includes("SpokenPref.astro"));
       expect(glue).toHaveLength(1);
       log("search glue", glue[0]!);
       expect(br(glue[0]!)).toBeLessThanOrEqual(3 * 1024);

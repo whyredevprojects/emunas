@@ -1,0 +1,53 @@
+---
+/**
+ * The search box of the title page (pages/[ed]/index.astro): submits to the edition's search page
+ * with `?q=`, which that page reads. Rendered twice, `at` "wide" (under the Analyze line) and
+ * "narrow" (after "this week"); each is `display: none` at the other width, so a phone shows the
+ * first play button in its first screen and the reading and tab order always match what is seen.
+ */
+import { formatQuiet } from "@emunas/links";
+import type { Ed } from "../lib/edition.ts";
+import { SEARCH_STRINGS } from "../pages/[ed]/search/_strings.ts";
+
+interface Props {
+  ed: Ed;
+  at: "wide" | "narrow";
+}
+
+const { ed, at } = Astro.props;
+const s = SEARCH_STRINGS[ed];
+---
+<form class="home-search" role="search" method="get" action={formatQuiet({ kind: "search", ed })} data-at={at} data-print="hide">
+  <label for={`home-search-${at}`}>{s.label}</label>
+  <div class="search-row">
+    <input id={`home-search-${at}`} name="q" type="search" dir="auto" autocomplete="off" spellcheck="false" maxlength="256" />
+    <button type="submit">{s.submit}</button>
+  </div>
+</form>
+
+<style>
+  .home-search {
+    max-inline-size: 36rem;
+    font-size: var(--step-0);
+  }
+
+  .home-search[data-at="wide"] {
+    margin-block-start: var(--space-s);
+  }
+
+  .home-search[data-at="narrow"] {
+    margin-block-start: var(--space-l);
+  }
+
+  @media (max-width: 39.99rem) {
+    .home-search[data-at="wide"] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .home-search[data-at="narrow"] {
+      display: none;
+    }
+  }
+</style>

@@ -363,13 +363,15 @@ sites bind to the two Workers before them) → job summary (full/total, newly fu
 counts, suppressed ids; never text). `concurrency: deploy-<target>`, cancel in progress.
 
 **refresh-quiet.yml** (every second day at 05:17 UTC; manual dispatch): rebuilds and deploys Quiet
-alone from `main`, so the title page's "this week" window stays current: build day −1…+3, with
-the build day taken in America/New_York. Steps: configuration check → corpus:build → guard pre →
-corpus:build --suppress → search:build → Quiet build → render `_headers` → Quiet Worker dry run
-into `.wrangler/bundles/quiet` → guard post over `.corpus`, `apps/quiet/dist` and that bundle →
-budgets → deploy `emunas-quiet` (Worker and assets; its `ANALYTICS` binding needs
-`emunas-analytics`, which the full deploy keeps in place). It skips the tests (main has passed
-them), Live, home, D1/Vectorize, emunas-api and emunas-analytics. It shares the `deploy-production` concurrency
+and home from `main`, so the two build-day "this week" windows stay current (Quiet's title page and
+home's This week block): build day −1…+3, with the build day taken in America/New_York. The name
+stays `refresh-quiet`. Steps: configuration check → corpus:build → guard pre →
+corpus:build --suppress → search:build → Quiet build → home build → render both `_headers` → Quiet
+and home Worker dry runs into `.wrangler/bundles/quiet` and `.wrangler/bundles/home` → guard post
+over `.corpus`, both dists and both bundles → budgets on both dists → deploy `emunas-quiet` and
+`emunas-home` (Workers and assets; their `ANALYTICS` bindings need `emunas-analytics`, which the
+full deploy keeps in place). It skips the tests (main has passed
+them), Live, D1/Vectorize, emunas-api and emunas-analytics. It shares the `deploy-production` concurrency
 group without cancelling: a full deploy cancels a refresh, and a refresh waits for a full deploy.
 If GitHub's schedule runs late or one run fails, the window still covers the next day. If runs
 keep failing, dispatch it by hand or push to `main`.
@@ -583,7 +585,7 @@ debugging from scratch.
   (`npm run -s writeup:budget -- <shiurId>`). If the shiur is long, raise the target to the new
   largest file plus ~20% and update the comment. If not, fix the write-up in the pipeline.
 
-**Library stats glue over 2.5 KB brotli** (`quiet-e2e`, `shell.test.ts` "keeps the stats glue every page loads within 2.5 KB brotli")
+**Library stats glue over its brotli budget** (`quiet-e2e`, `shell.test.ts` "keeps the stats glue every page loads, with the shared chunk it imports, within 3.5 KB brotli")
 - *What it checks:* the analytics glue every Library page loads, in the shell suite's stats test
   build. The other analytics budgets: listen-stats chunk ≤ 1.5 KB (958 B at merge), Counterscale tracker chunk ≤ 1.5 KB
   (1,283 B), the player ≤ 6 KB and the search glue ≤ 3 KB with analytics on. Analyze's analytics
@@ -594,6 +596,15 @@ debugging from scratch.
 - *Fix:* find what grew (`EVENTS` in `@emunas/analytics` is tree-shaken per site; check that new
   top-level code is marked `/* @__PURE__ */`). Move Library-only code into a lazy chunk. Don't raise
   the budget silently.
+- *Seen 2026-12-14 (title-page play buttons):* the glue went from 2,512 to 2,564 B with no glue code
+  changed. Rollup moved the UI-language tables of `@emunas/i18n` (`UI_LANGS`, `UI_DIR`, `isUiLang`)
+  out of Vite's preload-helper chunk (825 → 729 B) into the glue, because the title page's entry now
+  has an `import()` (the lazy `week-stats` chunk) but no use of the tables, so the helper no longer
+  has the same set of importers as the tables. Not the `@emunas/i18n` barrel: importing the
+  audio-version choice by a subpath gave byte-identical chunks. Both chunks load on every page, and
+  their sum fell (3,337 → 3,293 B). *Fix used:* the test measures the glue (≤ 2.75 KB) and the glue
+  with the chunks it imports (≤ 3.5 KB) together. If the glue alone fails again, check whether the
+  sum grew: if not, it is the tables moving again.
 
 **Quiet Lighthouse: LCP over 1.8 s on `/en/sources/`** (ci.yml `lighthouse`)
 - *Why it fails:* the works index is one long page, and its LCP follows its HTML size. Works with

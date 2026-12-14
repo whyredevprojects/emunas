@@ -122,6 +122,19 @@ describe("search statistics", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it("counts the spoken-language choice as a filter, and the same words under another choice as another query", () => {
+    expect(searchProps("emunah", 3, 1)).toMatchObject({ filters: 1 });
+    expect(searchProps("emunah", 3, 0)).not.toHaveProperty("filters");
+    const sent: PropsOf<"search">[] = [];
+    const r = createSearchReporter((p) => sent.push(p), fakeTimers());
+    r.result("emunah", 30, true);
+    r.result("emunah", 12, true, 1);
+    r.result("emunah", 12, true, 1);
+    expect(sent.map((p) => p.filters)).toEqual([undefined, 1]);
+    const ev = { n: "search", p: "/en/search/", ...searchProps("emunah", 3, 1) };
+    expect(parseBatch("library", JSON.stringify({ v: 1, ui: "en", ev: [ev] }))?.ev).toEqual([ev]);
+  });
+
   it("flushes a query still settling (a result picked, the page left)", () => {
     const sent: PropsOf<"search">[] = [];
     const t = fakeTimers();

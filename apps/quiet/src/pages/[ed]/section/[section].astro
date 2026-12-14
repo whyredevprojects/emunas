@@ -7,17 +7,23 @@
  *
  * Data: `.corpus/` sections.json, index.json, occasions.json, series.json, audio-table.json. Catalog
  * rows with no recording at all (`index.json` gaps) are not listed.
+ *
+ * A section whose shiurim mix Yiddish and English (none in today's guide: each section is in one
+ * language) offers the spoken-language control; the choice filters, the catalog order stays.
  */
 import type { GetStaticPaths } from "astro";
 import { formatNumber } from "@emunas/i18n";
 import Base from "../../../layouts/Base.astro";
 import NotesLabel from "../../../components/NotesLabel.astro";
+import SpokenPref from "../../../components/SpokenPref.astro";
 import CatalogTable from "../../../components/catalog/CatalogTable.astro";
 import JumpList, { type JumpItem } from "../../../components/catalog/JumpList.astro";
 import { loadCatalogCorpus } from "../../../components/catalog/corpus.ts";
 import { contentsHref, sectionModel, sectionSummaries, type CatalogRow, type RowGroup } from "../../../components/catalog/model.ts";
 import { useCatalogT, type CatalogKey } from "../../../components/catalog/strings.ts";
 import { runAttrs } from "../../../lib/bidi.ts";
+import SpokenCount from "../../../components/SpokenCount.astro";
+import { langCounts, mixesLangs } from "../../../lib/spoken.ts";
 import { EDS, type Ed } from "../../../lib/edition.ts";
 import { useT } from "../../../i18n/index.ts";
 
@@ -53,6 +59,7 @@ if (layout.kind === "parsha") {
   if (layout.other) jump.push({ id: layout.other.id, label: otherLabel, count: layout.other.rows.length });
 }
 const groupRows = (g: RowGroup): CatalogRow[] => g.rows;
+const mixed = mixesLangs(model.rows);
 ---
 <Base
   ed={ed}
@@ -64,7 +71,7 @@ const groupRows = (g: RowGroup): CatalogRow[] => g.rows;
 >
   <header class="section-head">
     <h1><bdi {...titleAttrs}>{section.title}</bdi></h1>
-    <p class="section-meta">{c("count.shiurim", { count: section.count })}</p>
+    <p class="section-meta"><SpokenCount ed={ed} all={c("count.shiurim", { count: section.count })} total={section.count} counts={mixed ? langCounts(model.rows) : {}} /></p>
     {model.series.length > 0 && (
       <p class="section-series">
         {c("section.alsoSeries")}{" "}
@@ -75,12 +82,14 @@ const groupRows = (g: RowGroup): CatalogRow[] => g.rows;
     )}
   </header>
 
+  {mixed && <SpokenPref ed={ed} />}
+
   {model.anyNotes && <NotesLabel ed={ed} />}
 
   {jump.length > 0 && <JumpList ed={ed} label={c("section.jump")} items={jump} />}
 
   {layout.kind === "flat" && (
-    <CatalogTable ed={ed} rows={layout.rows} caption={caption(section.title)} occasion={flatOccasion} notes={model.anyNotes} />
+    <CatalogTable ed={ed} rows={layout.rows} caption={caption(section.title)} occasion={flatOccasion} notes={model.anyNotes} filterable={mixed} />
   )}
 
   {layout.kind === "parsha" && (
@@ -91,7 +100,7 @@ const groupRows = (g: RowGroup): CatalogRow[] => g.rows;
           {ch.parshiyos.map((p) => (
             <section class="subgroup" aria-labelledby={p.id}>
               <h3 id={p.id}>{p.label}</h3>
-              <CatalogTable ed={ed} rows={groupRows(p)} caption={caption(p.label)} notes={model.anyNotes} />
+              <CatalogTable ed={ed} rows={groupRows(p)} caption={caption(p.label)} notes={model.anyNotes} filterable={mixed} />
             </section>
           ))}
         </section>
@@ -99,7 +108,7 @@ const groupRows = (g: RowGroup): CatalogRow[] => g.rows;
       {layout.other && (
         <section class="group" aria-labelledby={layout.other.id}>
           <h2 id={layout.other.id}>{otherLabel}</h2>
-          <CatalogTable ed={ed} rows={groupRows(layout.other)} caption={caption(otherLabel)} occasion notes={model.anyNotes} />
+          <CatalogTable ed={ed} rows={groupRows(layout.other)} caption={caption(otherLabel)} occasion notes={model.anyNotes} filterable={mixed} />
         </section>
       )}
     </>
@@ -110,13 +119,13 @@ const groupRows = (g: RowGroup): CatalogRow[] => g.rows;
       {layout.zmanim.map((z) => (
         <section class="group" aria-labelledby={z.id}>
           <h2 id={z.id}>{z.label}</h2>
-          <CatalogTable ed={ed} rows={groupRows(z)} caption={caption(z.label)} occasion notes={model.anyNotes} />
+          <CatalogTable ed={ed} rows={groupRows(z)} caption={caption(z.label)} occasion notes={model.anyNotes} filterable={mixed} />
         </section>
       ))}
       {layout.other && (
         <section class="group" aria-labelledby={layout.other.id}>
           <h2 id={layout.other.id}>{otherLabel}</h2>
-          <CatalogTable ed={ed} rows={groupRows(layout.other)} caption={caption(otherLabel)} occasion notes={model.anyNotes} />
+          <CatalogTable ed={ed} rows={groupRows(layout.other)} caption={caption(otherLabel)} occasion notes={model.anyNotes} filterable={mixed} />
         </section>
       )}
     </>

@@ -9,13 +9,18 @@
 import type { GetStaticPaths } from "astro";
 import { formatQuiet } from "@emunas/links";
 import Base from "../../../layouts/Base.astro";
+import SpokenEmpty from "../../../components/SpokenEmpty.astro";
+import SpokenPref from "../../../components/SpokenPref.astro";
+import { DEFAULT_SPOKEN_PREF } from "../../../lib/spoken.ts";
 import { EDS, type Ed } from "../../../lib/edition.ts";
+import { tables, useT } from "../../../i18n/index.ts";
 import { SEARCH_STRINGS } from "./_strings.ts";
 
 export const getStaticPaths = (() => EDS.map((ed) => ({ params: { ed } }))) satisfies GetStaticPaths;
 
 const ed = Astro.params.ed as Ed;
 const s = SEARCH_STRINGS[ed];
+const t = useT(ed);
 const indexes = [
   { label: s.contents, href: formatQuiet({ kind: "index", ed, index: "contents" }) },
   { label: s.parsha, href: formatQuiet({ kind: "index", ed, index: "calendar-parsha" }) },
@@ -39,6 +44,7 @@ const indexes = [
     data-msg-one={s.one}
     data-msg-count={s.count}
     data-msg-error={s.error}
+    data-msg-shown={tables[ed]["spoken.shown"] as string}
     data-msg-lang-yi={s.langYi}
     data-msg-lang-en={s.langEn}
     data-msg-pending={s.pending}
@@ -57,12 +63,20 @@ const indexes = [
         <button type="submit">{s.submit}</button>
       </div>
     </form>
-    <p class="search-status" role="status" aria-live="polite" data-search-status></p>
+    <SpokenPref ed={ed} />
+    <div class="search-status-line">
+      <p class="search-status" role="status" aria-live="polite" data-search-status></p>
+      <p data-search-showall hidden><span aria-hidden="true">· </span><button type="button" class="lang-empty-all" data-lang-set={DEFAULT_SPOKEN_PREF}>{t("spoken.showAll")}</button></p>
+    </div>
     <div class="search-entries" data-search-entries hidden>
       <ol class="search-results" role="list" aria-label={s.entriesLabel}></ol>
       <p class="search-note">{s.entriesNote}</p>
     </div>
-    <ol class="search-results" role="list" aria-label={s.resultsLabel} data-search-results></ol>
+    {/* The note must follow the list in one parent: its CSS is a sibling rule on the list's data-langs. */}
+    <div data-search-shiurim>
+      <ol class="search-results" role="list" aria-label={s.resultsLabel} data-search-results></ol>
+      <SpokenEmpty ed={ed} langs="" />
+    </div>
     <p class="search-note">{s.note}</p>
   </section>
   <section class="search-indexes" aria-labelledby="search-indexes">
@@ -83,34 +97,15 @@ const indexes = [
     margin-block-start: var(--space-s);
   }
 
-  .search-row {
+  .search-status-line {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-xs);
-    margin-block-start: var(--space-2xs);
+    align-items: baseline;
+    column-gap: var(--space-2xs);
   }
 
-  .search-row input {
-    flex: 1 1 16rem;
-    min-inline-size: 0;
-    padding-block: var(--space-2xs);
-    padding-inline: var(--space-xs);
-    font: inherit;
-    color: var(--color-ink);
-    background: var(--color-surface);
-    border: var(--rule-hairline) solid var(--color-rule-strong);
-    border-radius: var(--radius-s);
-  }
-
-  .search-row button {
-    padding-block: var(--space-2xs);
-    padding-inline: var(--space-s);
-    font: inherit;
-    color: var(--color-ink);
-    background: var(--color-paper-sunk);
-    border: var(--rule-hairline) solid var(--color-rule-strong);
-    border-radius: var(--radius-s);
-    cursor: pointer;
+  .search-status-line [hidden] {
+    display: none;
   }
 
   .search-note {

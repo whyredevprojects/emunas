@@ -7,6 +7,9 @@
  * line of ענינים from the corpus layer: concept-quiet-corpus C4.8, `refs.ts`) · previous and next ·
  * report an error.
  *
+ * With script, under the player: "Continue from 12:34" when this browser heard part of the shiur
+ * before, and "Next in this series" once the last recording ends (`scripts/continue.ts`, UpNext).
+ *
  * Catalog-only page: the same without the notes area, which is one sentence instead ("Notes for
  * this shiur have not been prepared yet."). No skeletons, no placeholders.
  *
@@ -34,8 +37,11 @@ import { langAttrsIn, shownText } from "../../lib/content.ts";
 import type { Ed } from "../../lib/edition.ts";
 import { useT } from "../../i18n/index.ts";
 import PrevNext from "./PrevNext.astro";
+import UpNext from "./UpNext.astro";
 import TopicLine from "./TopicLine.astro";
 import { useShiurT } from "./strings.ts";
+import { breadcrumbJsonLd, shiurJsonLd } from "../seo/jsonld.ts";
+import { currentSiteEnv } from "../seo/site-env.ts";
 import Transcript from "../transcript/Transcript.astro";
 import type { TranscriptView } from "../transcript/published.ts";
 import { topicLine, type ShiurLayer } from "./refs.ts";
@@ -80,8 +86,15 @@ const oneLiner = shownText(notes?.summary.oneLiner, ed);
 const abstract = shownText(notes?.summary.abstract, ed);
 const description = oneLiner?.text;
 const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true });
+// Structured data from what this page shows (components/seo/jsonld.ts).
+const origin = currentSiteEnv().hosts.quiet;
+const jsonLd = [
+  // The series name as the previous/next line shows it (none when the page does not name it).
+  shiurJsonLd({ ed, shiur, origin, description: description ?? null, seriesName: prevNext?.of === "series" && prevNext.label ? prevNext.label : null }),
+  breadcrumbJsonLd(crumbs, origin, origin + path),
+];
 ---
-<Base ed={ed} title={c.titleOriginal} path={path} crumbs={crumbs} {...(description ? { description } : {})}>
+<Base ed={ed} title={c.titleOriginal} path={path} crumbs={crumbs} jsonLd={jsonLd} {...(description ? { description } : {})}>
   <article
     class="shiur"
     data-shiur={shiur.id}
@@ -90,7 +103,10 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
     data-player-album={sectionName}
   >
     <CatalogHeader ed={ed} shiur={shiur} />
-    <Listen ed={ed} recordings={shiur.recordings} />
+    <Listen ed={ed} recordings={shiur.recordings}>
+      <p slot="before" class="resume" data-resume data-label={t("resume.label")} data-label-part={t("resume.labelPart")} data-print="hide" hidden><button type="button" class="resume-button"><span aria-hidden="true">▶</span> <span data-resume-text></span></button></p>
+      {prevNext?.next && <UpNext ed={ed} view={prevNext} next={prevNext.next} shiurLang={shiur.lang} />}
+    </Listen>
     {liveHref && (
       <p class="open-live" data-print="hide"><a href={liveHref} hreflang={ed}>{t("live.open")}</a></p>
     )}
@@ -117,6 +133,7 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
     /* global __EMUNAS_STATS_BASE__ */
     import { initPlayer } from "../../scripts/player.ts";
     const player = initPlayer(document, window);
+    if (player) void import("../../scripts/continue.ts").then((m) => m.initContinue(document, window, player));
     const transcript = document.querySelector<HTMLDetailsElement>("details.transcript");
     if (transcript) void import("../../scripts/transcript.ts").then((m) => m.initTranscript(transcript, player, window));
     // Listening statistics, its own chunk; absent from a build without analytics.

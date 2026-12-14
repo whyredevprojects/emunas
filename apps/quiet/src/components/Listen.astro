@@ -8,6 +8,9 @@
  * Works without script; the player script (W3.2) docks the first `audio.listen-audio` and
  * drives the others through `data-rec`.
  *
+ * Slots: `before` sits between the label and the tracks (the shiur page's resume offer); the
+ * default slot closes the section, so it stays inside the docked player (the up-next card).
+ *
  * Improved audio (docs/sites/cleaned-audio-ux.md §3–§4): `src` is the original recording (the
  * default), with `data-cleaned` / `data-original` for the script. Each download link points at the
  * version that plays (the original by default; the script rewrites `href` on a switch or a
@@ -50,6 +53,7 @@ const versionTextId = `${id}-version-text`;
 ---
 <section class="listen" id={id} aria-labelledby={headingId} data-recordings={count}>
   <Heading class="label" id={headingId}>{t("listen.heading")}</Heading>
+  <slot name="before" />
   {count === 0 ? (
     <p class="listen-unavailable">{t("listen.unavailable")}</p>
   ) : (
@@ -107,4 +111,5 @@ const versionTextId = `${id}-version-text`;
       <span class="visually-hidden" role="status"></span>
     </p>
   )}
+  <slot />
 </section>

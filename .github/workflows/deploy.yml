@@ -314,9 +314,9 @@ jobs:
         run: npm run build --workspace=@emunas/live
       - name: Build Home
         run: npm run build --workspace=@emunas/home
-      # One renderer for all three templates (packages/site-headers): the media origin where a
-      # template has its placeholder (Home's has none), and the stats origin from EMUNAS_STATS_URL
-      # (none for the same-origin /_e, so connect-src stays 'self').
+      # One renderer for all three templates (packages/site-headers): the media origin in each
+      # media-src, the stats origin from EMUNAS_STATS_URL (none for the same-origin /_e, so
+      # connect-src stays 'self'), and on Home the Library origin in form-action (its search field).
       - name: Render _headers (media and stats origins into CSP; fails without the media origin)
         run: |
           npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers

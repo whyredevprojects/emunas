@@ -1,8 +1,17 @@
 /**
- * "This week" on the title page (components/catalog/ThisWeek.astro): the page is built for the
- * build day and carries the days around it as inert templates. On load this shows the visitor's own
- * civil day (local midnight, as in Live) when it is one of those days; otherwise the built block
- * stays, and its lead still names the day it is for.
+ * "This week" in the browser (`@emunas/calendar/week-client`): a page is built for the build day
+ * and carries the days around it (`weekWindow` in ./week.ts) as inert templates. On load this shows
+ * the visitor's own civil day (local midnight) when it is one of those days; otherwise the built
+ * block stays, and its lead still names the day it is for. No calendar table here.
+ *
+ * The markup it reads (Library's catalog/ThisWeek.astro and home's components/HomeWeek.astro):
+ *
+ * - `[data-this-week][data-week-date]`: the root, with the day it shows;
+ * - `[data-week-grid]`: the blocks of the shown day;
+ * - `[data-week-lead]`: the lead line ("as of {date}"), hidden when empty;
+ * - `template[data-week-days]`: one `[data-day][data-blocks][data-seasons]` per day, its text the lead;
+ * - `template[data-week-block="{key}"]`: each block and season link once;
+ * - optionally `[data-week-seasons-line]` holding `[data-week-seasons]`: the season links.
  */
 
 export interface WeekDay {
@@ -40,14 +49,15 @@ export function dayToShow(
   return [...day.blocks, ...day.seasons].every((k) => carried.has(k)) ? day : null;
 }
 
-export function showVisitorDay(doc: Document, now: Date): void {
+/** Shows the visitor's day in the page's "this week" block; true when it swapped. */
+export function showVisitorDay(doc: Document, now: Date): boolean {
   const root = doc.querySelector<HTMLElement>("[data-this-week]");
   const grid = root?.querySelector<HTMLElement>("[data-week-grid]");
   const lead = root?.querySelector<HTMLElement>("[data-week-lead]");
   const daysTemplate = root?.querySelector<HTMLTemplateElement>("template[data-week-days]");
-  const seasonsLine = root?.querySelector<HTMLElement>("[data-week-seasons-line]");
-  const seasons = seasonsLine?.querySelector<HTMLElement>("[data-week-seasons]");
-  if (!root || !grid || !lead || !daysTemplate || !seasonsLine || !seasons) return;
+  if (!root || !grid || !lead || !daysTemplate) return false;
+  const seasonsLine = root.querySelector<HTMLElement>("[data-week-seasons-line]");
+  const seasons = seasonsLine?.querySelector<HTMLElement>("[data-week-seasons]") ?? null;
 
   const days = new Map<string, WeekDay>();
   for (const el of daysTemplate.content.querySelectorAll<HTMLElement>("[data-day]")) {
@@ -64,12 +74,16 @@ export function showVisitorDay(doc: Document, now: Date): void {
 
   const today = localIsoDay(now);
   const day = dayToShow(days, root.dataset["weekDate"], today, new Set(templates.keys()));
-  if (day === null) return;
+  // A page without a season line cannot show a day that has season links.
+  if (day === null || (day.seasons.length > 0 && !seasons)) return false;
   const clone = (k: string) => templates.get(k)?.content.cloneNode(true) ?? [];
   grid.replaceChildren(...day.blocks.flatMap(clone));
-  seasons.replaceChildren(...day.seasons.flatMap(clone));
-  seasonsLine.hidden = day.seasons.length === 0;
+  if (seasonsLine && seasons) {
+    seasons.replaceChildren(...day.seasons.flatMap(clone));
+    seasonsLine.hidden = day.seasons.length === 0;
+  }
   lead.textContent = day.lead;
   lead.hidden = day.lead === "";
   root.dataset["weekDate"] = today;
+  return true;
 }

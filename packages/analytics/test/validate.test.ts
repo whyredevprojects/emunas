@@ -79,7 +79,11 @@ describe("parseBatch: events", () => {
     expect(one({ n: "room_tab", p: "/", tab: "read" }, "library")).toEqual([]);
     expect(one({ n: "transcript_open", p: "/" }, "analyze")).toEqual([]);
     expect(one({ n: "outbound", p: "/", host: "sefaria.org" }, "home")).toHaveLength(1);
-    expect(one(play, "home")).toEqual([]);
+    // home's This week players send the listening events; downloads stay Library and Analyze only
+    expect(one(play, "home")).toHaveLength(1);
+    expect(one({ n: "listen_milestone", p: "/", id: "a", pct: 50 }, "home")).toHaveLength(1);
+    expect(one({ n: "listen_end", p: "/", id: "a" }, "home")).toHaveLength(1);
+    expect(one({ n: "download", p: "/", id: "a", version: "o" }, "home")).toEqual([]);
   });
   it("never accepts the Worker-only file_download from a client", () => {
     expect(one({ n: "file_download", p: "/files/a.pdf", id: "essays/a.pdf" }, "home")).toEqual([]);

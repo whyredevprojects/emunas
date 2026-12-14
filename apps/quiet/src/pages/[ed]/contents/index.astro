@@ -4,12 +4,18 @@
  * the Yiddish sections and the English sections each under their own heading, then the sections of
  * the other recordings ("More recordings"), then the series. Each line: the section title and its
  * count.
+ *
+ * The spoken-language choice (SpokenPref.astro) filters it: each section and series line carries
+ * the language most of its shiurim are in (`data-lang`), each group its languages (`data-langs`),
+ * so choosing English hides the Yiddish groups whole. The guide's order is kept: never reordered.
  */
 import Base from "../../../layouts/Base.astro";
+import SpokenPref from "../../../components/SpokenPref.astro";
 import { loadCatalogCorpus } from "../../../components/catalog/corpus.ts";
 import { contentsModel, sectionHref, type SectionSummary, type SeriesSummary } from "../../../components/catalog/model.ts";
 import { useCatalogT } from "../../../components/catalog/strings.ts";
 import { runAttrs } from "../../../lib/bidi.ts";
+import { langsOf, mixesLangs } from "../../../lib/spoken.ts";
 import { EDS, type Ed } from "../../../lib/edition.ts";
 
 export function getStaticPaths() {
@@ -29,16 +35,18 @@ const series: { id: string; title: string; list: SeriesSummary[] }[] = [
   { id: "series-yi", title: c("contents.yiddish"), list: model.series.yi },
   { id: "series-en", title: c("contents.english"), list: model.series.en },
 ].filter((g) => g.list.length > 0);
+const mixed = mixesLangs([...groups.flatMap((g) => g.sections), ...series.flatMap((g) => g.list)]);
 ---
 <Base ed={ed} title={c("contents.title")}>
   <h1>{c("contents.title")}</h1>
+  {mixed && <SpokenPref ed={ed} />}
 
   {groups.map((g) => (
-    <section class="contents-group" aria-labelledby={g.id}>
+    <section class="contents-group" aria-labelledby={g.id} data-langs={langsOf(g.sections)}>
       <h2 id={g.id}>{g.title}</h2>
-      <ol role="list" class="toc" data-group={g.id}>
+      <ol role="list" class="toc" data-group={g.id} data-langs={langsOf(g.sections)}>
         {g.sections.map((s) => (
-          <li data-section={s.key}>
+          <li data-section={s.key} data-lang={s.lang}>
             <a href={sectionHref(ed, s)}><bdi {...runAttrs(s.title, s.lang, ed)}>{s.title}</bdi></a>
             <span class="toc-leader" aria-hidden="true"></span>
             <span class="toc-count">{c("count.shiurim", { count: s.count })}</span>
@@ -52,18 +60,18 @@ const series: { id: string; title: string; list: SeriesSummary[] }[] = [
     <h2 id="series">{c("contents.series")}</h2>
     <p class="lead">{c("contents.seriesLead")}</p>
     {series.map((g) => (
-      <>
+      <div class="contents-series" data-langs={langsOf(g.list)}>
         <h3 id={g.id}>{g.title}</h3>
-        <ul role="list" class="toc">
+        <ul role="list" class="toc" data-langs={langsOf(g.list)}>
           {g.list.map((s) => (
-            <li data-series={s.id}>
+            <li data-series={s.id} data-lang={s.lang}>
               <a href={s.href}><bdi lang={s.titleLang} dir={s.titleDir}>{s.title}</bdi></a>
               <span class="toc-leader" aria-hidden="true"></span>
               <span class="toc-count">{c("count.shiurim", { count: s.count })}</span>
             </li>
           ))}
         </ul>
-      </>
+      </div>
     ))}
   </section>
 </Base>
@@ -74,7 +82,8 @@ const series: { id: string; title: string; list: SeriesSummary[] }[] = [
     font-size: var(--step-0);
   }
 
-  .contents-group > * + * {
+  .contents-group > * + *,
+  .contents-series > * + * {
     margin-block-start: var(--space-s);
   }
 

@@ -72,9 +72,9 @@ const groups = ESSAY_GROUP_LISTS.map((g) => {
                   <Cover lang={lang} file={e} mini />
                   <div>
                     <div class="t"><a href={e.path} {...en}>{e.title}</a></div>
-                    <div class="m"><bdi>{t("doc.pdf")}</bdi>{en.lang && <> &middot; {t("note.inEnglish")}</>} &middot; <bdi>{formatSize(e.sizeBytes)}</bdi></div>
+                    <div class="m"><bdi>{t("doc.pdf")}</bdi>{en.lang && <> &middot; {t("note.inEnglish")}</>} &middot; <bdi dir="ltr">{formatSize(e.sizeBytes)}</bdi></div>
                   </div>
-                  <a class="dlbtn" href={e.path}>{t("doc.pdf")}<span class="vh">: <bdi {...en}>{splitTitle(e.title).head}</bdi> ({formatSize(e.sizeBytes)})</span></a>
+                  <a class="dlbtn" href={e.path}>{t("doc.pdf")}<span class="vh">: <bdi {...en}>{splitTitle(e.title).head}</bdi> (<bdi dir="ltr">{formatSize(e.sizeBytes)}</bdi>)</span></a>
                 </li>
               ))}
             </ul>

@@ -17,9 +17,10 @@ import { withStats } from "./stats.client.ts";
 /** Quiet time after a typed query before it counts, in ms. */
 export const SETTLE_MS = 2000;
 
-/** The `search` event props of a query and its shiur result count. */
-export function searchProps(query: string, total: number): PropsOf<"search"> {
-  return { results: countBucket(total), qlen: lenBucket(query), zero: total === 0, mode: "pagefind", script: scriptOf(query) };
+/** The `search` event props of a query, its shiur result count and how many filters narrowed it (the spoken-language choice). */
+export function searchProps(query: string, total: number, filters = 0): PropsOf<"search"> {
+  const props: PropsOf<"search"> = { results: countBucket(total), qlen: lenBucket(query), zero: total === 0, mode: "pagefind", script: scriptOf(query) };
+  return filters > 0 ? { ...props, filters } : props;
 }
 
 export interface TimerLike {
@@ -28,8 +29,8 @@ export interface TimerLike {
 }
 
 export interface SearchReporter {
-  /** A rendered result for `query` with `total` shiurim; `settled` for a submit or a linked query. */
-  result(query: string, total: number, settled: boolean): void;
+  /** A rendered result for `query` with `total` shiurim under `filters` filters; `settled` for a submit or a linked query. */
+  result(query: string, total: number, settled: boolean, filters?: number): void;
   /** Sends a query still waiting to settle. */
   flush(): void;
 }
@@ -47,15 +48,15 @@ export function createSearchReporter(send: (props: PropsOf<"search">) => void, t
     fire?.();
   };
   return {
-    result(query, total, settled) {
+    result(query, total, settled, filters = 0) {
       if (timer !== null) timers.clear(timer);
       timer = null;
       pending = null;
-      const key = query.trim().toLowerCase();
-      if (key === "" || key === last) return;
+      const key = `${filters}:${query.trim().toLowerCase()}`;
+      if (query.trim() === "" || key === last) return;
       pending = () => {
         last = key;
-        send(searchProps(query, total));
+        send(searchProps(query, total, filters));
       };
       if (settled) flush();
       else timer = timers.set(flush, settleMs);

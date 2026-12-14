@@ -12,11 +12,16 @@
  *   introduction, the line is the part's arc one-liner, and a part without notes says "notes not
  *   prepared yet" (Quiet C4.7).
  * - `<caption>` and `<th scope>` throughout; no script.
+ * - Rows carry their spoken language (`data-lang`) and the table its languages (`data-langs`), for
+ *   the spoken-language choice (SpokenPref.astro); with `filterable`, a table a choice can empty is
+ *   followed by its note (SpokenEmpty.astro). The catalog order is never changed.
  */
 import { corpusLabel, formatDuration, type AudioLang } from "@emunas/i18n";
 import HebrewYear from "../HebrewYear.astro";
+import SpokenEmpty from "../SpokenEmpty.astro";
 import { NUMERIC_RUN, runAttrs } from "../../lib/bidi.ts";
 import { langAttrsIn } from "../../lib/content.ts";
+import { langsOf } from "../../lib/spoken.ts";
 import type { Ed } from "../../lib/edition.ts";
 import type { CatalogRow, SeriesRow } from "./model.ts";
 import { useCatalogT } from "./strings.ts";
@@ -35,6 +40,8 @@ interface Props {
   notes?: boolean;
   /** Total parts of the series (with `number="part"`). */
   partsOf?: number;
+  /** The page has the spoken-language control: say so when a choice empties this table. */
+  filterable?: boolean;
 }
 
 const {
@@ -46,13 +53,15 @@ const {
   occasion = false,
   notes = false,
   partsOf,
+  filterable = false,
 } = Astro.props;
+const langs = langsOf(rows);
 const c = useCatalogT(ed);
 const run = (text: string, lang: AudioLang) => runAttrs(text, lang, ed);
 const anyYear = rows.some((r) => r.years.length > 0);
 const numberOf = (r: CatalogRow | SeriesRow): string => ("part" in r ? String(r.part) : "");
 ---
-<table class="catalog-table">
+<table class="catalog-table" data-langs={langs}>
   <caption class:list={[{ "visually-hidden": !captionVisible }]}>{caption}</caption>
   <thead>
     <tr>
@@ -74,6 +83,7 @@ const numberOf = (r: CatalogRow | SeriesRow): string => ("part" in r ? String(r.
           id={`row-${r.id}`}
           class:list={["catalog-row", { "no-recording": !r.playable }]}
           data-status={r.status}
+          data-lang={r.lang}
         >
           {number === "part" && (
             <td class="col-num">
@@ -103,6 +113,7 @@ const numberOf = (r: CatalogRow | SeriesRow): string => ("part" in r ? String(r.
     })}
   </tbody>
 </table>
+{filterable && <SpokenEmpty ed={ed} langs={langs} />}
 
 <style is:global>
   /* Global (prefixed) rather than scoped: scoped styles add an attribute to every cell of tables

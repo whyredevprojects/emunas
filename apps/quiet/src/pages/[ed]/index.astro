@@ -5,7 +5,11 @@
  * build and showing the visitor's own day with script);
  * the contents in brief (sections with counts); the indexes, one line each, in the order of
  * concept-quiet-corpus C5 (anchor `#indexes`, the target of the "Indexes" nav item); and the size
- * of the collection. No featured, popular or recently added.
+ * of the collection. A search box submits to the edition's search page (`?q=`, which that page
+ * reads): under the Analyze line on a wide screen; after "this week" on a narrow one, so the first
+ * play button is in the first screen of a phone. It is rendered in both places and one is
+ * `display: none` at each width, so the reading and tab order always match what is seen. No
+ * featured, popular or recently added.
  */
 import Base from "../../layouts/Base.astro";
 import ThisWeek from "../../components/catalog/ThisWeek.astro";
@@ -13,10 +17,14 @@ import { loadCatalogCorpus } from "../../components/catalog/corpus.ts";
 import IndexesBlock from "../../components/corpus/IndexesBlock.astro";
 import { quietLayer } from "../../components/corpus/layer.ts";
 import { indexesBlock } from "../../components/corpus/model.ts";
-import { buildDate, contentsHref, contentsModel, corpusTotals, sectionHref, thisWeekWindow } from "../../components/catalog/model.ts";
+import { buildDate } from "@emunas/calendar/week";
+import { contentsHref, contentsModel, corpusTotals, sectionHref, thisWeekWindow } from "../../components/catalog/model.ts";
 import { catalogSlot, useCatalogT } from "../../components/catalog/strings.ts";
+import { weekTracks } from "../../components/catalog/week-audio.ts";
+import HomeSearch from "../../components/HomeSearch.astro";
 import NewTabLink from "../../components/NewTabLink.astro";
 import { currentSiteEnv } from "../../components/seo/site-env.ts";
+import { websiteJsonLd } from "../../components/seo/jsonld.ts";
 import { runAttrs } from "../../lib/bidi.ts";
 import { EDS, type Ed } from "../../lib/edition.ts";
 import { useT } from "../../i18n/index.ts";
@@ -32,6 +40,7 @@ const c = useCatalogT(ed);
 const totals = corpusTotals(corpus);
 const contents = contentsModel(corpus, ed);
 const week = thisWeekWindow(corpus, ed, buildDate(process.env));
+const tracks = weekTracks(corpus, week);
 // Guide sections by name; the other recordings (whose section titles repeat the guide's) as one line.
 const sections = [...contents.yiddish, ...contents.english];
 const moreCount = contents.more.reduce((a, s) => a + s.count, 0);
@@ -46,8 +55,12 @@ const layer = quietLayer();
 const liveHome = currentSiteEnv().links.live.home(ed);
 const [liveBefore, liveAfter] = catalogSlot(ed, "home.liveLead", "link");
 const indexLines = indexesBlock(ed, (href) => builtDirs.has(href.split("/")[2] ?? ""));
+// Structured data: the edition as a WebSite, with its search page as the SearchAction.
+const jsonLd = [
+  websiteJsonLd({ ed, origin: currentSiteEnv().hosts.quiet, name: t("site.name"), description: t("site.description") }),
+];
 ---
-<Base ed={ed} title={t("site.name")}>
+<Base ed={ed} title={t("site.name")} jsonLd={jsonLd}>
   <header class="title-page">
     <h1>{t("site.name")}</h1>
     <p class="title-lead">{c("home.lead")}</p>
@@ -55,9 +68,11 @@ const indexLines = indexesBlock(ed, (href) => builtDirs.has(href.split("/")[2] ?
     <p class="live-lead" data-print="hide">
       {liveBefore}<NewTabLink ed={ed} href={liveHome} hreflang={ed}>{c("home.liveLink")}</NewTabLink>{liveAfter}
     </p>
+    <HomeSearch ed={ed} at="wide" />
   </header>
 
-  <ThisWeek ed={ed} week={week} />
+  <ThisWeek ed={ed} week={week} tracks={tracks} />
+  <HomeSearch ed={ed} at="narrow" />
 
   <section class="brief" aria-labelledby="contents-brief">
     <h2 id="contents-brief">{c("home.contents")}</h2>
@@ -98,6 +113,21 @@ const indexLines = indexesBlock(ed, (href) => builtDirs.has(href.split("/")[2] ?
 
   .live-lead {
     font-size: var(--step-1);
+  }
+
+  /* A phone: a smaller name and lead, so "this week" and its first play button are in the first screen. */
+  @media (max-width: 39.99rem) {
+    .title-page h1 {
+      font-size: var(--step-4);
+    }
+
+    .title-lead {
+      font-size: var(--step-1);
+    }
+
+    .live-lead {
+      font-size: var(--step-0);
+    }
   }
 
   .standing {

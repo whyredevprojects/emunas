@@ -3,8 +3,14 @@
  * A list of shiurim on a calendar or year page. Each entry is a catalog line (title exactly as
  * catalogued, then a citation line: parsha/zman on year pages, year, spoken language, audience) and, where notes exist, the one-liner in the edition's language. The one-liner is the
  * notes voice: the page shows the standing notes label once (`NotesKey`), never per item.
+ *
+ * Entries carry `data-lang` (spoken language) and the list `data-langs`, so a page with the
+ * spoken-language control (SpokenPref.astro) filters it by CSS; with `filterable`, a list that a
+ * choice can empty is followed by its note (SpokenEmpty.astro).
  */
 import "./calendar.css";
+import SpokenEmpty from "../SpokenEmpty.astro";
+import { langsOf } from "../../lib/spoken.ts";
 import { languageName } from "@emunas/i18n";
 import HebrewYear from "../HebrewYear.astro";
 import OccasionName from "./OccasionName.astro";
@@ -21,14 +27,17 @@ interface Props {
   showYear?: boolean;
   /** Accessible name of the list. */
   label?: string;
+  /** The page has the spoken-language control: say so when a choice empties this list. */
+  filterable?: boolean;
 }
 
-const { ed, entries, showYear = true, label } = Astro.props;
+const { ed, entries, showYear = true, label, filterable = false } = Astro.props;
+const langs = langsOf(entries);
 const t = useCalendarT(ed);
 ---
-<ol role="list" class="cal-list" aria-label={label}>
+<ol role="list" class="cal-list" aria-label={label} data-langs={langs}>
   {entries.map((e) => (
-    <li class="cal-entry" data-shiur={e.id}>
+    <li class="cal-entry" data-shiur={e.id} data-lang={e.lang}>
       <p class="cal-title"><a href={e.href}><bdi {...runAttrs(e.title, e.lang, ed)}>{e.title}</bdi></a></p>
       <p class="citation cal-cite">
         {e.occasions.map((o) => (
@@ -48,3 +57,4 @@ const t = useCalendarT(ed);
     </li>
   ))}
 </ol>
+{filterable && <SpokenEmpty ed={ed} langs={langs} />}

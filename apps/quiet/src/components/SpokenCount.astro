@@ -1,0 +1,30 @@
+---
+/**
+ * A list's count that says what the spoken-language choice leaves (tech-quiet §7.1). Without a
+ * choice: the count of the whole list ("16 shiurim", `all`). Under a choice of a language the list
+ * holds: "5 of 16 shown · Show all", one variant per spoken language, shown by CSS
+ * (styles/quiet.css `[data-pref-only]`); the button goes back to All. A list without that
+ * language says so in its own note (SpokenEmpty.astro), so nothing extra is rendered for it.
+ */
+import { SOURCE_LANGS, type AudioLang } from "@emunas/i18n";
+import type { Ed } from "../lib/edition.ts";
+import { DEFAULT_SPOKEN_PREF } from "../lib/spoken.ts";
+import { useT } from "../i18n/index.ts";
+
+interface Props {
+  ed: Ed;
+  /** The whole list's count, as the page words it ("16 shiurim"). */
+  all: string;
+  total: number;
+  counts: Partial<Record<AudioLang, number>>;
+}
+
+const { ed, all, total, counts } = Astro.props;
+const t = useT(ed);
+const held = SOURCE_LANGS.filter((l) => (counts[l] ?? 0) > 0 && (counts[l] ?? 0) < total);
+---
+<span class="count" data-pref-all={held.length > 0 ? "" : undefined}>{all}</span>{held.map((l) => (
+  <span class="count" data-pref-only={l}>
+    {t("spoken.shown", { shown: counts[l] ?? 0, count: total })}<span aria-hidden="true"> · </span><button type="button" class="lang-empty-all" data-lang-set={DEFAULT_SPOKEN_PREF}>{t("spoken.showAll")}</button>
+  </span>
+))}
