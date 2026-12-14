@@ -118,7 +118,7 @@ export const TIMELINK_FROM = ["notes", "transcript", "chapter"] as const;
 export const SEARCH_MODES = ["api", "fallback", "pagefind"] as const;
 export const SEARCH_PICK_KINDS = ["shiur", "entry", "suggestion", "moment", "all"] as const;
 export const UI_SWITCH_AT = ["header", "footer", "menu"] as const;
-/** Analyze's audio filter: both, or one source language (Live `AudioFilter`). */
+/** The audio filter: both, or one source language (Analyze's `AudioFilter`, Library's `SpokenPref`). */
 export const AUDIO_FILTERS = /* @__PURE__ */ (() => ["both", ...SOURCE_LANGS] as const)();
 export const FEEDBACK_VIA = ["form", "mail"] as const;
 export const FEEDBACK_OUTCOMES = ["sent", "error"] as const;
@@ -253,6 +253,8 @@ export const EVENTS = /* @__PURE__ */ (() => ({
     props: { from: { t: "lang", col: "k1" }, to: { t: "lang", col: "k2" }, at: opt(en(UI_SWITCH_AT, "k3")) },
   },
   lang_settings: { sites: AN, client: true, props: { audio: en(AUDIO_FILTERS, "k1"), read: { t: "lang", col: "k2" } } },
+  /** Library's spoken-language choice (All, Yiddish or English), on a change only. */
+  lang_filter: { sites: ["library"], client: true, props: { audio: en(AUDIO_FILTERS, "k1") } },
   explore_filter: {
     sites: AN,
     client: true,

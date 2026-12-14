@@ -47,6 +47,13 @@ export const yi: MessageTable<UiKey> = {
   "listen.unavailablePart": "טייל {part}: נאך נישט צוגעשטעלט אויפן אינטערנעט.",
   "listen.noSupport": "דער בראוזער קען דא נישט שפילן די רעקארדירונג. נוצט דעם לינק צום אראפלאדן.",
 
+  "week.play": "שפילן",
+
+  "spoken.label": "שיעורים אויף:",
+  "spoken.both": "אלע",
+  "spoken.empty": "דא זענען נישטא קיין שיעורים אויף {language}.",
+  "spoken.showAll": "ווייזט אלע",
+
   "citation.label": "פרטים",
   "citation.number": "נומ׳ {n}",
   "citation.perek": "פרק {perek}",

@@ -24,7 +24,7 @@ Verified against the repo on 15 Nov 2026: 997 in-scope shiurim in `data/derived/
 |---|---|---|
 | Language | TypeScript, `strict: true`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` | The data has a lot of optional and nullable fields (`work`, `ref`, `recordingId?`); these flags make them visible. |
 | Site framework | **Astro** (current major at start, exact version pinned), `output: "static"` | Zero JS by default, `.astro` components are close to plain HTML, and `getStaticPaths` fits 997 × 3 pages (one per edition). No UI framework runtime (no React, no Preact). |
-| Client scripts | Vanilla TS modules bundled by Astro/Vite, attached with `<script>` and progressive enhancement | The player (§7), search (§5), the edition switch and "this week" on the title page run script. Every page works without it. |
+| Client scripts | Vanilla TS modules bundled by Astro/Vite, attached with `<script>` and progressive enhancement | The player (§7), search (§5), the edition switch, "this week" and its play buttons on the title page (§7.2) and the spoken-language control (§7.1) run script. Every page works without it. |
 | Styling | One hand-written CSS system: custom properties for tokens, **logical properties only** (`margin-inline-start`, `inset-inline-end`), `@layer` for base/layout/components/print; Stylelint with a logical-properties rule | RTL and LTR from the same CSS. No Tailwind, so print and RTL behave predictably. |
 | Fonts | Self-hosted woff2, subset at build time with `fonttools`/`glyphhanger`: a Hebrew text face (candidate: Frank Ruhl Libre, OFL) and a Latin book face (candidate: Source Serif 4, OFL) | Concept rule: no third-party resources. Yiddish needs U+05F0–U+05F2 (װ ױ ײ), U+FB1D–FB4F and nikud. A test checks that coverage (§11). |
 | i18n | One edition per `UI_LANGS` language (`@emunas/i18n`: en, yi, he) as a route parameter `[ed]`, typed string tables `src/i18n/{en,yi,he}.ts` sharing one `UiKey` union (a missing key or a missing language fails `tsc`); `<html lang dir>` set per edition; generated text picked with `pickText`/`pickLocalized` and the fallback chain (integration-plan §2.4) | Astro's i18n routing isn't needed. The editions have identical structure (concept §8). |
@@ -163,9 +163,9 @@ Nothing named `heardAs`, `asrNotes`, `segs`, `audioKey` or `transcriptKey` exist
 | Pending shiur page | ≤ 15 KB raw | catalog + audio + neighbours |
 | CSS (all) | ≤ 12 KB br | |
 | JS on a shiur page | ≤ 6 KB br (player) | |
-| JS on the title page | ≤ 1.5 KB br (edition switch, "this week") | the "this week" days ride in the HTML as templates, about 2 KB br |
+| JS on the title page | ≤ 1.5 KB br for "this week" and its player, ≤ 0.75 KB br for the spoken-language control (§7.1, §7.2) | the "this week" days ride in the HTML as templates, about 2 KB br |
 | JS on search page | Pagefind UI-less API + our 3 KB glue | Pagefind loads index chunks lazily |
-| Analytics (deploy builds only) | stats glue every page loads ≤ 2.5 KB br; Counterscale tracker chunk ≤ 1.5 KB br; `listen-stats` chunk (shiur pages, lazy) ≤ 1.5 KB br; player ≤ 6 KB and search glue ≤ 3 KB still hold with analytics on | measured 2026-12-11: glue 2,471 B (89 B headroom), tracker 1,283 B, listen-stats 958 B; enforced by `test/e2e/shell.test.ts` |
+| Analytics (deploy builds only) | stats glue every page loads ≤ 2.75 KB br, and ≤ 3.5 KB br with the shared chunk it imports (Rollup moves the small UI-language tables between the glue and Vite's preload-helper chunk as scripts change; both load on every page; 2026-12-14: glue 2,564 B + helper 729 B, against 2,512 + 825 before the title-page scripts of §7.1–§7.2); Counterscale tracker chunk ≤ 1.5 KB br; `listen-stats` chunk (shiur pages, lazy) ≤ 1.5 KB br; `week-stats` chunk (title page, lazy) ≤ 1 KB br; player ≤ 6 KB and search glue ≤ 3 KB still hold with analytics on | measured 2026-12-11: glue 2,471 B (89 B headroom), tracker 1,283 B, listen-stats 958 B; enforced by `test/e2e/shell.test.ts` |
 | Fonts | ≤ 140 KB total woff2; only the edition's body face preloaded | |
 | Static asset files | ≤ 18,000 (CI fails above; Free plan limit is 20,000 per version, Paid 100,000) | ~2,000 shiur + ~4,000 index pages at full corpus + ~1,500 Pagefind files + ~30 assets |
 | Total `dist/` | ≤ 250 MB | ~150 MB |
@@ -265,6 +265,28 @@ Alternative, recorded for the reconciler: attach a custom domain such as `audio.
   - `prefers-reduced-motion`: no transitions
   - no localStorage resume. The concept wants visited-link colour as the only progress tracking. An optional "resume" can come later as a per-viewer convenience.
 - Multi-recording shiurim list the tracks in order. When one ends, the next starts. `ingest.json` today has 4 in-scope shiurim with more than one recording (three with 2, one with 4). The concept's "39, one with 21" doesn't match ingest and should be rechecked; the design works for any count.
+
+
+### 7.1 Spoken-language preference
+
+Concept §8. Pieces: `lib/spoken.ts` (pure: `SpokenPref` = `"both" | AudioLang`, the values of `AUDIO_FILTERS` in `@emunas/analytics`; `SPOKEN_PREF_KEY` = `emunas.spokenLang`; `langsOf`, `mixesLangs`, `weekRowIds`), `components/SpokenPref.astro` (the control), `components/SpokenEmpty.astro` (the emptied-list note), `scripts/spoken-pref.ts`, and the filter rules at the end of `styles/quiet.css`.
+
+- **Markup.** A filterable row carries `data-lang` (its spoken language); its list (`ul`/`ol`, or the `table` around a `tbody`) carries `data-langs`, the sorted languages it holds ("en yi"). A page shows the control only when its rows mix languages (`mixesLangs`), so a page in one language never filters to nothing. With the control, a list a choice can empty is followed by `SpokenEmpty` (`p.lang-empty[data-for=<lang>]`, "No shiurim in English here." and a "Show all" button).
+- **Script.** Only pages with the control load it (the component's script). It reads the stored choice inside try/catch, unhides the control and, for any choice but All, sets `data-lang-pref` on `<html>`; a click on any `button[data-lang-set]` stores and applies the choice, moves focus to the control when the clicked button was in a note that disappears, and dispatches `spokenpref` on the document. `aria-pressed` marks the chosen option. The built page shows All, so the choice is applied after the module script runs.
+- **CSS.** In `@layer utilities`, one block per spoken language: under `:root[data-lang-pref=L]`, rows of another language and whole lists without L are `display: none !important` (the components' own unlayered rules set `display` on rows), and `[data-langs]:not([data-langs~=L]) ~ .lang-empty[data-for=L]` shows. A test checks every `SOURCE_LANGS` value has its block.
+- **Where.** Title page ("this week"), contents (sections and series by language; choosing a language hides the other language's groups whole), parsha and zman pages, year pages, search, and section pages when a section mixes (none does today). Not offered: series pages (one language each, part order), story, people, topic and glossary pages, the zman index's "other occasions" and the unknown-year page.
+- **Order.** Never changed by the choice. By edition: "this week" in the English edition carries English shiurim first (`weekRowIds`, called from `model.ts` `pick`); every other list keeps its order (guide, catalog, part, year, relevance).
+- **Search.** The choice narrows the shiur results with Pagefind's `lang` record filter (`shiurFilter`), so the count and the first 50 are of that language, and a change runs the query again (`spokenpref`). Results carry `data-lang` and the list `data-langs`; with no result under a choice the list's note shows.
+- **Counting.** In a build with analytics a change is sent as `lang_filter` (`audio`: both | yi | en), Library only (`analytics.md`).
+- Size: the script chunk is about 0.5 KB brotli (budget 0.75 KB); the search glue grew by about 150 B for the filter.
+
+### 7.2 Play buttons on "this week"
+
+Concept §5.1. `components/catalog/week-audio.ts` picks each title's first recording from `.corpus/audio-table.json` (`weekTracks`, playability as `lib/audio.ts`); `WeekOccasion.astro` renders, for a title that has one, `button.week-play` before the title (`data-rec`, `data-src`, `data-cleaned`; `aria-labelledby` = its hidden "Play" and the title, `aria-pressed`), in the grid and in every day template. The title link itself carries the title's `lang`/`dir` and is a block of its own (`text-align: match-parent`), so a Hebrew or mixed title breaks as one paragraph in its direction while the list stays aligned.
+
+- `scripts/week-player.ts` (loaded with `scripts/this-week.ts`): marks the block `data-week-player` (CSS then shows the buttons; without script they stay `display: none`), and handles clicks delegated on the block, reading all state back from the live DOM, so the days that `this-week.ts` swaps in from templates work unchanged. One `<audio preload="none" hidden>` is created on the first press and appended to the block (outside the swapped grid); one title plays at a time; the same title in two blocks shows pressed in both. The playing row gets `span.week-time` ("3:12 / 56:04", LTR). The improved copy plays when `AUDIO_VERSION_KEY` says so, and the original if it fails to load (`audio-version-choice.ts` of `@emunas/i18n` holds the choice apart from the wording, so this script ships no strings).
+- Listening is counted like the shiur page (`scripts/week-stats.ts`, `import()` on the first press, analytics builds only): `play_start` with `from: "this-week"`, `listen_milestone`, `listen`, `listen_end`, by recording id.
+- Budgets: the title page's own script chunk (this week and the player, with the chunks only it imports) ≤ 1.5 KB brotli, the spoken-language chunk ≤ 0.75 KB, the `week-stats` chunk ≤ 1 KB (`test/e2e/shell.test.ts`). Measured 2026-12-14 with analytics on: 1,470 B, 515 B and 431 B.
 
 ---
 

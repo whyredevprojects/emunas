@@ -48,6 +48,13 @@ export const he: MessageTable<UiKey> = {
   "listen.unavailablePart": "חלק {part}: עדיין אינו זמין באינטרנט.",
   "listen.noSupport": "דפדפן זה אינו יכול להשמיע כאן את ההקלטה. השתמשו בקישור להורדה.",
 
+  "week.play": "השמעה",
+
+  "spoken.label": "שפת השיעור:",
+  "spoken.both": "הכול",
+  "spoken.empty": "אין כאן שיעורים ב{language}.",
+  "spoken.showAll": "הציגו הכול",
+
   "citation.label": "פרטים",
   "citation.number": "מס׳ {n}",
   "citation.perek": "פרק {perek}",

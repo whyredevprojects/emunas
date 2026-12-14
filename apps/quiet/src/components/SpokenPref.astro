@@ -1,0 +1,35 @@
+---
+/**
+ * The spoken-language control (concept-quiet §8, tech-quiet §7.1): "Shiurim in: All · Yiddish ·
+ * English", on a page whose lists mix Yiddish and English shiurim. A preference, not a hard hide:
+ * the built page shows All, and the control is `hidden` until scripts/spoken-pref.ts reads the
+ * reader's stored choice and shows it. The choice filters by CSS only (rows carry `data-lang`,
+ * lists `data-langs`; styles/quiet.css); the script sets `data-lang-pref` on `<html>`. One per page.
+ */
+import { languageName } from "@emunas/i18n";
+import type { Ed } from "../lib/edition.ts";
+import { DEFAULT_SPOKEN_PREF, SPOKEN_PREFS, type SpokenPref } from "../lib/spoken.ts";
+import { useT } from "../i18n/index.ts";
+
+interface Props {
+  ed: Ed;
+}
+
+const { ed } = Astro.props;
+const t = useT(ed);
+const label = (p: SpokenPref): string => (p === "both" ? t("spoken.both") : languageName(p, ed));
+---
+<div class="spoken-pref" role="group" aria-labelledby="spoken-pref-label" data-spoken-pref data-print="hide" hidden>
+  <span id="spoken-pref-label">{t("spoken.label")}</span>
+  {SPOKEN_PREFS.map((p, i) => (
+    <>
+      {i > 0 && <span class="spoken-pref-sep" aria-hidden="true">·</span>}
+      <button type="button" data-lang-set={p} aria-pressed={p === DEFAULT_SPOKEN_PREF ? "true" : "false"}>{label(p)}</button>
+    </>
+  ))}
+</div>
+
+<script>
+  import { initSpokenPref } from "../scripts/spoken-pref.ts";
+  initSpokenPref(document, window);
+</script>

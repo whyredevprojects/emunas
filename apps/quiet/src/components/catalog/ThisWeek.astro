@@ -7,32 +7,44 @@
  * Long windows (a month, Sefirah) are one line of links under the grid. Built for the build day and shown as such without script.
  * The days around it (model.ts `thisWeekWindow`) are carried in inert templates, and
  * scripts/this-week.ts swaps in the visitor's own day on load.
+ *
+ * Each title with a playable first recording has a play button (`tracks`, ./week-audio.ts), driven
+ * by one shared player for the block (scripts/week-player.ts, delegated, so swapped-in days work
+ * too). The spoken-language control (SpokenPref.astro) sits under the heading when the window's
+ * titles mix Yiddish and English.
  */
 import type { Ed } from "../../lib/edition.ts";
+import { mixesLangs } from "../../lib/spoken.ts";
+import SpokenPref from "../SpokenPref.astro";
 import type { OccasionPick, SeasonPick, ThisWeekDay, ThisWeekWindow } from "./model.ts";
 import { useCatalogT } from "./strings.ts";
+import type { WeekTrack } from "./week-audio.ts";
 import WeekOccasion from "./WeekOccasion.astro";
 import WeekSeason from "./WeekSeason.astro";
 
 interface Props {
   ed: Ed;
   week: ThisWeekWindow;
+  /** The recording each title plays, by shiur id (`weekTracks`). */
+  tracks: ReadonlyMap<string, WeekTrack>;
 }
 
-const { ed, week } = Astro.props;
+const { ed, week, tracks } = Astro.props;
 const c = useCatalogT(ed);
 const picksOf = (d: ThisWeekDay) => d.blocks.map((k) => week.blocks.get(k)).filter((p): p is OccasionPick => p !== undefined);
 const seasonsOf = (d: ThisWeekDay) => d.seasons.map((k) => week.seasons.get(k)).filter((p): p is SeasonPick => p !== undefined);
 const lead = (d: ThisWeekDay) => (d.hebrewDate ? c("home.thisWeekLead", { date: d.hebrewDate }) : "");
 const todayLead = lead(week.today);
 const todaySeasons = seasonsOf(week.today);
+const mixed = mixesLangs([...week.blocks.values()].flatMap((p) => p.rows));
 ---
 {week.days.some((d) => d.blocks.length > 0) && (
   <section class="this-week" aria-labelledby="this-week" data-this-week data-week-date={week.today.date}>
     <h2 id="this-week">{c("home.thisWeek")}</h2>
     <p class="this-week-lead" data-week-lead hidden={todayLead === ""}>{todayLead}</p>
+    {mixed && <SpokenPref ed={ed} />}
     <div class="this-week-grid" data-week-grid>
-      {picksOf(week.today).map((p) => <WeekOccasion ed={ed} pick={p} />)}
+      {picksOf(week.today).map((p) => <WeekOccasion ed={ed} pick={p} tracks={tracks} />)}
     </div>
     <div class="this-week-seasons" data-week-seasons-line hidden={todaySeasons.length === 0}>
       <span id="this-week-seasons">{c("home.seasons")}</span>
@@ -44,7 +56,7 @@ const todaySeasons = seasonsOf(week.today);
       {week.days.map((d) => <p data-day={d.date} data-blocks={d.blocks.join(" ")} data-seasons={d.seasons.join(" ")}>{lead(d)}</p>)}
     </template>
     {[...week.blocks].map(([key, p]) => (
-      <template data-week-block={key}><WeekOccasion ed={ed} pick={p} /></template>
+      <template data-week-block={key}><WeekOccasion ed={ed} pick={p} tracks={tracks} /></template>
     ))}
     {[...week.seasons].map(([key, p]) => (
       <template data-week-block={key}><WeekSeason ed={ed} pick={p} /></template>
@@ -54,7 +66,9 @@ const todaySeasons = seasonsOf(week.today);
 
 <script>
   import { showVisitorDay } from "../../scripts/this-week.ts";
+  import { initWeekPlayer } from "../../scripts/week-player.ts";
   showVisitorDay(document, new Date());
+  initWeekPlayer(document, window);
 </script>
 
 <style>
@@ -94,7 +108,8 @@ const todaySeasons = seasonsOf(week.today);
   }
 
   /* from the third zman of the day on (the parsha, always first, does not count): heading, day and link only */
-  .this-week-grid > :global(.occasion[data-kind="zman"] ~ .occasion[data-kind="zman"] ~ .occasion[data-kind="zman"] ul) {
+  .this-week-grid > :global(.occasion[data-kind="zman"] ~ .occasion[data-kind="zman"] ~ .occasion[data-kind="zman"] ul),
+  .this-week-grid > :global(.occasion[data-kind="zman"] ~ .occasion[data-kind="zman"] ~ .occasion[data-kind="zman"] .lang-empty) {
     display: none;
   }
 

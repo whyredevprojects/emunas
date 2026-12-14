@@ -1,8 +1,9 @@
 /*
  * Quiet: a printed catalog from a careful publisher (concept-quiet §11). Paper background,
  * near-black text, one restrained accent for links and the "now playing" mark, hairline rules,
- * spaced lettering for labels. No icons where a word will do (the exceptions: the new-tab mark and
- * the sun and moon of the theme switch), no shadows, badges or animation.
+ * spaced lettering for labels. No icons where a word will do (the exceptions: the new-tab mark, the
+ * sun and moon of the theme switch, and the play and pause mark on "this week"), no shadows, badges
+ * or animation.
  *
  * Logical properties only (Stylelint enforces it), so the Yiddish (rtl) and English (ltr)
  * editions share every rule. No quotation styling anywhere: there is no blockquote or q.
@@ -493,6 +494,78 @@
     text-decoration-thickness: var(--rule-thick);
   }
 
+  /* A search box and its button (the search page, and the title page's box that submits to it). */
+  .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-block-start: var(--space-2xs);
+  }
+
+  .search-row input {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+    padding-block: var(--space-2xs);
+    padding-inline: var(--space-xs);
+    font: inherit;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: var(--rule-hairline) solid var(--color-rule-strong);
+    border-radius: var(--radius-s);
+  }
+
+  .search-row button {
+    padding-block: var(--space-2xs);
+    padding-inline: var(--space-s);
+    font: inherit;
+    color: var(--color-ink);
+    background: var(--color-paper-sunk);
+    border: var(--rule-hairline) solid var(--color-rule-strong);
+    border-radius: var(--radius-s);
+    cursor: pointer;
+  }
+
+  /* The spoken-language control: one muted line, "Shiurim in: All · Yiddish · English"; the
+     options are text buttons (≥ 24px target), the chosen one in ink and semibold. */
+  .spoken-pref {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2xs);
+    font-size: var(--step-0);
+    color: var(--color-ink-muted);
+  }
+
+  .spoken-pref[hidden] {
+    display: none;
+  }
+
+  .spoken-pref button,
+  .lang-empty-all {
+    min-block-size: 24px;
+    padding-block: 2px;
+    padding-inline: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    font: inherit;
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--rule-hairline);
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .spoken-pref button:hover,
+  .lang-empty-all:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .spoken-pref button[aria-pressed="true"] {
+    color: var(--color-ink);
+    font-weight: var(--weight-semibold);
+    text-decoration-line: none;
+  }
+
   /* Times: the one way a time is shown. Ordinary digits, aligned in lists. */
   .time {
     font-variant-numeric: tabular-nums lining-nums;
@@ -574,6 +647,48 @@
 
   [dir="rtl"] .new-tab-icon {
     transform: scaleX(-1);
+  }
+}
+
+/*
+ * The spoken-language choice (components/SpokenPref.astro, scripts/spoken-pref.ts, tech-quiet
+ * §7.1). Built pages show All. On a page with the control, the script sets `data-lang-pref` on
+ * <html> for a choice; then rows (`[data-lang]`, children of a list or table body with
+ * `data-langs`) of another language and whole lists without the language are hidden, and a list's
+ * note (`.lang-empty[data-for]`, SpokenEmpty.astro) says it is empty. The rows past the first few
+ * of a "this week" block (`data-extra`) show only under a choice. One block of rules per spoken
+ * language (`SOURCE_LANGS`; test/spoken.test.ts checks each is here). `!important` because the
+ * components' own (unlayered) rules set `display` on these rows.
+ */
+@layer utilities {
+  :root:not([data-lang-pref]) [data-langs] > [data-extra] {
+    display: none !important;
+  }
+
+  .lang-empty {
+    display: none;
+    font-size: var(--step-0);
+    color: var(--color-ink-muted);
+  }
+
+  :root[data-lang-pref="yi"] [data-langs] > [data-lang]:not([data-lang="yi"]),
+  :root[data-lang-pref="yi"] [data-langs] > tbody > [data-lang]:not([data-lang="yi"]),
+  :root[data-lang-pref="yi"] [data-langs]:not([data-langs~="yi"]) {
+    display: none !important;
+  }
+
+  :root[data-lang-pref="yi"] [data-langs]:not([data-langs~="yi"]) ~ .lang-empty[data-for="yi"] {
+    display: block;
+  }
+
+  :root[data-lang-pref="en"] [data-langs] > [data-lang]:not([data-lang="en"]),
+  :root[data-lang-pref="en"] [data-langs] > tbody > [data-lang]:not([data-lang="en"]),
+  :root[data-lang-pref="en"] [data-langs]:not([data-langs~="en"]) {
+    display: none !important;
+  }
+
+  :root[data-lang-pref="en"] [data-langs]:not([data-langs~="en"]) ~ .lang-empty[data-for="en"] {
+    display: block;
   }
 }
 

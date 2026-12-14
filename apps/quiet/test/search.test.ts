@@ -72,6 +72,8 @@ import {
   resultHref,
   searchAll,
   searchVariants,
+  shiurFilter,
+  spokenOf,
   type Pagefind,
   type PagefindSearchOptions,
   type ResultData,
@@ -422,6 +424,20 @@ describe("search: synonyms and headword results", () => {
     for (const s of r.shiurim) expect(s.meta["entity"]).toBeUndefined();
     for (const e of r.entries) expect(e.meta["entity"]).toBeDefined();
   });
+
+  it("a spoken-language choice narrows the shiur results to that language, entries unchanged", async () => {
+    const pf = localPagefind(allRecords());
+    const q = query("Shabbos");
+    const all = await searchAll(pf, q);
+    expect(new Set(all.shiurim.map((s) => s.meta["lang"]))).toEqual(new Set(["yi", "en"]));
+    for (const lang of ["yi", "en"] as const) {
+      const only = await searchAll(pf, q, 50, lang);
+      expect(only.shiurim.length).toBeGreaterThan(0);
+      expect(only.shiurim.every((s) => s.meta["lang"] === lang)).toBe(true);
+      expect(only.total).toBe(all.shiurim.filter((s) => s.meta["lang"] === lang).length);
+      expect(only.entries).toEqual(all.entries);
+    }
+  });
 });
 
 // ---------------------------------------------------------------- guard
@@ -595,6 +611,7 @@ function fakeDocument(): Document {
     className = "";
     href = "";
     dir = "";
+    dataset: Record<string, string> = {};
     private ownText: string | undefined;
     constructor(readonly tagName: string) {}
     set textContent(t: string) {
@@ -700,6 +717,18 @@ describe("search glue (pure parts)", () => {
     expect(li.textContent).not.toMatch(/no\. /);
     const bare = renderResult(fakeDocument(), "yi", { url: "shiur/b/", meta: { titleOriginal: "x", lang: "en" } }, (k) => (SEARCH_STRINGS.yi as Record<string, string>)[k] ?? "");
     expect(bare.textContent).toBe(`xענגליש${SEARCH_STRINGS.yi.pending}`);
+  });
+
+  it("marks a result with its spoken language and narrows the shiur search by the reader's choice", () => {
+    const li = renderResult(fakeDocument(), "en", { url: "shiur/a/", meta: { titleOriginal: "x", lang: "yi" } }, () => "");
+    expect(li.dataset["lang"]).toBe("yi");
+    const odd = renderResult(fakeDocument(), "en", { url: "shiur/a/", meta: { titleOriginal: "x", lang: "fr" } }, () => "");
+    expect(odd.dataset["lang"]).toBeUndefined();
+    expect(spokenOf({ url: "", meta: { lang: "en" } })).toBe("en");
+    expect(spokenOf({ url: "", meta: {} })).toBeNull();
+    expect(shiurFilter("both")).toEqual({ filters: { type: "shiur" } });
+    expect(shiurFilter("en")).toEqual({ filters: { type: "shiur", lang: "en" } });
+    expect(shiurFilter("yi")).toEqual({ filters: { type: "shiur", lang: "yi" } });
   });
 
   it("the page strings call /inyanim/ Topics and /erachim/ the glossary, and say the entries are AI-compiled", () => {

@@ -5,7 +5,8 @@
  * build and showing the visitor's own day with script);
  * the contents in brief (sections with counts); the indexes, one line each, in the order of
  * concept-quiet-corpus C5 (anchor `#indexes`, the target of the "Indexes" nav item); and the size
- * of the collection. No featured, popular or recently added.
+ * of the collection. A search box under the Analyze line submits to the edition's search page
+ * (`?q=`, which that page reads). No featured, popular or recently added.
  */
 import Base from "../../layouts/Base.astro";
 import ThisWeek from "../../components/catalog/ThisWeek.astro";
@@ -15,11 +16,14 @@ import { quietLayer } from "../../components/corpus/layer.ts";
 import { indexesBlock } from "../../components/corpus/model.ts";
 import { buildDate, contentsHref, contentsModel, corpusTotals, sectionHref, thisWeekWindow } from "../../components/catalog/model.ts";
 import { catalogSlot, useCatalogT } from "../../components/catalog/strings.ts";
+import { weekTracks } from "../../components/catalog/week-audio.ts";
 import NewTabLink from "../../components/NewTabLink.astro";
 import { currentSiteEnv } from "../../components/seo/site-env.ts";
 import { runAttrs } from "../../lib/bidi.ts";
 import { EDS, type Ed } from "../../lib/edition.ts";
 import { useT } from "../../i18n/index.ts";
+import { SEARCH_STRINGS } from "./search/_strings.ts";
+import { formatQuiet } from "@emunas/links";
 
 export function getStaticPaths() {
   return EDS.map((ed) => ({ params: { ed } }));
@@ -32,6 +36,7 @@ const c = useCatalogT(ed);
 const totals = corpusTotals(corpus);
 const contents = contentsModel(corpus, ed);
 const week = thisWeekWindow(corpus, ed, buildDate(process.env));
+const tracks = weekTracks(corpus, week);
 // Guide sections by name; the other recordings (whose section titles repeat the guide's) as one line.
 const sections = [...contents.yiddish, ...contents.english];
 const moreCount = contents.more.reduce((a, s) => a + s.count, 0);
@@ -45,6 +50,7 @@ const layer = quietLayer();
 // The Live site's home in this edition, opened in a new tab; the lead's `{link}` is the link.
 const liveHome = currentSiteEnv().links.live.home(ed);
 const [liveBefore, liveAfter] = catalogSlot(ed, "home.liveLead", "link");
+const search = SEARCH_STRINGS[ed];
 const indexLines = indexesBlock(ed, (href) => builtDirs.has(href.split("/")[2] ?? ""));
 ---
 <Base ed={ed} title={t("site.name")}>
@@ -55,9 +61,16 @@ const indexLines = indexesBlock(ed, (href) => builtDirs.has(href.split("/")[2] ?
     <p class="live-lead" data-print="hide">
       {liveBefore}<NewTabLink ed={ed} href={liveHome} hreflang={ed}>{c("home.liveLink")}</NewTabLink>{liveAfter}
     </p>
+    <form class="home-search" role="search" method="get" action={formatQuiet({ kind: "search", ed })} data-print="hide">
+      <label for="home-search-q">{search.label}</label>
+      <div class="search-row">
+        <input id="home-search-q" name="q" type="search" dir="auto" autocomplete="off" spellcheck="false" maxlength="256" />
+        <button type="submit">{search.submit}</button>
+      </div>
+    </form>
   </header>
 
-  <ThisWeek ed={ed} week={week} />
+  <ThisWeek ed={ed} week={week} tracks={tracks} />
 
   <section class="brief" aria-labelledby="contents-brief">
     <h2 id="contents-brief">{c("home.contents")}</h2>
@@ -98,6 +111,11 @@ const indexLines = indexesBlock(ed, (href) => builtDirs.has(href.split("/")[2] ?
 
   .live-lead {
     font-size: var(--step-1);
+  }
+
+  .home-search {
+    max-inline-size: 36rem;
+    font-size: var(--step-0);
   }
 
   .standing {

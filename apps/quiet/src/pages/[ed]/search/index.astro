@@ -9,6 +9,8 @@
 import type { GetStaticPaths } from "astro";
 import { formatQuiet } from "@emunas/links";
 import Base from "../../../layouts/Base.astro";
+import SpokenEmpty from "../../../components/SpokenEmpty.astro";
+import SpokenPref from "../../../components/SpokenPref.astro";
 import { EDS, type Ed } from "../../../lib/edition.ts";
 import { SEARCH_STRINGS } from "./_strings.ts";
 
@@ -57,12 +59,14 @@ const indexes = [
         <button type="submit">{s.submit}</button>
       </div>
     </form>
+    <SpokenPref ed={ed} />
     <p class="search-status" role="status" aria-live="polite" data-search-status></p>
     <div class="search-entries" data-search-entries hidden>
       <ol class="search-results" role="list" aria-label={s.entriesLabel}></ol>
       <p class="search-note">{s.entriesNote}</p>
     </div>
     <ol class="search-results" role="list" aria-label={s.resultsLabel} data-search-results></ol>
+    <SpokenEmpty ed={ed} langs="" />
     <p class="search-note">{s.note}</p>
   </section>
   <section class="search-indexes" aria-labelledby="search-indexes">
@@ -81,36 +85,6 @@ const indexes = [
 <style>
   .search > * + * {
     margin-block-start: var(--space-s);
-  }
-
-  .search-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-xs);
-    margin-block-start: var(--space-2xs);
-  }
-
-  .search-row input {
-    flex: 1 1 16rem;
-    min-inline-size: 0;
-    padding-block: var(--space-2xs);
-    padding-inline: var(--space-xs);
-    font: inherit;
-    color: var(--color-ink);
-    background: var(--color-surface);
-    border: var(--rule-hairline) solid var(--color-rule-strong);
-    border-radius: var(--radius-s);
-  }
-
-  .search-row button {
-    padding-block: var(--space-2xs);
-    padding-inline: var(--space-s);
-    font: inherit;
-    color: var(--color-ink);
-    background: var(--color-paper-sunk);
-    border: var(--rule-hairline) solid var(--color-rule-strong);
-    border-radius: var(--radius-s);
-    cursor: pointer;
   }
 
   .search-note {

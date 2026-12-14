@@ -20,13 +20,20 @@
  * - In a build with analytics, settled queries and result picks are counted as buckets only, never
  *   the words (lib/search-stats.ts).
  *
+ * - The spoken-language choice (scripts/spoken-pref.ts) narrows the shiur results with Pagefind's
+ *   `lang` filter (`shiurFilter`); a change runs the query again. Each result carries `data-lang`
+ *   and the list `data-langs`, so a list the choice leaves empty shows its note (SpokenEmpty.astro).
+ *   Relevance order is kept: results are never reordered by language.
+ *
  * UI strings come from `data-*` attributes on the `[data-search]` root (no inline script, CSP).
  */
-import { CONTENT_FALLBACK, UI_DIR, UI_LANGS, isUiLang, type UiLang } from "@emunas/i18n";
+import { CONTENT_FALLBACK, UI_DIR, UI_LANGS, isUiLang, type AudioLang, type UiLang } from "@emunas/i18n";
 import type { NormalizedQuery, SynonymSource, SynonymTable } from "@emunas/search-core";
 import { NAME_ORDER } from "../lib/edition.ts";
 import { labelKey, oneLinerKey } from "../lib/search-meta.ts";
 import { searchStats } from "../lib/search-stats.ts";
+import { DEFAULT_SPOKEN_PREF, langsOf, type SpokenPref } from "../lib/spoken.ts";
+import { SPOKEN_PREF_EVENT, currentSpokenPref } from "./spoken-pref.ts";
 
 export interface ResultData {
   url: string;
@@ -55,6 +62,11 @@ const SYNONYMS_URL = "/pagefind/synonyms.json";
 /** `filters.type` of the two record kinds (scripts/build-search.ts `RECORD_TYPE`). */
 export const SHIUR_FILTER: PagefindSearchOptions = { filters: { type: "shiur" } };
 export const ENTRY_FILTER: PagefindSearchOptions = { filters: { type: "entry" } };
+
+/** The shiur filter under a spoken-language choice: also `lang` (a record filter of scripts/build-search.ts). */
+export function shiurFilter(pref: SpokenPref): PagefindSearchOptions {
+  return pref === DEFAULT_SPOKEN_PREF ? SHIUR_FILTER : { filters: { type: "shiur", lang: pref } };
+}
 
 let pagefind: Promise<Pagefind> | undefined;
 const loadPagefind = (): Promise<Pagefind> => (pagefind ??= import(/* @vite-ignore */ PAGEFIND_URL) as Promise<Pagefind>);
@@ -203,9 +215,17 @@ export function renderEntry(doc: Document, ed: string, d: ResultData, msg: (k: s
   return li;
 }
 
+/** The spoken language of a shiur record, or null. */
+export function spokenOf(d: ResultData): AudioLang | null {
+  const l = d.meta["lang"];
+  return l === "yi" || l === "en" ? l : null;
+}
+
 /** One shiur result row, from meta only. */
 export function renderResult(doc: Document, ed: string, d: ResultData, msg: (k: string) => string): HTMLLIElement {
   const li = el(doc, "li", "search-result");
+  const spoken = spokenOf(d);
+  if (spoken) li.dataset["lang"] = spoken;
   const a = el(doc, "a", "catalog-title");
   a.href = resultHref(ed, d.url);
   const title = el(doc, "bdi", undefined, d.meta["titleOriginal"] ?? "");
@@ -244,8 +264,9 @@ export async function searchAll(
   pf: Pagefind,
   q: NormalizedQuery,
   limit = LIMIT,
+  pref: SpokenPref = DEFAULT_SPOKEN_PREF,
 ): Promise<{ entries: ResultData[]; shiurim: ResultData[]; total: number }> {
-  const [shiurHits, entryHits] = await Promise.all([searchVariants(pf, q.variants, SHIUR_FILTER), searchVariants(pf, q.variants, ENTRY_FILTER)]);
+  const [shiurHits, entryHits] = await Promise.all([searchVariants(pf, q.variants, shiurFilter(pref)), searchVariants(pf, q.variants, ENTRY_FILTER)]);
   const [shiurim, entryData] = await Promise.all([
     Promise.all(shiurHits.slice(0, limit).map((r) => r.data())),
     Promise.all(entryHits.slice(0, ENTRY_CANDIDATES).map((r) => r.data())),
@@ -274,6 +295,7 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
 
   const clear = () => {
     list.replaceChildren();
+    delete list.dataset["langs"];
     entryList.replaceChildren();
     entries.hidden = true;
   };
@@ -292,11 +314,12 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
     status.textContent = msg("searching");
     try {
       const [core, table, pf] = await Promise.all([loadSearchCore(), loadSynonyms(), loadPagefind()]);
-      const found = await searchAll(pf, core.normalizeQuery(q, table));
+      const found = await searchAll(pf, core.normalizeQuery(q, table), LIMIT, currentSpokenPref(doc));
       if (mine !== seq) return;
       entryList.replaceChildren(...found.entries.map((d) => renderEntry(doc, ed, d, msg)));
       entries.hidden = found.entries.length === 0;
       list.replaceChildren(...found.shiurim.map((d) => renderResult(doc, ed, d, msg)));
+      list.dataset["langs"] = langsOf(found.shiurim.flatMap((d) => [spokenOf(d)].flatMap((lang) => (lang ? [{ lang }] : []))));
       const n = found.total;
       status.textContent = n === 0 ? msg("none") : countText(n, msg);
       report?.result(q, n, settled);
@@ -316,6 +339,9 @@ export function initSearch(doc: Document, loc: Location, hist: History): void {
     e.preventDefault();
     clearTimeout(timer);
     void run(input.value, true);
+  });
+  doc.addEventListener(SPOKEN_PREF_EVENT, () => {
+    if (input.value.trim()) void run(input.value);
   });
   const q0 = new URL(loc.href).searchParams.get("q");
   if (q0) {
