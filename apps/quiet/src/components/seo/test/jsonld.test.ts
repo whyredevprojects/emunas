@@ -8,6 +8,7 @@ import {
   MASHGIACH,
   breadcrumbJsonLd,
   isoDuration,
+  rootWebsiteJsonLd,
   serializeJsonLd,
   seriesJsonLd,
   shiurJsonLd,
@@ -42,7 +43,9 @@ function shiur(over: Partial<PublicShiur> = {}): PublicShiur {
     pathNotes: [],
     duration: 3723,
     recordings: [
-      { id: "r1", offset: 0, duration: 3723, audioUrl: "https://media.example.org/a%20b.mp3", cleanedUrl: null },
+      { id: "r1", offset: 0, duration: 3000, audioUrl: "https://media.example.org/a%20b.mp3", cleanedUrl: null },
+      { id: "r2", offset: 3000, duration: 23, audioUrl: "https://media.example.org/c.WMA", cleanedUrl: null },
+      { id: "r3", offset: 3023, duration: 700, audioUrl: "https://media.example.org/d.mp3", cleanedUrl: null },
     ],
     status: "catalog-only",
     ...over,
@@ -94,13 +97,11 @@ describe("shiurJsonLd", () => {
       duration: "PT1H2M3S",
       episodeNumber: 1,
       author: MASHGIACH,
-      associatedMedia: {
-        "@type": "AudioObject",
-        contentUrl: "https://media.example.org/a%20b.mp3",
-        encodingFormat: "audio/mpeg",
-        duration: "PT1H2M3S",
-        inLanguage: "yi",
-      },
+      // every playable recording, in order (r2 is not playable)
+      associatedMedia: [
+        { "@type": "AudioObject", contentUrl: "https://media.example.org/a%20b.mp3", encodingFormat: "audio/mpeg", duration: "PT50M", inLanguage: "yi" },
+        { "@type": "AudioObject", contentUrl: "https://media.example.org/d.mp3", encodingFormat: "audio/mpeg", duration: "PT11M40S", inLanguage: "yi" },
+      ],
       partOfSeries: {
         "@type": "PodcastSeries",
         "@id": `${ORIGIN}/en/series/tanya-1/#series`,
@@ -128,6 +129,15 @@ describe("shiurJsonLd", () => {
 });
 
 describe("breadcrumbJsonLd", () => {
+  it("gives a crumb without a link no item", () => {
+    const node = breadcrumbJsonLd([{ label: "A", href: "/en/contents/" }, { label: "B" }, { label: "C" }], ORIGIN, `${ORIGIN}/en/x/`);
+    expect(node["itemListElement"]).toEqual([
+      { "@type": "ListItem", position: 1, name: "A", item: `${ORIGIN}/en/contents/` },
+      { "@type": "ListItem", position: 2, name: "B" },
+      { "@type": "ListItem", position: 3, name: "C", item: `${ORIGIN}/en/x/` },
+    ]);
+  });
+
   it("mirrors the crumbs, the last one pointing at the page", () => {
     const node = breadcrumbJsonLd(
       [{ label: "Contents", href: "/en/contents/" }, { label: "Tanya", href: "/en/section/tanya/" }, { label: "תניא פרק א" }],
@@ -155,6 +165,29 @@ describe("seriesJsonLd", () => {
       inLanguage: "yi",
       author: MASHGIACH,
     });
+  });
+});
+
+describe("rootWebsiteJsonLd", () => {
+  it("names the site at the root, with the other editions' distinct names as alternates", () => {
+    const node = rootWebsiteJsonLd({
+      origin: ORIGIN,
+      name: "Library — Shiurim",
+      alternateNames: ["ספריה — שיעורים", "Library — Shiurim", "ספריה — שיעורים"],
+      description: "d",
+      languages: ["yi", "he", "en"],
+    });
+    expect(node).toEqual({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "@id": `${ORIGIN}/#website`,
+      url: `${ORIGIN}/`,
+      name: "Library — Shiurim",
+      alternateName: ["ספריה — שיעורים"],
+      description: "d",
+      inLanguage: ["yi", "he", "en"],
+    });
+    expect(node).not.toHaveProperty("potentialAction");
   });
 });
 

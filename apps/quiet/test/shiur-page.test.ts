@@ -194,26 +194,9 @@ describe.each(EDS)("the 7 sample shiurim, %s edition", (ed) => {
     expect([...html.matchAll(/<audio\b[^>]*\ssrc="([^"]+)"/g)].map((x) => x[1])).toEqual(playable.map((r) => r.audioUrl));
     expect([...html.matchAll(/<a class="download" href="([^"]+)"/g)].map((x) => x[1])).toEqual(playable.map((r) => r.audioUrl));
 
-    // Structured data (components/seo/jsonld.ts): a PodcastEpisode and the BreadcrumbList, valid
-    // JSON, from the public contract and the page's own text only.
-    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
-    expect(blocks.every((b) => !b.includes("<"))).toBe(true);
-    const nodes = blocks.map((b) => JSON.parse(b) as Record<string, unknown>);
-    expect(nodes.map((n) => n["@type"])).toEqual(["PodcastEpisode", "BreadcrumbList"]);
-    const [episode, trail] = nodes as [Record<string, unknown>, { itemListElement: { name: string }[] }];
-    expect(episode).toMatchObject({
-      name: shiur.catalog.titleOriginal,
-      inLanguage: shiur.lang,
-      author: { "@type": "Person", name: "Rabbi Moshe Wolfson" },
-    });
-    expect(episode["url"]).toMatch(new RegExp(`/${ed}/shiur/${escapeRe(id)}/$`));
-    expect(episode).not.toHaveProperty("datePublished");
-    expect(episode["description"]).toBe(shiur.status === "full" ? pickText(shiur.notes!.summary.oneLiner, ed).text : undefined);
-    expect((episode["associatedMedia"] as { contentUrl?: string } | undefined)?.contentUrl).toBe(playable[0]?.audioUrl ?? undefined);
-    expect("partOfSeries" in episode).toBe(shiur.series !== null);
-    // the same steps as the visible breadcrumb
-    const visible = [...crumbs.matchAll(/<bdi[^>]*>([^<]*)<\/bdi>/g)].map((x) => x[1]);
-    expect(trail.itemListElement.map((x) => escape(x.name))).toEqual(visible);
+    // Structured data: none with placeholder hosts (no canonical either); the production-host
+    // build checks it (components/seo/test/site.build.test.ts).
+    expect(html).not.toContain("application/ld+json");
 
     // Size budget (tech-quiet §3.5): ≤ 120 KB raw, ≤ 30 KB brotli.
     const bytes = Buffer.byteLength(html);

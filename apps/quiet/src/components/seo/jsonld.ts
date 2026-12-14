@@ -4,16 +4,23 @@
  * Seo.astro through layouts/Base.astro's `jsonLd` prop).
  *
  * Types:
- * - shiur page: `PodcastEpisode` with its recording as `associatedMedia` (`AudioObject`), plus a
+ * - shiur page: `PodcastEpisode` with its playable recordings as `associatedMedia` (one
+ *   `AudioObject` each, in playback order), plus a
  *   `BreadcrumbList` mirroring the visible breadcrumb. schema.org models a recorded talk published
  *   as a numbered set of audio files as an episode (`Episode` → `PodcastEpisode`), with the file
  *   as its `MediaObject`; a bare `AudioObject` would describe only the file, with no series to be
  *   part of. Google offers no rich result for audio episodes today (its podcast features read RSS,
- *   not JSON-LD), so the choice follows schema.org; `BreadcrumbList` and `WebSite` are the types
- *   Google does read.
+ *   not JSON-LD), so the choice follows schema.org. `BreadcrumbList` is a type Google reads.
  * - series page: `PodcastSeries` (the parent type that `partOfSeries` on an episode points to).
- * - edition home: `WebSite` with a `SearchAction` into the edition's search page (`?q=`, the
- *   parameter scripts/search.ts reads).
+ * - root chooser `/`: `WebSite` with the site name (and the other editions' names as
+ *   `alternateName`). Google reads the site name only from the home of a domain or subdomain,
+ *   which for Library is this page.
+ * - edition home: `WebSite` for the edition, with a `SearchAction` into its search page (`?q=`,
+ *   the parameter scripts/search.ts reads). This is plain schema.org description of the site:
+ *   Google retired the sitelinks search box in 2024 and does not use the `SearchAction`.
+ *
+ * Seo.astro emits nothing on pages without a canonical URL (noindex pages and builds with
+ * placeholder hosts), as head.ts does for the canonical itself.
  *
  * Input is the public contract only (`PublicShiur`, the page's own shown text); nothing from the
  * transcripts. No `datePublished`: the corpus knows only a Hebrew year, which spans two civil years,
@@ -84,8 +91,12 @@ export function shiurJsonLd(input: ShiurJsonLdInput): JsonLd {
   const { ed, shiur, origin } = input;
   const url = origin + formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true });
   const duration = isoDuration(shiur.duration);
-  const first = shiur.recordings[0];
-  const media = first ? playableUrl(first) : null;
+  const media = shiur.recordings.flatMap((rec) => {
+    const contentUrl = playableUrl(rec);
+    return contentUrl
+      ? [compact({ "@type": "AudioObject", contentUrl, encodingFormat: "audio/mpeg", duration: isoDuration(rec.duration), inLanguage: shiur.lang })]
+      : [];
+  });
   const series = shiur.series;
   return compact({
     "@context": CONTEXT,
@@ -98,15 +109,7 @@ export function shiurJsonLd(input: ShiurJsonLdInput): JsonLd {
     duration,
     episodeNumber: series?.order ?? null,
     author: MASHGIACH,
-    associatedMedia: media
-      ? compact({
-          "@type": "AudioObject",
-          contentUrl: media,
-          encodingFormat: "audio/mpeg",
-          duration: first ? isoDuration(first.duration) : null,
-          inLanguage: shiur.lang,
-        })
-      : null,
+    associatedMedia: media,
     partOfSeries: series
       ? compact({
           "@type": "PodcastSeries",
@@ -118,17 +121,22 @@ export function shiurJsonLd(input: ShiurJsonLdInput): JsonLd {
   });
 }
 
-/** `BreadcrumbList` mirroring the visible breadcrumb; the last crumb (the page) gets `pageUrl`. */
+/**
+ * `BreadcrumbList` mirroring the visible breadcrumb: the last crumb (the page) gets `pageUrl`, a
+ * linked crumb its absolute URL, and a crumb without a link no `item`.
+ */
 export function breadcrumbJsonLd(crumbs: readonly Crumb[], origin: string, pageUrl: string): JsonLd {
   return {
     "@context": CONTEXT,
     "@type": "BreadcrumbList",
-    itemListElement: crumbs.map((c, i) => ({
-      "@type": "ListItem",
-      position: i + 1,
-      name: c.label,
-      item: i === crumbs.length - 1 ? pageUrl : c.href ? origin + c.href : pageUrl,
-    })),
+    itemListElement: crumbs.map((c, i) =>
+      compact({
+        "@type": "ListItem",
+        position: i + 1,
+        name: c.label,
+        item: i === crumbs.length - 1 ? pageUrl : c.href ? origin + c.href : null,
+      }),
+    ),
   };
 }
 
@@ -161,6 +169,28 @@ export function seriesJsonLd(input: SeriesJsonLdInput): JsonLd {
 
 /** The search page's query parameter (scripts/search.ts reads `q`). */
 export const SEARCH_PARAM = "q";
+
+/** `WebSite` for the root chooser `/`: the site name, with the editions' other names as alternates. */
+export function rootWebsiteJsonLd(input: {
+  readonly origin: string;
+  readonly name: string;
+  readonly alternateNames: readonly string[];
+  readonly description: string;
+  readonly languages: readonly string[];
+}): JsonLd {
+  const url = `${input.origin}/`;
+  const alternateName = [...new Set(input.alternateNames)].filter((n) => n !== input.name);
+  return compact({
+    "@context": CONTEXT,
+    "@type": "WebSite",
+    "@id": `${url}#website`,
+    url,
+    name: input.name,
+    alternateName,
+    description: input.description,
+    inLanguage: [...input.languages],
+  });
+}
 
 /** `WebSite` with a `SearchAction` for an edition home. */
 export function websiteJsonLd(input: { readonly ed: Ed; readonly origin: string; readonly name: string; readonly description: string }): JsonLd {

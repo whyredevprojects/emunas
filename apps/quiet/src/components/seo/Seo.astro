@@ -7,7 +7,8 @@
  *
  * `jsonLd`: the page's structured data (./jsonld.ts), one `<script type="application/ld+json">`
  * each. A JSON data block is never executed, so the CSP's script-src does not apply to it; the
- * serializer escapes `<` so the payload cannot close the element.
+ * serializer escapes `<` so the payload cannot close the element. Emitted only on a page with a
+ * canonical URL: none on noindex pages or with placeholder hosts.
  */
 import { headTags, type HeadInput } from "./head.ts";
 import { serializeJsonLd, type JsonLd } from "./jsonld.ts";
@@ -17,7 +18,7 @@ type Props = HeadInput & { readonly jsonLd?: readonly JsonLd[] };
 
 const env = currentSiteEnv();
 const tags = headTags(Astro.props, env.hosts, { placeholder: env.placeholder.hosts });
-const jsonLd = Astro.props.jsonLd ?? [];
+const jsonLd = tags.canonical === null ? [] : (Astro.props.jsonLd ?? []);
 ---
 {tags.robots && <meta name="robots" content={tags.robots} />}
 {tags.canonical && <link rel="canonical" href={tags.canonical} />}
