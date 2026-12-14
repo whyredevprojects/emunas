@@ -14,7 +14,7 @@
 import { EVENTS, MILESTONES, SINCE_BUCKETS, SITE_IDS, isEventName, isSafePath, isSiteId, type SiteId } from "@emunas/analytics";
 import { LIVE_SUBDOMAIN, LIVE_WORKER, QUIET_SUBDOMAIN, QUIET_WORKER } from "@emunas/links";
 import type { Env } from "./env.ts";
-import { AE, SQL, eventDataset, isDay, pageviewDataset } from "./sql.ts";
+import { AE, AE_VISITOR_ROW_LIMIT, SQL, eventDataset, insertRows, isDay, pageviewDataset, rowsPerInsert, type RollupTable } from "./sql.ts";
 import { utcDay } from "./visitor.ts";
 
 export const BACKFILL_DAYS = 7;
@@ -45,6 +45,23 @@ const count = (v: unknown): number => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : 0;
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
+/** Throws when a per-visitor result reached `AE_VISITOR_ROW_LIMIT` (it may be truncated). */
+function complete(name: string, rows: Row[]): Row[] {
+  if (rows.length >= AE_VISITOR_ROW_LIMIT) throw new Error(`analytics: ${name} reached ${AE_VISITOR_ROW_LIMIT} rows; the day is not rolled`);
+  return rows;
+}
+
+/** Multi-row INSERTs of `rows` into `table`, each within D1's bound-parameter limit. */
+export function inserts(db: D1Database, table: RollupTable, rows: readonly (readonly (string | number)[])[]): D1PreparedStatement[] {
+  const per = rowsPerInsert(table);
+  const out: D1PreparedStatement[] = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    out.push(db.prepare(insertRows(table, chunk.length)).bind(...chunk.flat()));
+  }
+  return out;
+}
+
 const siteOf = (r: Row): SiteId | null => (isSiteId(r["site"]) ? r["site"] : null);
 const SINCE: ReadonlySet<string> = new Set(SINCE_BUCKETS);
 
@@ -149,9 +166,9 @@ export async function rollupDay(env: Env, day: string, fetchImpl: Fetch = fetch,
       q(AE.playVisitors(ev, day)),
       q(AE.milestoneVisitors(ev, day)),
       q(AE.listenSeconds(ev, day)),
-      q(AE.outboundByVisitor(ev, day)),
-      q(AE.playByVisitor(ev, day)),
-      q(AE.landingByVisitor(ev, day)),
+      q(AE.outboundByVisitor(ev, day)).then((r) => complete("outboundByVisitor", r)),
+      q(AE.playByVisitor(ev, day)).then((r) => complete("playByVisitor", r)),
+      q(AE.landingByVisitor(ev, day)).then((r) => complete("landingByVisitor", r)),
     ]);
 
   const sites = new Map<SiteId, SiteDay>(SITE_IDS.map((s) => [s, { pageviews: 0, visitors: 0, visits: 0, d: 0, w: 0, m: 0, vh: 0 }]));
@@ -260,19 +277,15 @@ export async function rollupDay(env: Env, day: string, fetchImpl: Fetch = fetch,
     db.prepare(SQL.d1.deleteMilestonesDay).bind(day),
     db.prepare(SQL.d1.deleteLandingDay).bind(day),
   ];
-  for (const [site, r] of sites) {
-    stmts.push(db.prepare(SQL.d1.insertSite).bind(day, site, r.pageviews, r.visitors, r.visits, r.d, r.w, r.m, r.vh));
-  }
-  stmts.push(db.prepare(SQL.d1.insertTotal).bind(day, count(vhAll[0]?.["visitors"])));
-  for (const r of sinceRows.values()) stmts.push(db.prepare(SQL.d1.insertSince).bind(day, r.site, r.since, r.visits));
-  for (const r of eventRows.values()) stmts.push(db.prepare(SQL.d1.insertEvents).bind(day, r.site, r.name, r.events));
-  for (const [site, r] of engagement) {
-    stmts.push(db.prepare(SQL.d1.insertEngagement).bind(day, site, r.play, r.seconds, r.library, r.analyze, r.onward));
-  }
-  for (const r of milestoneRows.values()) stmts.push(db.prepare(SQL.d1.insertMilestone).bind(day, r.site, r.pct, r.visitors));
-  for (const [site, rows] of landings) {
-    for (const r of rows) stmts.push(db.prepare(SQL.d1.insertLanding).bind(day, site, r.path, r.landings, r.played, r.onward));
-  }
+  stmts.push(
+    ...inserts(db, "daily_site", [...sites].map(([site, r]) => [day, site, r.pageviews, r.visitors, r.visits, r.d, r.w, r.m, r.vh])),
+    ...inserts(db, "daily_total", [[day, count(vhAll[0]?.["visitors"])]]),
+    ...inserts(db, "daily_since", [...sinceRows.values()].map((r) => [day, r.site, r.since, r.visits])),
+    ...inserts(db, "daily_events", [...eventRows.values()].map((r) => [day, r.site, r.name, r.events])),
+    ...inserts(db, "daily_engagement", [...engagement].map(([site, r]) => [day, site, r.play, r.seconds, r.library, r.analyze, r.onward])),
+    ...inserts(db, "daily_milestones", [...milestoneRows.values()].map((r) => [day, r.site, r.pct, r.visitors])),
+    ...inserts(db, "daily_landing", [...landings].flatMap(([site, rows]) => rows.map((r) => [day, site, r.path, r.landings, r.played, r.onward]))),
+  );
   stmts.push(db.prepare(SQL.d1.markRolled).bind(day, now.toISOString()));
   await db.batch(stmts);
 }

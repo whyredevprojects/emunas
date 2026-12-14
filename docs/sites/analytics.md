@@ -227,12 +227,19 @@ ci.yml applies them to a local database.
 
 - It rolls yesterday, plus any day of the 7 before today that `rollup_days` lacks (backfill after
   an outage).
-- Each day is idempotent: its rows are deleted and rewritten in one D1 batch.
+- Each day is idempotent: its rows are deleted and rewritten in one D1 batch. The inserts are
+  multi-row (`INSERT … VALUES (…), (…)`), each within D1's 100 bound parameters per statement, so a
+  day is about 26 statements and a full 7-day backfill stays far below D1's 1,000 queries per
+  Worker invocation (Workers Paid; the free plan's 50 would not fit a backfill). A test checks a
+  busy 7-day backfill.
 - It reads the AE SQL API with the Worker secrets `CF_ACCOUNT_ID` and `CF_BEARER_TOKEN`. Without
   them it logs and skips the rollup, but still deletes old salts.
 - The engagement tables (§11) are joined from per-visitor AE rows (one per `vh`) in the Worker's
   memory, and only counts are written. No `vh` reaches D1. These queries return one row per visitor (and
-  per path or host) for the day, so their size grows with daily visitors.
+  per path or host) for the day, so their size grows with daily visitors. The AE SQL API documents
+  no default or maximum row count (only `LIMIT n` or `LIMIT ALL`), so each of them carries an
+  explicit `LIMIT 100000` (`AE_VISITOR_ROW_LIMIT`). A result that reaches it may be truncated: the
+  day then fails (logged, listed in `failed`) and keeps its previous rows rather than partial counts.
 - Last, it deletes salts older than yesterday, whatever happened before.
 - There is no top-searches table. The only per-path table is `daily_landing` (landing pages, top
   50 per site and day).
@@ -484,7 +491,7 @@ and UTC day. Over a longer range, sum the daily numerators and the daily denomin
 | **Play rate** | any site with `play_start` | visitors with a `play_start` ÷ visitors | `daily_engagement` |
 | **Reached 25% / 50%** | same | visitors with a `listen_milestone` of 25 (50) ÷ visitors. Milestones measure seconds actually listened ÷ duration, so skipping ahead reaches none. 75 and 90 are there too | `daily_milestones` |
 | **Minutes listened per visitor** | same | `listen_seconds` ÷ 60 ÷ visitors. Per listener: ÷ `play_visitors` instead | `daily_engagement` |
-| **Play rate by landing path** | any site | of the visitors whose first page of the day was this path (`visit` with d=1), the share who played on that site that day (`played`), and the share who went on to Library or Analyze (`onward`) | `daily_landing` |
+| **Play rate by landing path** | any site | `landings` counts first visits of the day (`visit` rows with d=1, weighted) on this path: per browser, not strictly per visitor (one `vh` can have several, §11 caveats). Of those landings, the share whose `vh` played on that site that day (`played`) and the share whose `vh` went on to Library or Analyze (`onward`) | `daily_landing` |
 
 The queries treat sites generically: a site that does not send an event simply has 0 there.
 
@@ -502,7 +509,10 @@ Caveats (read with §3):
   kept; `(other)` holds the rest of that day. A path that is top on some days and not on others
   has part of its landings in `(other)`, so read low-traffic paths with care.
 - **Sampling.** At volume Analytics Engine samples rows. Visitors are distinct hashes over the
-  sampled rows and undercount a little; listened seconds and landings are weighted.
+  sampled rows (unweighted) and undercount; listened seconds and landings are weighted by
+  `_sample_interval` and do not. So under sampling **minutes per visitor and per listener are
+  biased upward** (weighted numerator, unweighted denominator), while the visitor shares (play
+  rate, milestones, onward) compare two unweighted distinct counts and stay roughly comparable.
 - **Visitors with no JavaScript send no events**, so they are in none of these numbers, numerator
   or denominator.
 
@@ -555,14 +565,18 @@ LEFT JOIN daily_milestones m25 ON m25.day = s.day AND m25.site = s.site AND m25.
 LEFT JOIN daily_milestones m50 ON m50.day = s.day AND m50.site = s.site AND m50.pct = 50
 GROUP BY month, s.site ORDER BY month, s.site;
 
--- Play rate and onward rate by landing path (paths with at least 20 landings in the range)
-SELECT site, path, SUM(landings) AS landings,
-       ROUND(100.0 * SUM(played) / SUM(landings), 1) AS play_pct,
-       ROUND(100.0 * SUM(onward) / SUM(landings), 1) AS onward_pct
-FROM daily_landing
-WHERE day >= '2026-12-01' AND day < '2026-12-08'
-GROUP BY site, path HAVING SUM(landings) >= 20
-ORDER BY site, landings DESC LIMIT 60;
+-- Play rate and onward rate by landing path: the top 20 paths of each site
+-- (paths with at least 20 landings in the range)
+SELECT site, path, landings, play_pct, onward_pct FROM (
+  SELECT site, path, SUM(landings) AS landings,
+         ROUND(100.0 * SUM(played) / SUM(landings), 1) AS play_pct,
+         ROUND(100.0 * SUM(onward) / SUM(landings), 1) AS onward_pct,
+         ROW_NUMBER() OVER (PARTITION BY site ORDER BY SUM(landings) DESC, path) AS n
+  FROM daily_landing
+  WHERE day >= '2026-12-01' AND day < '2026-12-08'
+  GROUP BY site, path HAVING SUM(landings) >= 20
+)
+WHERE n <= 20 ORDER BY site, landings DESC;
 ```
 
 The last 3 months can also be read straight from Analytics Engine (§7), for example the home

@@ -2,7 +2,8 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index.ts";
 import { OTHER_PATH, daysToRoll, landingRows, onwardSite, rollupDay, runDaily, type Fetch } from "../src/rollup.ts";
-import { AE, eventDataset, isDay, pageviewDataset } from "../src/sql.ts";
+import { AE, AE_VISITOR_ROW_LIMIT, D1_MAX_PARAMS, ROLLUP_TABLES, eventDataset, insertRows, isDay, pageviewDataset, rowsPerInsert } from "../src/sql.ts";
+import { EVENT_NAMES, MILESTONES, SINCE_BUCKETS, SITE_IDS } from "@emunas/analytics";
 import { ctx, flushWaitUntil, makeEnv, migrate } from "./helpers.ts";
 
 beforeAll(migrate);
@@ -219,6 +220,15 @@ describe("rollupDay", () => {
     expect(d.events).toEqual([]);
   });
 
+  it("fails the day when a per-visitor result reaches the row cap (it may be truncated)", async () => {
+    const e = makeEnv(secrets);
+    await rollupDay(e, YESTERDAY, fakeAE(YESTERDAY).impl, NOW);
+    const before = await dump(YESTERDAY);
+    const capped: Fixture = { ...DATA, playByVisitor: Array.from({ length: AE_VISITOR_ROW_LIMIT }, () => ({ site: "library", vh: VH.a, plays: 1 })) };
+    await expect(rollupDay(e, YESTERDAY, fakeAE(YESTERDAY, capped).impl, NOW)).rejects.toThrow(/playByVisitor reached/);
+    expect(await dump(YESTERDAY)).toEqual(before);
+  });
+
   it("leaves the day untouched when the SQL API fails", async () => {
     const e = makeEnv(secrets);
     await rollupDay(e, YESTERDAY, fakeAE(YESTERDAY).impl, NOW);
@@ -288,6 +298,48 @@ describe("runDaily", () => {
   });
 });
 
+/** D1's per-invocation query limit on Workers Paid (developers.cloudflare.com/d1/platform/limits). */
+const D1_QUERIES_PER_INVOCATION = 1000;
+
+describe("D1 limits", () => {
+  it("multi-row inserts stay within the bound-parameter limit", () => {
+    for (const table of Object.keys(ROLLUP_TABLES) as (keyof typeof ROLLUP_TABLES)[]) {
+      const n = rowsPerInsert(table);
+      expect(n * ROLLUP_TABLES[table].length).toBeLessThanOrEqual(D1_MAX_PARAMS);
+      expect(insertRows(table, n)).toContain(`?${n * ROLLUP_TABLES[table].length})`);
+      expect(() => insertRows(table, n + 1)).toThrow();
+    }
+  });
+
+  it("a full 7-day backfill of a busy day stays under D1's queries per invocation", async () => {
+    const busy: Fixture = {
+      ...DATA,
+      since: SITE_IDS.flatMap((site) => SINCE_BUCKETS.map((since) => ({ site, since, visits: 1 }))),
+      events: SITE_IDS.flatMap((site) => EVENT_NAMES.map((name) => ({ site, name, events: 1 }))),
+      milestoneVisitors: SITE_IDS.flatMap((site) => MILESTONES.map((pct) => ({ site, pct, milestone_visitors: 1 }))),
+      landingByVisitor: SITE_IDS.flatMap((site) =>
+        Array.from({ length: 200 }, (_, i) => ({ site, vh: i.toString(16).padStart(16, "0"), path: `/p/${i}/`, landings: 1 })),
+      ),
+    };
+    let queries = 0;
+    const db = {
+      prepare: (q: string) => {
+        queries++;
+        return env.DB.prepare(q);
+      },
+      batch: (stmts: D1PreparedStatement[]) => env.DB.batch(stmts),
+    } as unknown as D1Database;
+    // Every day of the backfill gets the busy data.
+    const all: Fetch = async (url, init) => {
+      const sql = String(init.body).replace(/toDateTime\('\d{4}-\d{2}-\d{2} 00:00:00'\)/, `toDateTime('${YESTERDAY} 00:00:00')`);
+      return fakeAE(YESTERDAY, busy).impl(url, { ...init, body: sql });
+    };
+    const res = await runDaily(makeEnv({ ...secrets, DB: db }), NOW, all);
+    expect(res.rolled).toHaveLength(7);
+    expect(queries).toBeLessThan(D1_QUERIES_PER_INVOCATION / 2);
+  });
+});
+
 describe("engagement helpers", () => {
   it("onwardSite: Library and Analyze on the domain and on workers.dev, nothing else", () => {
     expect(onwardSite("library.emunas.com", "emunas.com")).toBe("library");
@@ -338,6 +390,9 @@ describe("SQL safety", () => {
       const sql = q("emunas_events_staging", "2026-12-10");
       expect(sql).toContain("FROM emunas_events_staging WHERE timestamp >= toDateTime('2026-12-10 00:00:00')");
       expect(sql).toContain("blob13 != ''");
+    }
+    for (const q of [AE.outboundByVisitor, AE.playByVisitor, AE.landingByVisitor]) {
+      expect(q("emunas_events", "2026-12-10")).toMatch(new RegExp(`LIMIT ${AE_VISITOR_ROW_LIMIT}$`));
     }
     expect(AE.landingByVisitor("emunas_events", "2026-12-10")).toContain("blob1 = 'visit' AND double1 = 1");
   });
