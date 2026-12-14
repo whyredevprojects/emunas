@@ -84,6 +84,7 @@ describe("wrangler.jsonc", () => {
       expect(v["CF_STORAGE_ENABLED"]).toBe("false");
       expect(v["CF_AUTH_ENABLED"]).toBe("false");
       expect(v["COLLECT_HOST"]).toBe("off");
+      expect(v["WORKER_NAME"]).toBe(s.name);
       expect(Object.keys(v)).toEqual(expect.arrayContaining(["ACCESS_TEAM_DOMAIN", "ACCESS_AUD", "EMUNAS_DOMAIN", "VERSION"]));
       for (const k of ["CF_TRACKER_SCRIPT_NAME", "CF_PASSWORD_HASH", "CF_JWT_SECRET", "CF_ACCOUNT_ID", "CF_BEARER_TOKEN"]) expect(v).not.toHaveProperty(k);
     }

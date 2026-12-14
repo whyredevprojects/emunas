@@ -29,6 +29,8 @@ export interface Env {
   readonly EMUNAS_DOMAIN: string;
   /** "on" serves the option A collector on `e.<domain>`; anything else (default "off") 404s there. */
   readonly COLLECT_HOST: string;
+  /** This Worker's name ("emunas-analytics", "emunas-analytics-staging"), for the Admin link. */
+  readonly WORKER_NAME: string;
   /** Shown in the dashboard footer by Counterscale. */
   readonly VERSION: string;
 

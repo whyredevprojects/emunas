@@ -9,6 +9,8 @@
  *   off (the default) that host is 404 throughout.
  * - Named entrypoint `Collector`: reached only through the site Workers' `ANALYTICS` service
  *   binding; `/_e/collect`, `/_e/cache`, `/_e/event` (./collector.ts).
+ * - `/admin-redirect` (the dashboard's Admin link) goes to this Worker's page in the Cloudflare
+ *   dashboard; Counterscale's own sends it to a Worker named "counterscale".
  * - `scheduled` (cron "17 3 * * *"): the daily D1 rollup and the salt cleanup (./rollup.ts).
  *   Counterscale's own `scheduled` (its R2 rollup) is never called.
  */
@@ -32,6 +34,16 @@ const ENTRY_PATHS: Readonly<Record<string, Endpoint>> = { [COLLECT_PATH]: "colle
 const HOST_PATHS: Readonly<Record<string, Endpoint>> = { [COLLECT_ENDPOINT]: "collect", [CACHE_ENDPOINT]: "cache", [EVENT_ENDPOINT]: "event" };
 
 const notFound = (): Response => new Response("Not Found", { status: 404 });
+
+/** Counterscale's "Admin" link; its own redirect names a Worker called "counterscale". */
+export const ADMIN_PATH = "/admin-redirect";
+
+/** The Cloudflare dashboard page of this Worker (`?to=/:account/…` lets the dashboard pick the account if the id is unset). */
+export function adminUrl(env: Pick<Env, "CF_ACCOUNT_ID" | "WORKER_NAME">): string {
+  const page = `workers/services/view/${encodeURIComponent(env.WORKER_NAME)}/production`;
+  const account = env.CF_ACCOUNT_ID;
+  return account === undefined || account === "" ? `https://dash.cloudflare.com/?to=/:account/${page}` : `https://dash.cloudflare.com/${encodeURIComponent(account)}/${page}`;
+}
 const nonEmpty = (v: string | null): string | null => (v === null || v === "" ? null : v);
 
 /** The `Collector` entrypoint's handling, as a function for tests. */
@@ -100,6 +112,7 @@ export async function publicFetch(request: Request, env: Env, ctx: ExecutionCont
   if (env.ACCESS_TEAM_DOMAIN === "" || env.ACCESS_AUD === "") return new Response("Forbidden", { status: 403 });
   const access = await verifyAccess(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
   if (!access.ok) return new Response(access.status === 401 ? "Unauthorized" : "Forbidden", { status: access.status });
+  if (url.pathname === ADMIN_PATH) return Response.redirect(adminUrl(env), 302);
   return deps.counterscale.fetch(request, env, ctx);
 }
 
