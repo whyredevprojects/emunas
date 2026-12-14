@@ -27,6 +27,7 @@ export const shiurEn = {
   "resume.labelPart": "Continue from {time} (part {part})",
   "upNext.series": "Next in this series",
   "upNext.section": "Next in this section",
+  "upNext.close": "Close",
 
   "live.open": "Open in Analyze",
   "report.link": "Report an error on this page",
@@ -61,6 +62,7 @@ export const shiurYi: MessageTable<ShiurKey> = {
   "resume.labelPart": "ווייטער הערן פון {time} (טייל {part})",
   "upNext.series": "ווייטער אין דער סדרה",
   "upNext.section": "ווייטער אין דער אפטיילונג",
+  "upNext.close": "פארמאכן",
 
   "live.open": "עפענען אין עיון",
   "report.link": "מעלדן א טעות אויף דעם בלאט",
@@ -93,6 +95,7 @@ export const shiurHe: MessageTable<ShiurKey> = {
   "resume.labelPart": "המשך מ־{time} (חלק {part})",
   "upNext.series": "הבא בסדרה",
   "upNext.section": "הבא במדור",
+  "upNext.close": "סגירה",
 
   "live.open": "פתיחה בעיון",
   "report.link": "דיווח על טעות בדף זה",

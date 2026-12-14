@@ -75,9 +75,34 @@
   }
 
   .listen > .up-next {
+    position: relative;
     margin-block-start: var(--space-s);
     border: var(--rule-hairline) solid var(--color-rule-strong);
-    padding: var(--space-s) var(--space-m);
+    padding-block: var(--space-xs);
+    padding-inline: var(--space-m) calc(var(--space-m) + 44px);
+  }
+
+  .up-next-close {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    inline-size: 44px;
+    block-size: 44px;
+    border: 0;
+    background: none;
+    color: var(--color-ink-muted);
+    font: inherit;
+    font-size: var(--step-1);
+    cursor: pointer;
+  }
+
+  .up-next-close:hover {
+    color: var(--color-ink);
+  }
+
+  .up-next-close:focus-visible {
+    outline: var(--rule-focus) solid var(--color-focus);
+    outline-offset: -2px;
   }
 
   .up-next > * + * {

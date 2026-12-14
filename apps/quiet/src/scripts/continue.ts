@@ -140,11 +140,17 @@ export function initContinue(doc: Document, win: Window, player: ContinuePlayer)
 
   // Up next: the last part ended, so the shiur is heard; forget its place and point onward.
   const upNext = doc.querySelector<HTMLElement>("[data-up-next]");
+  upNext?.querySelector("[data-up-next-close]")?.addEventListener("click", () => {
+    upNext.hidden = true;
+    audios.find((a) => a.closest(".track")?.hasAttribute("data-current"))?.focus({ preventScroll: true });
+  });
   last.addEventListener("ended", () => {
     save(null);
     if (!upNext) return;
     upNext.hidden = false;
-    // The card sits inside the (docked) player, so it is in view; focusing must not scroll the page.
+    // Inside the docked player the card is in view; in the page flow (never scrolled) it may be cut
+    // off at the bottom of a phone screen: bring it in, by the least scroll, then focus its link.
+    upNext.scrollIntoView({ block: "nearest" });
     upNext.querySelector<HTMLAnchorElement>("a[rel=next]")?.focus({ preventScroll: true });
   });
 }

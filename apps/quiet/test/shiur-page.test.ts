@@ -340,7 +340,8 @@ describe("full page details", () => {
     expect(card).toContain(" hidden");
     expect(card).toContain(shiurEn["upNext.series"]);
     expect(card).toContain('href="/en/series/tanya-yi/"');
-    expect(card).toMatch(/<p class="up-next-title" dir="rtl">/);
+    expect(card).toMatch(/<p class="up-next-title"><a [^>]*><span aria-hidden="true">→<\/span> <bdi lang="yi" dir="rtl">/);
+    expect(card).toContain(`aria-label="${shiurEn["upNext.close"]}"`);
     expect(card).toContain(`href="/en/shiur/${n.next}/" rel="next"`);
   });
 
