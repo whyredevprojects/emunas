@@ -138,9 +138,12 @@ jobs:
           (cd apps/home && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/home)
           (cd apps/home && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env=staging)
           npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env="" --outdir "$PWD/.wrangler/bundles/analytics"
-          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env=staging
-          rm -f .wrangler/bundles/analytics/*.map
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env=staging --outdir "$PWD/.wrangler/bundles/analytics-staging"
+          rm -f .wrangler/bundles/analytics/*.map .wrangler/bundles/analytics-staging/*.map
           test -s .wrangler/bundles/quiet/index.js && test -s .wrangler/bundles/analytics/index.js
+          # One React in the dashboard bundle (a second one makes every dashboard page 500).
+          npx tsx workers/analytics/scripts/check-bundle.ts .wrangler/bundles/analytics/index.js
+          npx tsx workers/analytics/scripts/check-bundle.ts .wrangler/bundles/analytics-staging/index.js
       - name: Analytics D1 migrations apply cleanly (local database)
         run: npm run migrations:local --workspace=@emunas/analytics-worker
 

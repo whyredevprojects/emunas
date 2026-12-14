@@ -336,6 +336,8 @@ jobs:
           npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env="${WRANGLER_ENV}" --outdir "$PWD/.wrangler/bundles/analytics"
           rm -f .wrangler/bundles/analytics/*.map
           test -s .wrangler/bundles/api/index.js && test -s .wrangler/bundles/analytics/index.js
+          # One React in the dashboard bundle (a second one makes every dashboard page 500).
+          npx tsx workers/analytics/scripts/check-bundle.ts .wrangler/bundles/analytics/index.js
 
       - name: Plant a leak fixture (dispatch test only)
         if: inputs.plant_leak_fixture

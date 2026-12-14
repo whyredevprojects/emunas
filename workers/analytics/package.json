@@ -9,7 +9,7 @@
     "copy-assets": "tsx scripts/copy-assets.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "check:deploy": "tsx scripts/copy-assets.ts && wrangler deploy --dry-run --env= --outdir ../../.wrangler/bundles/analytics && rm -f ../../.wrangler/bundles/analytics/index.js.map && wrangler deploy --dry-run --env staging --outdir .wrangler/dry-run-staging",
+    "check:deploy": "tsx scripts/copy-assets.ts && wrangler deploy --dry-run --env= --outdir ../../.wrangler/bundles/analytics && rm -f ../../.wrangler/bundles/analytics/index.js.map && tsx scripts/check-bundle.ts ../../.wrangler/bundles/analytics/index.js && wrangler deploy --dry-run --env staging --outdir .wrangler/dry-run-staging",
     "migrations:local": "rm -rf .wrangler/migrations-check && wrangler d1 migrations apply emunas-analytics --local --env= --persist-to .wrangler/migrations-check"
   },
   "dependencies": {
