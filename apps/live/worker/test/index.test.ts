@@ -29,7 +29,17 @@ function env() {
         headers: { "content-type": "application/json", "cache-control": "no-store" },
       }),
   );
-  return { ASSETS, API } satisfies Env;
+  const ANALYTICS = fetcher((r) => {
+    const path = new URL(r.url).pathname;
+    if (path === "/_e/cache") {
+      return new Response('{"ht":1}', {
+        status: 200,
+        headers: { "content-type": "application/json", "last-modified": "Thu, 10 Dec 2026 00:00:00 GMT", "set-cookie": "x=1" },
+      });
+    }
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store", "x-internal": "1" } });
+  });
+  return { ASSETS, API, ANALYTICS } satisfies Env;
 }
 
 const HOST = "https://analyze.example.org";
@@ -156,5 +166,57 @@ describe("worker fetch", () => {
     expect(await r2.json()).toEqual({ path: "/api/health" });
     const r3 = await worker.fetch(new Request(`${HOST}/api/health`), e);
     expect(r3.headers.get("x-robots-tag")).toBeNull();
+  });
+
+  it("forwards GET /_e/collect and /_e/cache to ANALYTICS as site analyze, without cookies", async () => {
+    const e = env();
+    const res = await worker.fetch(
+      new Request(`${HOST}/_e/cache?sid=x`, {
+        headers: { cookie: "emunas_ui=yi", "user-agent": "UA", "if-modified-since": "Wed, 09 Dec 2026 00:00:00 GMT", "cf-connecting-ip": "203.0.113.9" },
+      }),
+      e,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ht: 1 });
+    expect(res.headers.get("last-modified")).toBe("Thu, 10 Dec 2026 00:00:00 GMT");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(e.ANALYTICS.calls).toHaveLength(1);
+    const fwd = e.ANALYTICS.calls[0]!;
+    expect(new URL(fwd.url).pathname).toBe("/_e/cache");
+    expect(fwd.headers.get("x-emunas-site")).toBe("analyze");
+    expect(fwd.headers.get("cookie")).toBeNull();
+    expect(fwd.headers.get("if-modified-since")).toBe("Wed, 09 Dec 2026 00:00:00 GMT");
+    expect(e.API.calls).toHaveLength(0);
+    expect(e.ASSETS.calls).toHaveLength(0);
+
+    const collect = await worker.fetch(new Request(`${HOST}/_e/collect?p=/en/`), e);
+    expect(collect.status).toBe(204);
+    expect(collect.headers.get("x-internal")).toBeNull();
+    expect(e.ANALYTICS.calls).toHaveLength(2);
+  });
+
+  it("forwards POST /_e/event with its body; wrong methods and oversized bodies never reach ANALYTICS", async () => {
+    const e = env();
+    const body = JSON.stringify({ v: 1, ui: "en", ev: [{ n: "room_tab", p: "/en/s/x", tab: "read" }] });
+    const res = await worker.fetch(new Request(`${HOST}/_e/event`, { method: "POST", body, headers: { "content-type": "text/plain" } }), e);
+    expect(res.status).toBe(204);
+    expect(await e.ANALYTICS.calls[0]!.text()).toBe(body);
+    expect((await worker.fetch(new Request(`${HOST}/_e/event`), e)).status).toBe(405);
+    expect((await worker.fetch(new Request(`${HOST}/_e/event`, { method: "POST", body: "x".repeat(5000) }), e)).status).toBe(413);
+    expect(e.ANALYTICS.calls).toHaveLength(1);
+  });
+
+  it("answers other /_e/* paths with 404 (never the SPA page, never the API)", async () => {
+    const e = env();
+    const res = await worker.fetch(new Request(`${HOST}/_e/other`), e);
+    expect(res.status).toBe(404);
+    expect(e.ANALYTICS.calls).toHaveLength(0);
+    expect(e.ASSETS.calls).toHaveLength(0);
+    expect(e.API.calls).toHaveLength(0);
+  });
+
+  it("adds noindex to forwarded analytics responses on workers.dev", async () => {
+    const res = await worker.fetch(new Request(`${DEV}/_e/collect`), env());
+    expect(res.headers.get("x-robots-tag")).toBe("noindex");
   });
 });

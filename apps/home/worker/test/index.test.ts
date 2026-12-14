@@ -1,9 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+import type { DataPoint } from "@emunas/analytics/server";
 import worker, {
   CACHE_CONTROL,
   evaluatePreconditions,
+  fileDownloadPoint,
   keyForPath,
+  mayCount,
   parseRange,
+  refHost,
+  shouldCount,
+  type AnalyticsEngineLike,
   type Env,
   type FetcherLike,
   type R2BucketLike,
@@ -55,10 +61,32 @@ function assets(): FetcherLike & { calls: Request[] } {
   };
 }
 
+function events(): AnalyticsEngineLike & { points: DataPoint[] } {
+  const points: DataPoint[] = [];
+  return { points, writeDataPoint: (p: DataPoint) => void points.push(p) };
+}
+
+function analytics(): Env["ANALYTICS"] & { calls: Request[] } {
+  const calls: Request[] = [];
+  return {
+    calls,
+    fetch: vi.fn(async (r: Request) => {
+      calls.push(r);
+      return new Response('{"ht":1}', {
+        status: 200,
+        headers: { "content-type": "application/json", "last-modified": "Fri, 11 Dec 2026 00:00:00 GMT", "set-cookie": "x=1" },
+      });
+    }),
+  };
+}
+
 function env() {
   const ASSETS = assets();
-  const FILES = bucket({ "site/files/essays/noach.pdf": BYTES });
-  return { ASSETS, FILES } satisfies Env;
+  const FILES = bucket({
+    "site/files/essays/noach.pdf": BYTES,
+    "site/files/images/portrait.jpg": BYTES,
+  });
+  return { ASSETS, FILES, ANALYTICS: analytics(), EVENTS: events() } satisfies Env;
 }
 
 const HOST = "https://example.org";
@@ -256,5 +284,145 @@ describe("worker fetch", () => {
   it("adds noindex on workers.dev hosts", async () => {
     const res = await worker.fetch(req("/files/essays/noach.pdf", {}, "https://emunas-home.acct.workers.dev"), env());
     expect(res.headers.get("x-robots-tag")).toBe("noindex");
+  });
+});
+
+const BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
+const pdf = (init: RequestInit = {}) => {
+  const headers = new Headers(init.headers);
+  if (!headers.has("user-agent")) headers.set("user-agent", BROWSER);
+  return req("/files/essays/noach.pdf", { ...init, headers });
+};
+
+describe("shouldCount", () => {
+  const KEY = "site/files/essays/noach.pdf";
+  it("counts a GET of a PDF answered 200, or 206 from byte 0", () => {
+    expect(shouldCount("GET", 200, null, KEY)).toBe(true);
+    expect(shouldCount("GET", 206, { offset: 0, length: 5 }, KEY)).toBe(true);
+  });
+  it("does not count a later range, HEAD, revalidations, errors or other files", () => {
+    expect(shouldCount("GET", 206, { offset: 1000, length: 5 }, KEY)).toBe(false);
+    expect(shouldCount("GET", 206, null, KEY)).toBe(false);
+    expect(shouldCount("HEAD", 200, null, KEY)).toBe(false);
+    for (const status of [304, 412, 416, 404, 503]) expect(shouldCount("GET", status, null, KEY), String(status)).toBe(false);
+    expect(shouldCount("GET", 200, null, "site/files/images/portrait.jpg")).toBe(false);
+  });
+});
+
+describe("mayCount and refHost", () => {
+  it("skips robots, GPC, DNT and the opt-out cookie", () => {
+    expect(mayCount(new Headers({ "user-agent": BROWSER }))).toBe(true);
+    expect(mayCount(new Headers({ "user-agent": BROWSER, cookie: "emunas_theme=dark" }))).toBe(true);
+    expect(mayCount(new Headers({ "user-agent": BROWSER, "sec-gpc": "1" }))).toBe(false);
+    expect(mayCount(new Headers({ "user-agent": BROWSER, dnt: "1" }))).toBe(false);
+    expect(mayCount(new Headers({ "user-agent": BROWSER, cookie: "a=b; emunas_noanalytics=1" }))).toBe(false);
+    expect(mayCount(new Headers({ "user-agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" }))).toBe(false);
+    expect(mayCount(new Headers({}))).toBe(false);
+  });
+  it("keeps the referring host only", () => {
+    expect(refHost("https://Library.Example.org/en/s/abc/?q=secret#t=4")).toBe("library.example.org");
+    expect(refHost(null)).toBeUndefined();
+    expect(refHost("not a url")).toBeUndefined();
+  });
+});
+
+describe("PDF download counting", () => {
+  it("writes one file_download row for a served PDF: file key, path, referring host, country, browser; no visitor hash", async () => {
+    const e = env();
+    const r = pdf({ headers: { referer: "https://example.org/he/essays/?x=1" } });
+    Object.defineProperty(r, "cf", { value: { country: "US" } });
+    const res = await worker.fetch(r, e);
+    expect(res.status).toBe(200);
+    expect(e.EVENTS.points).toHaveLength(1);
+    const point = e.EVENTS.points[0]!;
+    expect(point.indexes).toEqual(["home"]);
+    expect(point.blobs).toEqual([
+      "file_download",
+      "home",
+      "",
+      "/files/essays/noach.pdf",
+      "essays/noach.pdf",
+      "example.org",
+      "",
+      "",
+      "US",
+      "desktop",
+      "Chrome",
+      "",
+      "",
+    ]);
+    expect(point.doubles).toEqual([0, 0, 1, 0]);
+    expect(JSON.stringify(point)).not.toContain(BROWSER);
+  });
+
+  it("counts a range from byte 0, not a later range", async () => {
+    const e = env();
+    await worker.fetch(pdf({ headers: { range: "bytes=0-4" } }), e);
+    expect(e.EVENTS.points).toHaveLength(1);
+    await worker.fetch(pdf({ headers: { range: "bytes=10-" } }), e);
+    expect(e.EVENTS.points).toHaveLength(1);
+  });
+
+  it("does not count HEAD, 304, 412, 416, an image or a missing file", async () => {
+    const e = env();
+    await worker.fetch(pdf({ method: "HEAD" }), e);
+    await worker.fetch(pdf({ headers: { "if-none-match": ETAG } }), e);
+    await worker.fetch(pdf({ headers: { "if-match": '"other"' } }), e);
+    await worker.fetch(pdf({ headers: { range: "bytes=40-" } }), e);
+    await worker.fetch(req("/files/images/portrait.jpg", { headers: { "user-agent": BROWSER } }), e);
+    await worker.fetch(req("/files/essays/missing.pdf", { headers: { "user-agent": BROWSER } }), e);
+    expect(e.EVENTS.points).toEqual([]);
+  });
+
+  it("does not count robots, GPC, DNT or an opted-out browser, and still serves the file", async () => {
+    const e = env();
+    for (const headers of [{ "user-agent": "curl/8.0" }, { "sec-gpc": "1" }, { dnt: "1" }, { cookie: "emunas_noanalytics=1" }]) {
+      const res = await worker.fetch(pdf({ headers }), e);
+      expect(res.status).toBe(200);
+    }
+    expect(e.EVENTS.points).toEqual([]);
+  });
+
+  it("serves the file when Analytics Engine throws", async () => {
+    const e = env();
+    e.EVENTS.writeDataPoint = () => {
+      throw new Error("down");
+    };
+    const res = await worker.fetch(pdf(), e);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toHaveLength(20);
+  });
+
+  it("builds no row for a key outside site/files/", () => {
+    expect(fileDownloadPoint(pdf(), "other/noach.pdf")).toBeNull();
+  });
+});
+
+describe("/_e/* forwarding", () => {
+  it("forwards /_e/collect, /_e/cache and /_e/event to ANALYTICS with site home and no cookie", async () => {
+    const e = env();
+    const res = await worker.fetch(
+      req("/_e/cache?sid=library", { headers: { cookie: "emunas_theme=dark", "user-agent": BROWSER, "cf-connecting-ip": "203.0.113.9" } }),
+      e,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("last-modified")).toBe("Fri, 11 Dec 2026 00:00:00 GMT");
+    expect(res.headers.get("set-cookie")).toBeNull();
+    await worker.fetch(req("/_e/collect?sid=home&p=%2F"), e);
+    await worker.fetch(req("/_e/event", { method: "POST", body: '{"v":1,"ui":"en","ev":[]}' }), e);
+    expect(e.ANALYTICS.calls.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(["GET /_e/cache", "GET /_e/collect", "POST /_e/event"]);
+    const first = e.ANALYTICS.calls[0]!;
+    expect(first.headers.get("x-emunas-site")).toBe("home");
+    expect(first.headers.get("cookie")).toBeNull();
+    expect(e.ASSETS.calls).toHaveLength(0);
+    expect(e.FILES.heads).toEqual([]);
+  });
+
+  it("answers a wrong method with 405 and sends other /_e/ paths to ASSETS", async () => {
+    const e = env();
+    expect((await worker.fetch(req("/_e/event"), e)).status).toBe(405);
+    expect((await worker.fetch(req("/_e/other"), e)).status).toBe(404);
+    expect(e.ANALYTICS.calls).toHaveLength(0);
+    expect(e.ASSETS.calls).toHaveLength(1);
   });
 });

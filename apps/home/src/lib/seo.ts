@@ -4,7 +4,7 @@
  * URL, Open Graph with `og:locale`), the sitemap and robots.txt. Pure: hosts come in as arguments.
  */
 import { UI_LANGS, UI_LOCALE, type UiLang } from "@emunas/i18n";
-import { HOME_DEFAULT_LANG, homePath } from "./lang-path.ts";
+import { HOME_DEFAULT_LANG, homePath } from "@emunas/links";
 
 /** `og:locale` per language (Open Graph wants language_TERRITORY where one is usual), as on the Library. */
 export const OG_LOCALE: Readonly<Record<UiLang, string>> = { en: "en_US", yi: "yi", he: "he_IL" };
@@ -65,7 +65,7 @@ export function headTags(input: HeadInput, homeOrigin: string, opts: { readonly 
 }
 
 /** Every page of the site, language-neutral: each is built in every language (src/pages/[...lang]/). */
-export const PAGES: readonly string[] = ["/", "/about/", "/essays/", "/sefarim/", "/weekly-devar-torah/", "/contact/"];
+export const PAGES: readonly string[] = ["/", "/about/", "/essays/", "/sefarim/", "/weekly-devar-torah/", "/contact/", "/privacy/"];
 
 /** The paths listed in the sitemap: every page in every language; the 404 page is left out. */
 export const SITEMAP_PATHS: readonly string[] = UI_LANGS.flatMap((l) => PAGES.map((p) => homePath(l, p)));

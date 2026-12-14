@@ -6,6 +6,7 @@
  *
  * Reports are a queue for the pipeline owner; they never change the site.
  */
+import { track } from "../../analytics/index.ts";
 import { UI_DIR, type UiLang } from "@emunas/i18n";
 import { useCallback, useEffect, useId, useRef, useState, type JSX } from "react";
 import { Button, Dialog, DialogTrigger, Heading, Popover } from "react-aria-components";
@@ -189,6 +190,8 @@ function ReportForm({
       setPhase({ kind: "sending", reason });
       const body = buildBody({ target, reason, text, ui, rev, turnstile, audio: playingVersionFor(target.shiurId) });
       const outcome = await submitFeedback(body, feedbackConfig().fetch);
+      // Analytics: the reason and whether it went through; never the note.
+      track("feedback", { via: "form", reason, outcome: outcome.kind === "sent" ? "sent" : "error" });
       if (!alive.current) return;
       freshToken();
       if (outcome.kind === "sent") setPhase({ kind: "sent" });

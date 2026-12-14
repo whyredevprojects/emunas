@@ -3,6 +3,7 @@
  * list is decoded in the browser from the fragment (never sent to a server). Nothing is stored until
  * the listener plays it (it becomes the queue), adds it to the queue, or saves it as a playlist.
  */
+import { track } from "../../analytics/index.ts";
 import type { UiLang } from "@emunas/i18n";
 import { useMemo, useState, type FormEvent, type JSX } from "react";
 import { useLocation } from "react-router";
@@ -23,7 +24,10 @@ export function SharedPlaylist({ ui, t }: { ui: UiLang; t: ShelfT }): JSX.Elemen
     if (!items || name.trim() === "") return;
     void getPersonal()
       .createPlaylist(name, items)
-      .then(() => setSaved(true));
+      .then(() => {
+        track("shelf", { action: "playlist_create", n: Math.min(items.length, 10_000) });
+        setSaved(true);
+      });
   }
 
   return (

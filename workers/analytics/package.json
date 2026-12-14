@@ -1,0 +1,31 @@
+{
+  "name": "@emunas/analytics-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "emunas-analytics Worker: Counterscale 3.4.1 (npm, unmodified) behind our wrapper. Public host stats.<domain> serves the Access-protected dashboard; the site Workers reach the Collector entrypoint (pageviews, custom events) through a service binding; a daily cron rolls Analytics Engine into D1.",
+  "main": "src/index.ts",
+  "scripts": {
+    "copy-assets": "tsx scripts/copy-assets.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "check:deploy": "tsx scripts/copy-assets.ts && wrangler deploy --dry-run --env= --outdir ../../.wrangler/bundles/analytics && rm -f ../../.wrangler/bundles/analytics/index.js.map && wrangler deploy --dry-run --env staging --outdir .wrangler/dry-run-staging",
+    "migrations:local": "rm -rf .wrangler/migrations-check && wrangler d1 migrations apply emunas-analytics --local --env= --persist-to .wrangler/migrations-check"
+  },
+  "dependencies": {
+    "@counterscale/server": "3.4.1",
+    "@emunas/access": "0.0.0",
+    "@emunas/analytics": "0.0.0",
+    "@emunas/links": "0.0.0",
+    "ua-parser-js": "1.0.42"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.4.11",
+    "@cloudflare/workers-types": "5.20261031.1",
+    "@emunas/config": "0.0.0",
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5",
+    "wrangler": "4.156.0"
+  }
+}

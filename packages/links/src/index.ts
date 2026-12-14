@@ -15,7 +15,7 @@ export type {
   LinkData,
 } from "./types.ts";
 export { EDS, MOMENT_KINDS, CORPUS_KINDS, isEd } from "./types.ts";
-export type { Hosts, HostEnv, SiteHosts } from "./hosts.ts";
+export type { Hosts, HostEnv, SiteHosts, StatsEnv, StatsTarget } from "./hosts.ts";
 export {
   hostsFromEnv,
   siteHostsFromEnv,
@@ -31,7 +31,25 @@ export {
   HOME_WORKER,
   QUIET_WORKER,
   LIVE_WORKER,
+  STATS_SUBDOMAIN,
+  COLLECT_SUBDOMAIN,
+  ANALYTICS_WORKER,
+  SITE_SUBDOMAINS,
+  STATS_DEFAULT_PATH,
+  isDeployBuild,
+  statsTarget,
+  statsTestBuild,
+  statsCspSource,
 } from "./hosts.ts";
+export {
+  HOME_DEFAULT_LANG,
+  HOME_PRIVACY_PAGE,
+  homePath,
+  homeLangOf,
+  homePageOf,
+  switchHomeLang,
+  homePrivacyUrl,
+} from "./home.ts";
 export { momentId, parseMomentId, type ParsedMomentId } from "./moment.ts";
 export { hasPageOn, resolveEntry, type EntryRoute } from "./pages.ts";
 export { formatQuiet, parseQuiet, QUIET_ENTRY_DIR, INDEXES_ANCHOR } from "./quiet.ts";

@@ -18,7 +18,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONTENT_FALLBACK, UI_DIR, pickText } from "@emunas/i18n";
-import { createLinks } from "@emunas/links";
+import { createLinks, homePrivacyUrl } from "@emunas/links";
 import { describe, expect, inject, it } from "vitest";
 import { SEO_SITE } from "../../../../test/site-builds.ts";
 import { ABOUT_PARTS } from "../../../pages/[ed]/about/_strings.ts";
@@ -246,6 +246,12 @@ describe("link checker", () => {
         }
         // The footer's link to the home site (apex), on every page.
         if (href === `${HOME}/`) continue;
+        // The footer's link to the Privacy page on the home site, in the page's language.
+        if (EDS.some((ed) => href === homePrivacyUrl(HOME, ed))) {
+          const ed = editionOfPath(page);
+          if (ed === null || href !== homePrivacyUrl(HOME, ed)) bad("privacy page in another language");
+          continue;
+        }
         if (href.startsWith(`${MEDIA}/`) || /^https:\/\/(?:www\.)?sefaria\.org\//.test(href)) continue;
         let local = href;
         if (href.startsWith(`${QUIET}/`)) local = href.slice(QUIET.length);

@@ -9,7 +9,7 @@ import { UI_DIR, otherUiLangs } from "@emunas/i18n";
 import Base from "../layouts/Base.astro";
 import Rich from "../components/Rich.astro";
 import { useT } from "../i18n/index.ts";
-import { HOME_DEFAULT_LANG, homePath } from "../lib/lang-path.ts";
+import { HOME_DEFAULT_LANG, homePath } from "@emunas/links";
 
 const lang = HOME_DEFAULT_LANG;
 const t = useT(lang);

@@ -2,16 +2,18 @@ name: ci
 
 # integration-plan §3.5: typecheck (pipeline + sites) → lint → unit tests → corpus:build on
 # the real data → guard pre-pass → rebuild with the suppress list → the three app builds →
+# _headers → Worker dry runs (sites, analytics; analytics D1 migrations on a local database) →
 # guard post-pass (layer-aware) → budgets → PR preview uploads (staging Workers, `pr-<n>` alias).
 # The build steps run in the order of `npm run site:chain` (tests/chain/site-chain.ts, corpus-wave-
 # plan §6); tests/chain/site-chain.test.ts fails when this file and the script disagree, and the
 # chain's planted self-tests (an asrVariants key, an ASR synonym) must fail guard post.
 # The browser gates (W5.1, C3.8) need both sites built from the real data with the test domain, so
 # build-test makes that build once and hands it to parallel jobs: Live Playwright per engine
-# (Chromium, WebKit; desktop + mobile; the corpus pages and Live's first-load request gate), Quiet
+# (Chromium, WebKit; desktop + mobile; the corpus pages, Live's first-load request gate and its
+# analytics, for which Live alone is a stats test build), Quiet
 # e2e (JS on and off, route types in WebKit), cross-site equivalence (incl. topic, concept and story)
 # and link checks with html-validate and the search eval regression gate, and Lighthouse budgets.
-# Unit tests run as four parallel groups (site:test:<group>); the chain self-tests run in parallel
+# Unit tests run as four parallel groups (site:test:<group>; the api group has the analytics Worker); the chain self-tests run in parallel
 # off the build job's output. `passed` is the one job that needs everything: require it on main.
 
 on:
@@ -62,7 +64,8 @@ jobs:
 
   unit:
     # npm run site:test, split into its groups (package.json): api (its real-data sync test is the
-    # longest single file), Quiet (+ Worker), Live (+ Worker, eval suite), and every package + Home.
+    # longest single file) and the analytics Worker, Quiet (+ Worker), Live (+ Worker, eval suite),
+    # and every package + Home.
     name: unit (${{ matrix.group }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -114,20 +117,32 @@ jobs:
         run: npm run build --workspace=@emunas/live
       - name: Build Home
         run: npm run build --workspace=@emunas/home
-      # Home's public/_headers has no media origin to fill in (its files are same-origin /files/*),
-      # so it ships as built.
+      # One renderer for all three templates (packages/site-headers). PR builds have no analytics
+      # (EMUNAS_STATS_URL unset, not a deploy build), so connect-src stays 'self'.
       - name: Render _headers (media origin into CSP)
         run: |
-          npx tsx apps/quiet/worker/render-headers.ts apps/quiet/dist/_headers
-          npx tsx apps/live/worker/render-headers.ts apps/live/build/client/_headers
-      - name: Validate wrangler configs and bundle the Live and Home Workers (dry run)
+          npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers
+          npx tsx packages/site-headers/src/cli.ts apps/live/build/client/_headers
+          npx tsx packages/site-headers/src/cli.ts apps/home/dist/_headers
+      - name: Counterscale dashboard assets (workers/analytics/dist/client)
+        run: npm run copy-assets --workspace=@emunas/analytics-worker
+      - name: Validate wrangler configs and bundle the site and analytics Workers (dry run)
+        # --config builds write the bundle next to the config unless the outdir is absolute, hence $PWD.
+        # The analytics source map goes before the guard: its `names` (Counterscale's identifiers)
+        # trip the ASR-variant alias check, a false positive; index.js itself is scanned.
         run: |
-          (cd apps/quiet && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="")
+          (cd apps/quiet && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/quiet)
           (cd apps/quiet && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env=staging)
           (cd apps/live && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/live)
           (cd apps/live && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env=staging)
           (cd apps/home && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="" --outdir ../../.wrangler/bundles/home)
           (cd apps/home && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env=staging)
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env="" --outdir "$PWD/.wrangler/bundles/analytics"
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env=staging
+          rm -f .wrangler/bundles/analytics/*.map
+          test -s .wrangler/bundles/quiet/index.js && test -s .wrangler/bundles/analytics/index.js
+      - name: Analytics D1 migrations apply cleanly (local database)
+        run: npm run migrations:local --workspace=@emunas/analytics-worker
 
       - name: Guard self-test (a planted leak must fail)
         run: |
@@ -226,13 +241,24 @@ jobs:
     env:
       EMUNAS_MEDIA_ORIGIN: https://media.example.invalid
       EMUNAS_DOMAIN: emunas.example
+      EMUNAS_STATS_URL: ""
+      EMUNAS_STATS_TEST: ""
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Corpus, guard pre, suppress rebuild, search rows, Live data, both builds (real data, test domain)
-        run: npm run site:chain -- --to live-build
+      - name: Corpus, guard pre, suppress rebuild, search rows, Live data, Quiet build (real data, test domain)
+        run: npm run site:chain -- --to quiet-build
+      # Live alone is a stats test build (cs-plan 00-decisions D7): its analytics code is compiled in
+      # and runs only on pages that set window.__emunasStatsTest (analytics.spec does; axe,
+      # Lighthouse and every other page send nothing). Quiet stays without analytics: its shell and
+      # catalog suites make their own builds with and without it.
+      - name: Live build (stats test build; real data, test domain)
+        env:
+          EMUNAS_STATS_URL: /_e
+          EMUNAS_STATS_TEST: "1"
+        run: npm run site:chain -- --from live-build --to live-build
       - uses: actions/upload-artifact@v4
         with:
           name: test-builds
@@ -257,6 +283,8 @@ jobs:
         browser: [chromium, webkit]
     env:
       PW_CHANNEL: chromium
+      EMUNAS_STATS_URL: ""
+      EMUNAS_STATS_TEST: ""
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -302,6 +330,9 @@ jobs:
     env:
       CHROME_PATH: /usr/bin/google-chrome
       QUIET_E2E_DIST: ${{ github.workspace }}/apps/quiet/dist
+      # The shell and catalog suites set their own (a stats test build, a build without stats).
+      EMUNAS_STATS_URL: ""
+      EMUNAS_STATS_TEST: ""
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -333,6 +364,8 @@ jobs:
     timeout-minutes: 20
     env:
       CHROME_PATH: /usr/bin/google-chrome
+      EMUNAS_STATS_URL: ""
+      EMUNAS_STATS_TEST: ""
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
@@ -390,6 +423,8 @@ jobs:
     timeout-minutes: 15
     env:
       CHROME_PATH: /usr/bin/google-chrome
+      EMUNAS_STATS_URL: ""
+      EMUNAS_STATS_TEST: ""
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -456,7 +491,10 @@ jobs:
 
   preview:
     # Same-repo PRs only (fork PRs get no secrets). Uploads a version of each staging Worker
-    # with the alias pr-<n>; nothing is promoted, production is never touched (§3.4).
+    # with the alias pr-<n>; nothing is promoted, production is never touched (§3.4). The site
+    # Workers bind to the deployed emunas-analytics-staging (and Live to emunas-api-staging), which
+    # must exist: run a staging deploy first. The analytics Worker itself gets no preview, and PR
+    # builds carry no analytics code.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     needs: [check, unit, build]
     runs-on: ubuntu-24.04

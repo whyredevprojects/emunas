@@ -253,7 +253,8 @@ test.describe("client navigation", () => {
     const cycle = [...UI_LANGS, UI_LANGS[0]];
     for (const [i, ui] of cycle.entries()) {
       // Rail links
-      const links = page.locator("nav a");
+      // The rail (the shell links row leaves the site: Privacy is on the home site).
+      const links = page.locator("nav:not([data-shell-links]) a");
       const n = await links.count();
       for (let i = 0; i < n; i++) {
         await links.nth(i).click();

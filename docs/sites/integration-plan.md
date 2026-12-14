@@ -22,6 +22,7 @@ Figures checked against the repo on 2026-11-15: 997 in-scope shiurim (730 yi, 26
 3. **One door.** A transcript reaches the sites only through the transcript gate, which publishes every in-scope Sofer.ai transcript except those listed in `site-policy/transcript-exclusions.json` (ships `{}`; owner decision 2026-12-01, no flag and no approval list). Whisper and other models never do. Only `packages/corpus/src/transcript-gate.ts` may reference `data/transcripts` for building; only `packages/corpus-guard` may read it for leak checking. A repo test greps for the path anywhere else.
 4. **Data keeps arriving.** Every build takes what is in `data/` at that moment. A shiur without valid derived data is a normal catalog-only page with audio. Bad data in one shiur downgrades that shiur and never fails the build.
 5. **Site code never writes to `data/`, `scripts/`, `src/` or `config/`** (pipeline territory). It reads `data/` and imports types from `src/types.ts`.
+6. **No third-party requests; analytics is first party.** Nothing loads from outside a site except the audio (`media.<domain>`) and outbound links. Analytics is same-origin: each site's Worker forwards `/_e/*` over a service binding to `emunas-analytics` (Counterscale 3.4.1 from npm plus our own event dataset), so no third-party script, host or request is involved. No cookie is used for counting; no IP, real user agent or search text is stored; DNT and GPC are honoured. Details: `analytics.md`.
 
 ---
 
@@ -198,15 +199,18 @@ Overlays (contract: `ShiurTranslation`, `CorpusTranslation` and `TRANSLATION_LAN
 |---|---|---|---|
 | R2 | `emunas` (exists) | pipeline (write); browsers (read, via `media.<domain>`) | **public custom domain `media.<domain>` with CORS for both site origins (A1); never bound to any Worker.** Holds mp3s and `transcripts/…`; the transcripts are reachable but never linked (accepted by the owner until they are removed from the bucket). |
 | R2 | `emunas-site-build` | CI only | embedding cache `emb/<model>/<hash>.f16`; private |
-| Worker | `emunas-quiet` | `library.<domain>` | static assets (`dist/`); no audio route (A1) |
-| Worker | `emunas-live` | `analyze.<domain>` | static assets (`build/client`), `not_found_handling: "single-page-application"`, `run_worker_first: ["/", "/api/*", "/admin/*"]`, service binding `API` → `emunas-api` |
+| Worker | `emunas-home` | `<domain>` | static assets (`dist/`), `run_worker_first: ["/files/*", "/_e/*"]`, R2 `FILES`, AE `EVENTS` (PDF downloads), service binding `ANALYTICS` → `emunas-analytics` (`Collector`) |
+| Worker | `emunas-quiet` | `library.<domain>` | static assets (`dist/`); no audio route (A1); `run_worker_first: ["/_e/*"]` only, service binding `ANALYTICS` → `emunas-analytics` (`Collector`) |
+| Worker | `emunas-live` | `analyze.<domain>` | static assets (`build/client`), `not_found_handling: "single-page-application"`, `run_worker_first: ["/", "/api/*", "/admin/*", "/_e/*"]`, service bindings `API` → `emunas-api`, `ANALYTICS` → `emunas-analytics` (`Collector`) |
+| Worker | `emunas-analytics` | `stats.<domain>` (dashboard, behind Access); `Collector` entrypoint via the sites' bindings only | Counterscale 3.4.1 (npm, unmodified) behind our wrapper; AE `metricsDataset` + `emunas_events`; D1 `emunas-analytics`; cron `17 3 * * *` (daily rollup, salt cleanup); `analytics.md` |
 | Worker | `emunas-api` | via service binding only (`workers_dev: false`, no route) | `/api/search`, `/api/similar`, `/api/feedback`, `/api/health`, `/admin/feedback` |
 | D1 | `emunas-search`, `emunas-feedback` (+ `-staging`) | api | separate DBs: rebuildable index vs. user reports that must never be wiped |
 | Vectorize | `emunas-moments` (+ `-staging`), 1,024 dims, cosine | api | model gated on the Yiddish eval (bge-m3 vs qwen3-embedding) |
 | Workers AI | binding `AI` | api (query embedding), CI (REST, bulk embedding) | |
-| Rate limiting | binding `RATE` | api | 30 req / 10 s / IP |
+| Rate limiting | binding `RATE` | api; analytics | api 30 req / 10 s / IP; analytics 60 / 10 s per site + IP |
+| Analytics Engine | `metricsDataset`, `emunas_events` (+ `_staging`) | analytics; home (`file_download`) | 3-month retention; rolled up daily into D1 `emunas-analytics` (+ `-staging`), kept indefinitely |
 | Turnstile | one widget for `analyze.<domain>` | api feedback | |
-| Access | app on `analyze.<domain>/admin/*` | owner | feedback export |
+| Access | apps on `analyze.<domain>/admin/*` and `stats.<domain>` | owner | feedback export; analytics dashboard |
 | KV / Durable Objects | none | | sync (D1 or DO) is a later owner decision (O5) |
 
 Workers Paid plan recommended ($5/mo): file-count headroom (Quiet ≈ 8–12k files, Live ≈ 12k), D1/Vectorize/AI usage. Both sites fit under 18,000 files (CI budget fails above).
@@ -241,13 +245,13 @@ Per Amendment A1 (owner decision): audio is served straight from the `emunas` bu
 | staging | manual dispatch (api schema changes, search tuning) | `*-staging` workers.dev | `-staging` D1/Vectorize, `emunas-api-staging` |
 | preview | every same-repo PR: `wrangler versions upload --preview-alias pr-<n>` | per-PR preview URL, `noindex` | staging bindings (so a PR can never write prod D1) |
 
-Each `wrangler.jsonc` has a top-level (production) config and `env.staging`. `compatibility_date` pinned at implementation. Worker secrets: `TURNSTILE_SECRET`, `FEEDBACK_HASH_SALT` (api). GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts, D1, Vectorize, Workers AI, R2 on `emunas-site-build` only), `CLOUDFLARE_ACCOUNT_ID`. CI never holds credentials to `emunas` (A1: audio URLs are computed from `ingest.json`, nothing is copied), and the build never reads R2.
+Each `wrangler.jsonc` has a top-level (production) config and `env.staging`. `compatibility_date` pinned at implementation. Worker secrets: `TURNSTILE_SECRET`, `FEEDBACK_HASH_SALT` (api); `CF_ACCOUNT_ID`, `CF_BEARER_TOKEN` (analytics, Account Analytics: Read). GitHub secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts, D1, Vectorize, Workers AI, R2 on `emunas-site-build` only), `CLOUDFLARE_ACCOUNT_ID`. CI never holds credentials to `emunas` (A1: audio URLs are computed from `ingest.json`, nothing is copied), and the build never reads R2.
 
 ### 3.5 CI/CD (GitHub Actions)
 
 - `ci.yml` (PRs): `npm ci` → typecheck (pipeline `npm run typecheck` too) → lint → unit tests → `corpus:build` on the real `data/` → guard pre-pass → the three app builds (Quiet, Live, Home) → guard post-pass → budgets → Playwright smoke (`wrangler dev`) → preview uploads.
-- `deploy.yml` (push to `main` touching `data/derived/**`, `data/catalog/**`, `apps/**`, `packages/**`, `workers/**`, `site-policy/**`; dispatch): same build (with `EMUNAS_MEDIA_ORIGIN` set) → D1 migrations → D1 incremental sync → Vectorize incremental sync → deploy `emunas-api` → deploy `emunas-quiet` → deploy `emunas-live`. `concurrency: deploy-production, cancel-in-progress: true` (syncs are hash-diffed and idempotent, so cancelling is safe). Caches: `actions/cache` for `.corpus/` fingerprints, `.astro`, embedding cache is in R2.
-- `refresh-quiet.yml` (every second day at 05:17 UTC; dispatch): Quiet only, from `main`: corpus build → guard pre → rebuild with suppress → search build → Quiet build → `_headers` → guard post over `.corpus` and `apps/quiet/dist` → budgets → deploy `emunas-quiet`. It keeps the title page's "this week" window current. It shares the `deploy-production` concurrency group without cancelling, so a full deploy cancels a refresh and never the other way round.
+- `deploy.yml` (push to `main` touching `data/derived/**`, `data/catalog/**`, `apps/**`, `packages/**`, `workers/**`, `site-policy/**`; dispatch): same build (with `EMUNAS_MEDIA_ORIGIN` set) → D1 migrations (api and analytics) → D1 incremental sync → Vectorize incremental sync → deploy `emunas-api` → deploy `emunas-analytics` → deploy `emunas-quiet` → `emunas-live` → `emunas-home` (the sites bind to the two Workers deployed before them). The three `_headers` are rendered by `@emunas/site-headers`; the analytics and Quiet Worker bundles join the guard post-pass. `concurrency: deploy-production, cancel-in-progress: true` (syncs are hash-diffed and idempotent, so cancelling is safe). Caches: `actions/cache` for `.corpus/` fingerprints, `.astro`, embedding cache is in R2.
+- `refresh-quiet.yml` (every second day at 05:17 UTC; dispatch): Quiet only, from `main`: corpus build → guard pre → rebuild with suppress → search build → Quiet build → `_headers` → Quiet Worker dry run → guard post over `.corpus`, `apps/quiet/dist` and the Quiet bundle → budgets → deploy `emunas-quiet`. It keeps the title page's "this week" window current. It shares the `deploy-production` concurrency group without cancelling, so a full deploy cancels a refresh and never the other way round.
 - The checkout includes `data/transcripts` (it is in git) only because the guard reads it; no other step does.
 - Rollback: `wrangler rollback` per Worker; D1 search is rebuildable; feedback D1 is never touched by deploys.
 

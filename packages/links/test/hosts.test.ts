@@ -10,6 +10,17 @@ import {
   siteHostsFromEnv,
   validateHosts,
   workersDevHosts,
+  ANALYTICS_WORKER,
+  COLLECT_SUBDOMAIN,
+  SITE_SUBDOMAINS,
+  STATS_DEFAULT_PATH,
+  STATS_SUBDOMAIN,
+  isDeployBuild,
+  statsCspSource,
+  statsTarget,
+  statsTestBuild,
+  type StatsEnv,
+  type StatsTarget,
 } from "../src/index.ts";
 
 describe("host config", () => {
@@ -124,5 +135,65 @@ describe("moment ids", () => {
     expect(parseMomentId("a~x1")).toBeNull();
     expect(parseMomentId("a~s")).toBeNull();
     expect(() => momentId("a", "s", 1.5)).toThrow();
+  });
+});
+
+describe("analytics hosts and target", () => {
+  it("reserves the stats and collector subdomains", () => {
+    expect(STATS_SUBDOMAIN).toBe("stats");
+    expect(COLLECT_SUBDOMAIN).toBe("e");
+    expect(ANALYTICS_WORKER).toBe("emunas-analytics");
+    expect(SITE_SUBDOMAINS).toEqual(expect.arrayContaining(["library", "analyze", "media", "stats", "e"]));
+    for (const sub of ["stats", "e"]) {
+      expect(() => productionHosts(`${sub}.example.org`)).toThrow(/apex/);
+      expect(() => hostsFromEnv({ EMUNAS_DOMAIN: `${sub}.emunas.com` })).toThrow(/apex/);
+    }
+  });
+
+  const DEPLOY = { CI: "true", EMUNAS_DEPLOY: "1" } as const;
+  it.each<[string, StatsEnv, StatsTarget | null]>([
+    ["unset, local build", {}, null],
+    ["unset, CI without deploy (unit, e2e, Lighthouse, previews)", { CI: "true" }, null],
+    ["unset, deploy flag outside CI", { EMUNAS_DEPLOY: "1" }, null],
+    ["unset, deploy build", DEPLOY, { kind: "path", base: "/_e" }],
+    ["blank, deploy build", { ...DEPLOY, EMUNAS_STATS_URL: "  " }, { kind: "path", base: "/_e" }],
+    ["off, deploy build", { ...DEPLOY, EMUNAS_STATS_URL: "off" }, null],
+    ["off, local", { EMUNAS_STATS_URL: "off" }, null],
+    ["explicit path, test build", { EMUNAS_STATS_URL: "/_e", EMUNAS_STATS_TEST: "1" }, { kind: "path", base: "/_e" }],
+    ["nested path", { EMUNAS_STATS_URL: "/a/b_c" }, { kind: "path", base: "/a/b_c" }],
+    ["https origin, normalised", { ...DEPLOY, EMUNAS_STATS_URL: "HTTPS://E.Emunas.com/" }, { kind: "origin", base: "https://e.emunas.com" }],
+    ["localhost http for dev", { EMUNAS_STATS_URL: "http://localhost:8787" }, { kind: "origin", base: "http://localhost:8787" }],
+    ["127.0.0.1 http for dev", { EMUNAS_STATS_URL: "http://127.0.0.1" }, { kind: "origin", base: "http://127.0.0.1" }],
+  ])("%s", (_label, env, want) => {
+    expect(statsTarget(env)).toEqual(want);
+  });
+
+  it.each<[string, StatsEnv]>([
+    ["a path with a trailing slash", { EMUNAS_STATS_URL: "/_e/" }],
+    ["a path with a query", { EMUNAS_STATS_URL: "/_e?x" }],
+    ["an uppercase path", { EMUNAS_STATS_URL: "/E" }],
+    ["http to a real host", { EMUNAS_STATS_URL: "http://e.emunas.com" }],
+    ["an origin with a path", { EMUNAS_STATS_URL: "https://e.emunas.com/collect" }],
+    ["not a URL", { EMUNAS_STATS_URL: "stats" }],
+    ["the test flag in a deploy build", { ...DEPLOY, EMUNAS_STATS_TEST: "1" }],
+    ["the test flag in a deploy build with a path", { ...DEPLOY, EMUNAS_STATS_URL: "/_e", EMUNAS_STATS_TEST: "true" }],
+  ])("throws on %s", (_label, env) => {
+    expect(() => statsTarget(env)).toThrow(/@emunas\/links/);
+  });
+
+  it("knows deploy and test builds", () => {
+    expect(isDeployBuild(DEPLOY)).toBe(true);
+    expect(isDeployBuild({ CI: "1", EMUNAS_DEPLOY: "0" })).toBe(false);
+    expect(statsTestBuild({ EMUNAS_STATS_URL: "/_e", EMUNAS_STATS_TEST: "1" })).toBe(true);
+    expect(statsTestBuild({ EMUNAS_STATS_URL: "/_e" })).toBe(false);
+    expect(() => statsTestBuild({ ...DEPLOY, EMUNAS_STATS_TEST: "1" })).toThrow();
+  });
+
+  it("adds a CSP source for an origin target only", () => {
+    expect(statsCspSource(null)).toBeNull();
+    expect(statsCspSource({ kind: "path", base: "/_e" })).toBeNull();
+    expect(statsCspSource(statsTarget({ EMUNAS_STATS_URL: "https://e.emunas.com" }))).toBe("https://e.emunas.com");
+    expect(statsCspSource(statsTarget(DEPLOY))).toBeNull();
+    expect(STATS_DEFAULT_PATH).toBe("/_e");
   });
 });

@@ -2,18 +2,34 @@
  * emunas-home site Worker.
  *
  * Static assets (dist/) are served by the platform without running this code.
- * `run_worker_first: ["/files/*"]` in wrangler.jsonc sends only `/files/*` here: those paths are
- * the essay and article PDFs and images copied from the old site, read from R2 (binding FILES,
- * bucket `emunas`) at key `site/files/<rest>`. Only that prefix is ever read.
+ * `run_worker_first: ["/files/*", "/_e/*"]` in wrangler.jsonc sends only these paths here:
+ *
+ * - `/_e/*`: the analytics, forwarded as they are to the analytics Worker's `Collector`
+ *   entrypoint (service binding ANALYTICS) by `forwardAnalytics` of `@emunas/analytics/worker`,
+ *   with site id "home". Any other `/_e/` path falls through to ASSETS (the 404 page).
+ * - `/files/*`: the essay and article PDFs and images copied from the old site, read from R2
+ *   (binding FILES, bucket `emunas`) at key `site/files/<rest>`. Only that prefix is ever read.
  *
  * Supports GET and HEAD, single byte ranges (206, 416), and conditional requests (ETag,
  * If-None-Match / If-Modified-Since → 304, If-Match / If-Unmodified-Since → 412, If-Range).
  * A path that is not a valid file name, or a key that is not in R2, falls through to ASSETS,
  * which answers with the site's 404 page.
  *
+ * PDF downloads are counted here, server-side (the page runs no code for them): a served PDF
+ * (`shouldCount`: a GET answered 200, or 206 for a range from byte 0, so a viewer's later ranges
+ * don't count again) writes one `file_download` row straight to the Analytics Engine dataset of
+ * the events (binding EVENTS) with `toPoint` of `@emunas/analytics/server`. Not counted: robots
+ * (`isBotUA`), and a browser that sends Global Privacy Control (`Sec-GPC: 1`) or Do Not Track
+ * (`DNT: 1`) or carries the opt-out cookie of the Privacy page. The row holds the file key, the
+ * referring host, the country and the parsed browser and device type; no visitor hash is computed
+ * here (that needs the analytics Worker's daily salt), so `vh` stays empty on these rows.
+ *
  * Responses produced here do not get `_headers` rules, so the Worker sets its own security and
  * caching headers, and `X-Robots-Tag: noindex` on workers.dev hosts.
  */
+import { EVENTS, cleanPath, fitsSpec, isBotUA, type Event } from "@emunas/analytics";
+import { toPoint, type DataPoint } from "@emunas/analytics/server";
+import { forwardAnalytics, hasOptOutCookie, type AnalyticsBinding } from "@emunas/analytics/worker";
 
 /** The parts of a Fetcher (the assets binding) this Worker uses. */
 export interface FetcherLike {
@@ -42,9 +58,18 @@ export interface R2BucketLike {
   get(key: string, options?: R2GetOptionsLike): Promise<R2ObjectBodyLike | null>;
 }
 
+/** The parts of an Analytics Engine dataset binding this Worker uses. */
+export interface AnalyticsEngineLike {
+  writeDataPoint(point: DataPoint): void;
+}
+
 export interface Env {
   ASSETS: FetcherLike;
   FILES: R2BucketLike;
+  /** Service binding to the analytics Worker (`emunas-analytics`, entrypoint `Collector`). */
+  ANALYTICS: AnalyticsBinding;
+  /** Analytics Engine dataset of the events (`emunas_events`, `emunas_events_staging`). */
+  EVENTS: AnalyticsEngineLike;
 }
 
 export const FILES_PATH_PREFIX = "/files/";
@@ -153,6 +178,62 @@ function baseHeaders(obj: R2ObjectLike, url: URL): Headers {
   return h;
 }
 
+/**
+ * A download is a GET of a PDF answered with the whole file (200) or with a range that starts at
+ * byte 0 (206): not HEAD, a revalidation (304), a failed precondition (412), an unsatisfiable range
+ * (416), a later range, a missing file or an image.
+ */
+export function shouldCount(method: string, status: number, range: ByteRange | null, key: string): boolean {
+  if (method !== "GET" || !key.endsWith(".pdf")) return false;
+  return status === 200 || (status === 206 && range !== null && range.offset === 0);
+}
+
+/** False for a robot, Global Privacy Control, Do Not Track or the opt-out cookie. */
+export function mayCount(h: Headers): boolean {
+  if (h.get("sec-gpc")?.trim() === "1" || h.get("dnt")?.trim() === "1") return false;
+  if (hasOptOutCookie(h.get("cookie"))) return false;
+  return !isBotUA(h.get("user-agent"));
+}
+
+/** The referring page's host (lowercase), or undefined when there is none or it is not a plain host. */
+export function refHost(referer: string | null): string | undefined {
+  if (referer === null) return undefined;
+  try {
+    const host = new URL(referer).hostname.toLowerCase();
+    return fitsSpec(EVENTS.file_download.props.ref, host) ? host : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The `file_download` row of a served file, or null when the key or path does not fit the schema. */
+export function fileDownloadPoint(request: Request, key: string): DataPoint | null {
+  const id = key.slice(R2_KEY_PREFIX.length);
+  const p = cleanPath(new URL(request.url).pathname);
+  if (p === null || !key.startsWith(R2_KEY_PREFIX) || !fitsSpec(EVENTS.file_download.props.id, id)) return null;
+  const ref = refHost(request.headers.get("referer"));
+  const event: Event<"file_download"> = ref === undefined ? { n: "file_download", p, id } : { n: "file_download", p, id, ref };
+  const country = (request as { cf?: { country?: unknown } }).cf?.country;
+  return toPoint(event, {
+    site: "home",
+    ui: null,
+    country: typeof country === "string" ? country : null,
+    ua: request.headers.get("user-agent"),
+    visitorHash: null,
+  });
+}
+
+/** Writes the download row; counting never stands in the way of the file. */
+function countDownload(request: Request, env: Env, key: string): void {
+  if (!mayCount(request.headers)) return;
+  try {
+    const point = fileDownloadPoint(request, key);
+    if (point !== null) env.EVENTS.writeDataPoint(point);
+  } catch {
+    // Analytics Engine unavailable: serve the file anyway.
+  }
+}
+
 export async function serveFile(request: Request, env: Env, key: string): Promise<Response> {
   const url = new URL(request.url);
   const meta = await env.FILES.head(key);
@@ -190,11 +271,14 @@ export async function serveFile(request: Request, env: Env, key: string): Promis
       headers: { "Retry-After": "1", "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
     });
   }
+  if (shouldCount(request.method, status, range, key)) countDownload(request, env, key);
   return new Response(obj.body, { status, headers });
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const stats = forwardAnalytics(request, env, "home");
+    if (stats !== null) return stats;
     const url = new URL(request.url);
     const key = keyForPath(url.pathname);
     if (key === null) return env.ASSETS.fetch(request);

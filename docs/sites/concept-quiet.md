@@ -272,6 +272,8 @@ Respect shows in restraint: the Mashgiach's name with its proper titles and זצ
 
 Performance is part of the tone. Pages are small, there are no third-party scripts, fonts or embeds, and nothing loads from outside the site except the audio and outbound source links. This also matters practically for readers on filtered connections, where external resources are often blocked.
 
+Analytics follows the same rule. It is first party: anonymous, cookieless counts are sent to the Library's own address (`/_e/*`), and its own Worker passes them on to our analytics Worker. There is no third-party script or request, so filtered readers are counted whenever the page loads. A "Privacy" link in the footer links row (never next to the dedication) leads to the Privacy page on the home site, which explains what is counted and has the opt-out (`analytics.md`).
+
 ## 12. Decisions to flag
 
 | # | Decision | Default in this concept |

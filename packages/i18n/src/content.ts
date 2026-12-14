@@ -24,7 +24,7 @@ export function isSourceLang(lang: UiLang): lang is SourceLang {
 }
 
 /** Every `TranslatedLang`, in `UI_LANGS` order: the optional keys of a `Localized` value. */
-export const TRANSLATED_LANGS: readonly TranslatedLang[] = UI_LANGS.filter((l): l is TranslatedLang => !isSourceLang(l));
+export const TRANSLATED_LANGS: readonly TranslatedLang[] = /* @__PURE__ */ UI_LANGS.filter((l): l is TranslatedLang => !isSourceLang(l));
 
 /**
  * One published value per language: the source languages required, every other `UiLang` optional

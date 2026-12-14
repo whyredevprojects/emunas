@@ -1,6 +1,6 @@
 /**
  * The primary navigation of the home site, in header order. `path` is language-neutral
- * (`homePath` in lib/lang-path.ts gives each language's URL); `label` is a key of src/i18n/.
+ * (`homePath` of `@emunas/links` gives each language's URL); `label` is a key of src/i18n/.
  */
 import type { UiKey } from "../i18n/index.ts";
 

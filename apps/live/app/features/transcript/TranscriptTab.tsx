@@ -15,6 +15,7 @@
  * - The text block takes the file's language and direction (else the shiur's); controls follow the
  *   interface. Multi-recording shiurim get one "Part n" section per recording.
  */
+import { track } from "../../analytics/index.ts";
 import { UI_DIR, formatClock, isUiLang, type UiLang } from "@emunas/i18n";
 import { memo, useEffect, useMemo, useRef, type JSX, type MouseEvent } from "react";
 import type { RoomContext } from "../listening-room/context.ts";
@@ -157,6 +158,11 @@ function ReadAlong({
     const idx = Number(target.getAttribute("data-cue"));
     if (!Number.isInteger(idx) || idx < 0 || idx >= starts.length) return;
     actions.playFrom(starts[idx]!, mins[idx]!, idx);
+    track("timelink", { from: "transcript" });
+  };
+  const backToCurrent = () => {
+    track("transcript_back", {});
+    follow.backToCurrent();
   };
 
   return (
@@ -191,7 +197,7 @@ function ReadAlong({
           ))}
         </div>
         {follow.showBack ? (
-          <button type="button" className={s.back} onClick={follow.backToCurrent} data-tx-back={follow.direction ?? ""}>
+          <button type="button" className={s.back} onClick={backToCurrent} data-tx-back={follow.direction ?? ""}>
             {follow.direction ? <span aria-hidden="true">{follow.direction === "up" ? "↑" : "↓"}</span> : null}
             {t("tx.backToCurrent")}
           </button>

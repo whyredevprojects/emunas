@@ -11,7 +11,8 @@ import { ARTICLES, ESSAYS, ESSAY_GROUP_LISTS, LEGACY_FILES, fileAt } from "../sr
 import { formatSize, parseLegacyFiles, slugOf, splitTitle } from "../src/lib/legacy-schema.ts";
 import { PAGES, SITEMAP_PATHS, headTags, hreflangFor, robotsTxt, sitemapXml } from "../src/lib/seo.ts";
 import { siteLinks } from "../src/lib/langs.ts";
-import { HOME_DEFAULT_LANG, englishAttrs, homePath, langOfPath, langStaticPaths, pathInLang, switchHomeLang } from "../src/lib/lang-path.ts";
+import { englishAttrs, langStaticPaths } from "../src/lib/lang-path.ts";
+import { HOME_DEFAULT_LANG } from "@emunas/links";
 import { siteEnv } from "../src/lib/site-env.ts";
 import { placeholders, segments, tables, type UiKey } from "../src/i18n/index.ts";
 import { UI_LANGS, otherUiLangs, type Message } from "@emunas/i18n";
@@ -149,22 +150,6 @@ describe("site env and SEO", () => {
 });
 
 describe("language paths", () => {
-  it("puts the default language at the root and every other under its code", () => {
-    expect(homePath(HOME_DEFAULT_LANG, "/about/")).toBe("/about/");
-    expect(homePath("he", "/about/")).toBe("/he/about/");
-    expect(homePath("yi", "/")).toBe("/yi/");
-    expect(() => homePath("he", "about/")).toThrow();
-  });
-  it("reads and switches the language of a path", () => {
-    expect(langOfPath("/he/about/")).toBe("he");
-    expect(langOfPath("/about/")).toBe(HOME_DEFAULT_LANG);
-    expect(langOfPath("/hebrew/")).toBe(HOME_DEFAULT_LANG);
-    expect(pathInLang("/yi/")).toBe("/");
-    expect(pathInLang("/yi/essays/")).toBe("/essays/");
-    expect(switchHomeLang("/about/", "he")).toBe("/he/about/");
-    expect(switchHomeLang("/he/about/", "yi")).toBe("/yi/about/");
-    expect(switchHomeLang("/he/", HOME_DEFAULT_LANG)).toBe("/");
-  });
   it("generates one static path per interface language, the default without a prefix", () => {
     expect(langStaticPaths()).toEqual(UI_LANGS.map((lang) => ({ params: { lang: lang === HOME_DEFAULT_LANG ? undefined : lang }, props: { lang } })));
   });

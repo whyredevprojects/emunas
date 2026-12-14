@@ -18,7 +18,8 @@
  * Input is the public contract only (`PublicShiur`; integration-plan §5.2): no transcript field
  * exists to render. The read-along disclosure (`components/transcript/Transcript.astro`) shows only
  * when `transcript` names a recording whose file may ship; its client module is loaded with `import()`
- * only on a page that has it (docs/sites/transcript-view-design.md §2).
+ * only on a page that has it (docs/sites/transcript-view-design.md §2). In a build with analytics the
+ * listening statistics (`scripts/listen-stats.ts`) are loaded the same way; they only observe the player.
  */
 import { notice } from "@emunas/i18n";
 import type { LayerShiurRefs, PublicShiur } from "@emunas/corpus/public";
@@ -113,9 +114,12 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
     )}
   </article>
   <script>
+    /* global __EMUNAS_STATS_BASE__ */
     import { initPlayer } from "../../scripts/player.ts";
     const player = initPlayer(document, window);
     const transcript = document.querySelector<HTMLDetailsElement>("details.transcript");
     if (transcript) void import("../../scripts/transcript.ts").then((m) => m.initTranscript(transcript, player, window));
+    // Listening statistics, its own chunk; absent from a build without analytics.
+    if (__EMUNAS_STATS_BASE__ !== null && player) void import("../../scripts/listen-stats.ts").then((m) => m.listenStats(document, player));
   </script>
 </Base>

@@ -7,6 +7,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { isUiLang, UI_LANGS } from "@emunas/i18n";
+import { readdirSync } from "node:fs";
 import { expect, test, type APIRequestContext, type Page, type Route } from "@playwright/test";
 
 export const UIS = UI_LANGS;
@@ -259,3 +260,68 @@ export async function serveSilentMedia(page: Page, seconds = 3 * 3600): Promise<
 
 /** The dock's player status element (W2.5 engine state mirrored into data attributes). */
 export const dock = (page: Page) => page.locator("[data-dock-slot] [data-player-status]");
+
+/** One request to the analytics paths (`/_e/*`), as the page sent it. */
+export interface StatsRequest {
+  readonly url: string;
+  readonly path: string;
+  readonly method: string;
+  /** The query parameters (collect: `p`, `h`, `r`, `sid`, …). */
+  readonly query: Record<string, string>;
+  /** The POST body (`/_e/event`), as text. */
+  readonly body: string | null;
+}
+
+/** A recorder of the analytics traffic of one page. */
+export interface StatsStub {
+  readonly requests: StatsRequest[];
+  /** Pageview hits (`/_e/collect`). */
+  collects(): StatsRequest[];
+  /** Every event of every `/_e/event` batch, with the batch's `ui`. */
+  events(): ({ n: string; p: string; ui: string } & Record<string, unknown>)[];
+  /** Hides the page (`pagehide`): the tracker flushes its queue. */
+  flush(): Promise<void>;
+}
+
+/**
+ * Turns analytics on for `page` in a stats test build (`window.__emunasStatsTest`, cs-plan
+ * 00-decisions D7; `flag: false` leaves it off) and answers and records `/_e/*` as the analytics
+ * Worker would: `/_e/cache` `{"ht":1}`, the rest 204. Call before the first `goto`.
+ */
+export async function stubAnalytics(page: Page, opts: { flag?: boolean } = {}): Promise<StatsStub> {
+  if (opts.flag !== false) {
+    await page.addInitScript(() => {
+      (window as unknown as { __emunasStatsTest: boolean }).__emunasStatsTest = true;
+    });
+  }
+  const requests: StatsRequest[] = [];
+  await page.route("**/_e/**", async (route: Route) => {
+    const req = route.request();
+    const u = new URL(req.url());
+    requests.push({ url: req.url(), path: u.pathname, method: req.method(), query: Object.fromEntries(u.searchParams), body: req.postData() });
+    if (u.pathname === "/_e/cache") await route.fulfill({ status: 200, contentType: "application/json", body: '{"ht":1}' });
+    else await route.fulfill({ status: 204 });
+  });
+  return {
+    requests,
+    collects: () => requests.filter((r) => r.path === "/_e/collect"),
+    events: () =>
+      requests
+        .filter((r) => r.path === "/_e/event" && r.body !== null)
+        .flatMap((r) => {
+          const batch = JSON.parse(r.body!) as { ui: string; ev: ({ n: string; p: string } & Record<string, unknown>)[] };
+          return batch.ev.map((e) => ({ ...e, ui: batch.ui }));
+        }),
+    flush: () => page.evaluate(() => void window.dispatchEvent(new Event("pagehide"))),
+  };
+}
+
+/** True when the build under test has analytics compiled in (a stats test build). */
+export function statsBuild(): boolean {
+  const assets = new URL("../../build/client/assets/", import.meta.url);
+  try {
+    return readdirSync(assets).some((f) => f.startsWith("analytics-runtime-") && f.endsWith(".js"));
+  } catch {
+    return false;
+  }
+}

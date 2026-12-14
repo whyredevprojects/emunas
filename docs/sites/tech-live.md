@@ -414,6 +414,8 @@ Table `feedback(id, created_at, shiur_id, moment_id, field, reason, text, ui, re
 
 ## 8. Hosting and CI (for the reconciler)
 
+> **As built (2026-12-11).** `apps/live/worker/index.ts` runs first for `/`, `/api/*`, `/admin/*` and `/_e/*`. `/_e/*` is the same-origin analytics: it is forwarded over the `ANALYTICS` service binding to `emunas-analytics` (entrypoint `Collector`; staging `emunas-analytics-staging`), and `API` → `emunas-api` stays as it was. CSP `connect-src` is `'self'` plus the `{{EMUNAS_STATS_ORIGIN}}` placeholder, which is removed for the same-origin default (`@emunas/site-headers`); no third-party request exists. Analytics code is compiled in only for deploy builds (`EMUNAS_STATS_URL`, `__EMUNAS_STATS_BASE__`). CI's Live build is a stats test build (`EMUNAS_STATS_TEST=1`): there it runs only when a page sets `window.__emunasStatsTest` (`test/e2e/analytics.spec.ts`). Pageviews go through `trackPageview` with an explicit path, once per pathname change. Optional `VITE_EMUNAS_HOME_ORIGIN` sets the home origin for the Privacy link in the shell's links row; on hosts with no home origin (127.0.0.1) the link is not rendered. Deploy order and provisioning: `ops-runbook.md` §5 and `analytics.md`. The sketch below is the original plan.
+
 - `apps/live` deploys as a Worker with static assets (`assets.directory = build/client`, `not_found_handling = "single-page-application"`). There is no Worker code in front unless the reconciler wants `/` language redirects at the edge. `/api/*` and `/audio/*` are routes to the shared Workers on the same hostname.
 - Per-environment config: `preview` (every PR, separate D1/Vectorize preview resources or read-only prod) and `production`.
 - Pipeline (GitHub Actions; the reconciler may swap in Workers Builds):
@@ -446,6 +448,7 @@ Table `feedback(id, created_at, shiur_id, moment_id, field, reason, text, ui, re
 
 - JS: shell + player ≤ 120 KB br on first load; each route chunk ≤ 60 KB br; Explore's worker ≤ 30 KB.
 - Data: per §3.3. The listening room needs at most 2 requests before first paint (HTML plus the shiur JSON is inlined in the prerendered HTML as hydration data).
+- Analytics (deploy builds only): the runtime is one lazy chunk ≤ 4 KB br, loaded after first paint (2,602 B in the real build at merge, 2026-12-11; the `analytics-*` entry glue 1,686 B), and the Counterscale tracker is a further lazy chunk. Nothing analytics-related precedes first paint (`first-load.spec`; `app/analytics/test/bundle.test.ts`).
 - LCP ≤ 2.0 s and INP ≤ 200 ms on a mid-range phone over 4G. CLS ≤ 0.05 (the dock's height is reserved).
 - Audio: `preload="none"` until intent, `preload="metadata"` on hover or touchstart of play; first sound ≤ 1.5 s after tap on a warm cache.
 - Accessibility: WCAG 2.2 AA. The scrubber is an ARIA slider with `aria-valuetext` like "12 of 43 minutes, chapter 3: …"; chapter changes go to a polite live region (throttled to at most one per 10 s); keyboard shortcuts (space, ←/→ 15 s mirrored in RTL, `[` `]` chapters, `/` command bar) are disabled while typing; focus moves to the `h1` on route change; `prefers-reduced-motion` is respected; touch targets are at least 44 px. Hebrew and Yiddish strings carry `lang`. Known gap, stated in an accessibility statement: there are no captions, because transcripts are not publishable; the AI write-up is the text alternative.

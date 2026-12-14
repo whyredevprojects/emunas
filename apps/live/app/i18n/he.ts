@@ -15,6 +15,7 @@ export const he: MessageTable<UiKey> = {
   "shell.rail": "ראשי",
   "shell.dock": "נגן",
   "shell.dockIdle": "שום דבר אינו מתנגן כעת",
+  "shell.links": "על האתר",
 
   "nav.today": "היום",
   "nav.explore": "עיון",

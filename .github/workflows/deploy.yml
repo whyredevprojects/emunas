@@ -1,9 +1,14 @@
 name: deploy
 
 # integration-plan §3.5 and §4 (as amended by A1: no audio bucket, no audio routes):
-# typecheck, lint and unit tests (any failure = nothing deploys) → corpus:build → guard pre → corpus:build --suppress → app builds → _headers → Worker bundles
-# → guard post (FAIL = nothing deploys) → budgets → D1 migrations → D1/Vectorize sync
-# → deploy emunas-api → emunas-quiet → emunas-live → emunas-home → job summary.
+# typecheck, lint and unit tests (any failure = nothing deploys) → provisioning check (api and
+# analytics: real D1 ids, Access set) → corpus:build → guard pre → corpus:build --suppress → app
+# builds → _headers (all three sites) → Worker bundles (sites, api, analytics)
+# → guard post (FAIL = nothing deploys) → budgets → D1 migrations (api, analytics) → D1/Vectorize sync
+# → deploy emunas-api → emunas-analytics → emunas-quiet → emunas-live → emunas-home → job summary.
+# The sites bind to emunas-analytics (entrypoint "Collector") and Live to emunas-api, so both
+# Workers deploy before the sites. Analytics (docs/sites/analytics.md): deploy builds send to the
+# same-origin /_e unless EMUNAS_STATS_URL says otherwise; EMUNAS_STATS_TEST is never set here.
 # The build and guard steps run in the order of `npm run site:chain` (tests/chain/site-chain.ts);
 # tests/chain/site-chain.test.ts fails when this file and the script disagree.
 # Production from main (push touching site inputs, dispatch); staging by dispatch only.
@@ -72,6 +77,10 @@ jobs:
       # Live "report a problem" (W4.7): the public Turnstile site key, baked into the Live build by
       # Vite. Without it a non-localhost build hides the report control (a warning below).
       VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      # Analytics target of the site builds and the CSP (@emunas/links statsTarget): unset = the
+      # same-origin /_e (deploy build); `off` = no analytics code; an https origin = option A.
+      # EMUNAS_STATS_TEST (test builds only) must never be set here: statsTarget throws.
+      EMUNAS_STATS_URL: ${{ vars.EMUNAS_STATS_URL }}
       # "Same idea elsewhere" (W4.4): `auto` uses the real embeddings when the R2 cache can be
       # mirrored, else the lexical fallback; `lexical` skips the mirror. See the ops runbook §4.
       EMUNAS_NEIGHBORS: ${{ vars.EMUNAS_NEIGHBORS || 'auto' }}
@@ -94,6 +103,13 @@ jobs:
             auto|lexical) ;;
             *) echo "::error::EMUNAS_NEIGHBORS must be auto or lexical (got '${EMUNAS_NEIGHBORS}')"; missing=1 ;;
           esac
+          case "$EMUNAS_STATS_URL" in
+            ""|off|/*|https://*) ;;
+            *) echo "::error::EMUNAS_STATS_URL must be empty, off, a path such as /_e, or an https origin (got '${EMUNAS_STATS_URL}')"; missing=1 ;;
+          esac
+          if [ -n "${EMUNAS_STATS_TEST:-}" ]; then
+            echo "::error::EMUNAS_STATS_TEST is set; it is for test builds only and never for a deploy"; missing=1
+          fi
           exit "$missing"
 
       # The transcript folder is in git; only the guard steps below read it (from its default path).
@@ -141,25 +157,46 @@ jobs:
           EMUNAS_MEDIA_ORIGIN: ""
           EMUNAS_FEEDBACK_EMAIL: ""
           VITE_TURNSTILE_SITE_KEY: ""
+          EMUNAS_STATS_URL: ""
+          EMUNAS_STATS_TEST: ""
         run: npm run site:test
-      - name: Check emunas-api resources are provisioned
-        # wrangler.jsonc ships placeholder D1 ids (00000000-0000-4000-8000-…) until the resources
-        # are created (ops-runbook); deploying with them would fail half-way, after the site builds.
+      - name: Check emunas-api and emunas-analytics resources are provisioned
+        # The wrangler.jsonc files ship placeholder D1 ids (api: 00000000-0000-4000-8000-…,
+        # analytics: all zeros) until the databases are created, and analytics ships empty
+        # ACCESS_TEAM_DOMAIN/ACCESS_AUD until its Access application exists (ops-runbook §3). Deploying
+        # with them would fail half-way, after the site builds, or put a dashboard online that refuses
+        # everyone. Fails closed, for the target environment (vars and d1_databases are not inherited
+        # by env.staging, so each environment is read on its own).
         run: |
           node --input-type=module <<'JS'
           import { readFileSync } from "node:fs";
-          const text = readFileSync("workers/api/wrangler.jsonc", "utf8");
-          // Drop // and /* */ comments outside strings, then trailing commas: enough for this file.
-          const json = text
-            .replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m.startsWith('"') ? m : ""))
-            .replace(/,(\s*[}\]])/g, "$1");
-          const cfg = JSON.parse(json);
           const env = process.env.WRANGLER_ENV;
-          const dbs = (env ? cfg.env?.[env]?.d1_databases : cfg.d1_databases) ?? [];
-          const bad = dbs.filter((d) => /^00000000-0000-4000-8000-/.test(d.database_id ?? ""));
-          for (const d of bad) console.log(`::error::workers/api/wrangler.jsonc: ${d.binding} (${d.database_name}) still has the placeholder database_id`);
-          if (dbs.length === 0) console.log(`::error::workers/api/wrangler.jsonc has no d1_databases for ${env || "production"}`);
-          process.exit(bad.length || dbs.length === 0 ? 1 : 0);
+          const where = env || "production";
+          const read = (file) => {
+            const text = readFileSync(file, "utf8");
+            // Drop // and /* */ comments outside strings, then trailing commas: enough for these files.
+            const json = text
+              .replace(/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m.startsWith('"') ? m : ""))
+              .replace(/,(\s*[}\]])/g, "$1");
+            const cfg = JSON.parse(json);
+            return env ? (cfg.env?.[env] ?? {}) : cfg;
+          };
+          // A placeholder: the api's 00000000-0000-4000-8000-… or the all-zero id.
+          const placeholder = (id) => /^00000000-0000-(?:0000|4000)-(?:0000|8000)-/.test(id ?? "") || !/[1-9a-f]/i.test(id ?? "");
+          let bad = 0;
+          const error = (msg) => { console.log(`::error::${msg}`); bad++; };
+          for (const file of ["workers/api/wrangler.jsonc", "workers/analytics/wrangler.jsonc"]) {
+            const dbs = read(file).d1_databases ?? [];
+            if (dbs.length === 0) error(`${file} has no d1_databases for ${where}`);
+            for (const d of dbs) {
+              if (placeholder(d.database_id)) error(`${file}: ${d.binding} (${d.database_name}) still has the placeholder database_id for ${where}`);
+            }
+          }
+          const vars = read("workers/analytics/wrangler.jsonc").vars ?? {};
+          for (const v of ["ACCESS_TEAM_DOMAIN", "ACCESS_AUD"]) {
+            if (typeof vars[v] !== "string" || vars[v].trim() === "") error(`workers/analytics/wrangler.jsonc: ${v} is empty for ${where} (Access application on stats.<domain>)`);
+          }
+          process.exit(bad ? 1 : 0);
           JS
 
       - name: Restore corpus fingerprints and Astro cache
@@ -277,18 +314,28 @@ jobs:
         run: npm run build --workspace=@emunas/live
       - name: Build Home
         run: npm run build --workspace=@emunas/home
-      # Home's public/_headers has no media origin to fill in (its files are same-origin /files/*,
-      # served by its Worker from R2), so it ships as built.
-      - name: Render _headers (media origin into CSP; fails without it)
+      # One renderer for all three templates (packages/site-headers): the media origin where a
+      # template has its placeholder (Home's has none), and the stats origin from EMUNAS_STATS_URL
+      # (none for the same-origin /_e, so connect-src stays 'self').
+      - name: Render _headers (media and stats origins into CSP; fails without the media origin)
         run: |
-          npx tsx apps/quiet/worker/render-headers.ts apps/quiet/dist/_headers
-          npx tsx apps/live/worker/render-headers.ts apps/live/build/client/_headers
+          npx tsx packages/site-headers/src/cli.ts apps/quiet/dist/_headers
+          npx tsx packages/site-headers/src/cli.ts apps/live/build/client/_headers
+          npx tsx packages/site-headers/src/cli.ts apps/home/dist/_headers
+      - name: Counterscale dashboard assets (workers/analytics/dist/client)
+        run: npm run copy-assets --workspace=@emunas/analytics-worker
       - name: Bundle Workers for the guard (dry run)
+        # --config builds write the bundle next to the config unless the outdir is absolute, hence $PWD.
+        # The analytics source map goes before the guard: its `names` (Counterscale's identifiers)
+        # trip the ASR-variant alias check, a false positive; index.js itself is scanned.
         run: |
-          (cd apps/quiet && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="${WRANGLER_ENV}")
+          (cd apps/quiet && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="${WRANGLER_ENV}" --outdir ../../.wrangler/bundles/quiet)
           (cd apps/live && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="${WRANGLER_ENV}" --outdir ../../.wrangler/bundles/live)
           (cd apps/home && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --env="${WRANGLER_ENV}" --outdir ../../.wrangler/bundles/home)
-          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/api/wrangler.jsonc --env="${WRANGLER_ENV}" --outdir .wrangler/bundles/api
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/api/wrangler.jsonc --env="${WRANGLER_ENV}" --outdir "$PWD/.wrangler/bundles/api"
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config workers/analytics/wrangler.jsonc --env="${WRANGLER_ENV}" --outdir "$PWD/.wrangler/bundles/analytics"
+          rm -f .wrangler/bundles/analytics/*.map
+          test -s .wrangler/bundles/api/index.js && test -s .wrangler/bundles/analytics/index.js
 
       - name: Plant a leak fixture (dispatch test only)
         if: inputs.plant_leak_fixture
@@ -305,13 +352,17 @@ jobs:
 
       # Search infrastructure (W2.6 / W3.10).
       - name: D1 migrations
-        # Both bindings exist in production and env.staging (workers/api/wrangler.jsonc);
-        # wrangler resolves each binding's database and migrations_dir for the target env.
+        # Each binding exists in production and env.staging (workers/api/wrangler.jsonc,
+        # workers/analytics/wrangler.jsonc); wrangler resolves its database and migrations_dir for
+        # the target env.
         run: |
           for binding in DB_SEARCH DB_FEEDBACK; do
             npx --yes "wrangler@${WRANGLER_VERSION}" d1 migrations apply "${binding}" --remote \
               --config workers/api/wrangler.jsonc --env="${WRANGLER_ENV}"
           done
+          # emunas-analytics(-staging): salts and the daily rollup tables (workers/analytics/migrations).
+          npx --yes "wrangler@${WRANGLER_VERSION}" d1 migrations apply DB --remote \
+            --config workers/analytics/wrangler.jsonc --env="${WRANGLER_ENV}"
       - name: D1 and Vectorize incremental sync
         # W3.10: reads .corpus/search/moments.ndjson (search:build above); guards its own uploads.
         run: |
@@ -325,6 +376,12 @@ jobs:
         # Before emunas-live: the Live Worker's service binding API points at it.
         run: >-
           npx --yes "wrangler@${WRANGLER_VERSION}" deploy --config workers/api/wrangler.jsonc --env="${WRANGLER_ENV}"
+          --message "deploy ${GITHUB_SHA:0:12}"
+      - name: Deploy emunas-analytics
+        # Before the three sites: their ANALYTICS service bindings (entrypoint "Collector") point at it.
+        # Its secrets CF_ACCOUNT_ID / CF_BEARER_TOKEN are put once by hand (ops-runbook §3).
+        run: >-
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --config workers/analytics/wrangler.jsonc --env="${WRANGLER_ENV}"
           --message "deploy ${GITHUB_SHA:0:12}"
       - name: Deploy emunas-quiet
         working-directory: apps/quiet

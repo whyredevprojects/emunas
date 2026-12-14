@@ -46,8 +46,15 @@ export const HOME_WORKER = "emunas-home";
 export const QUIET_WORKER = "emunas-quiet";
 export const LIVE_WORKER = "emunas-live";
 
-/** Subdomains of the apex that belong to a site (or media); never a value for `EMUNAS_DOMAIN`. */
-const SITE_SUBDOMAINS = [QUIET_SUBDOMAIN, LIVE_SUBDOMAIN, MEDIA_SUBDOMAIN] as const;
+/** The analytics dashboard host (`stats.<d>`, behind Cloudflare Access). */
+export const STATS_SUBDOMAIN = "stats";
+/** The analytics collector host under the direct transport only (`e.<d>`, option A). */
+export const COLLECT_SUBDOMAIN = "e";
+/** The analytics Worker (`-staging` on staging). */
+export const ANALYTICS_WORKER = "emunas-analytics";
+
+/** Subdomains of the apex that belong to a site, media or analytics; never a value for `EMUNAS_DOMAIN`. */
+export const SITE_SUBDOMAINS = [QUIET_SUBDOMAIN, LIVE_SUBDOMAIN, MEDIA_SUBDOMAIN, STATS_SUBDOMAIN, COLLECT_SUBDOMAIN] as const;
 
 const HOSTNAME_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -164,4 +171,74 @@ export function isIndexableOrigin(origin: string): boolean {
   if (host === "workers.dev" || host.endsWith(".workers.dev")) return false;
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return false;
   return origin.toLowerCase().startsWith("https://");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Analytics target (cs-plan 00-decisions D2, D7)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Where the sites send analytics. `path`: the same-origin prefix each site Worker forwards to the
+ * analytics Worker (option B, the default). `origin`: the collector on its own host (option A).
+ */
+export type StatsTarget =
+  | { readonly kind: "path"; readonly base: string }
+  | { readonly kind: "origin"; readonly base: string };
+
+/** Variables read by `statsTarget`; pass `process.env`. */
+export interface StatsEnv {
+  /** `off`, a root path (`/_e`), or an `https://` origin (`http://localhost:<port>` for local dev). */
+  readonly EMUNAS_STATS_URL?: string | undefined;
+  /** `1`: a test build (analytics only when the page sets the test flag). Never in a deploy build. */
+  readonly EMUNAS_STATS_TEST?: string | undefined;
+  readonly CI?: string | undefined;
+  readonly EMUNAS_DEPLOY?: string | undefined;
+}
+
+/** The same-origin prefix; equal to `STATS_PREFIX` of `@emunas/analytics` (tested there). */
+export const STATS_DEFAULT_PATH = "/_e";
+
+const STATS_PATH_RE = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/;
+const LOCAL_ORIGIN_RE = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/;
+const truthy = (v: string | undefined): boolean => v !== undefined && /^(?:1|true|yes)$/i.test(v.trim());
+
+/** True for a CI deploy build (`CI` and `EMUNAS_DEPLOY` both set). */
+export function isDeployBuild(env: StatsEnv): boolean {
+  return truthy(env.CI) && truthy(env.EMUNAS_DEPLOY);
+}
+
+/**
+ * The analytics target of a build, or null for a build without analytics (the code is then
+ * tree-shaken out). Unset: `/_e` in a deploy build, null in every other build (dev, unit, e2e,
+ * Lighthouse, previews). Throws on a malformed value, on `http:` other than localhost, and on
+ * `EMUNAS_STATS_TEST` in a deploy build.
+ */
+export function statsTarget(env: StatsEnv): StatsTarget | null {
+  const deploy = isDeployBuild(env);
+  if (deploy && truthy(env.EMUNAS_STATS_TEST)) {
+    throw new Error("@emunas/links: EMUNAS_STATS_TEST must not be set in a deploy build");
+  }
+  const raw = nonEmpty(env.EMUNAS_STATS_URL)?.trim();
+  if (raw === undefined) return deploy ? { kind: "path", base: STATS_DEFAULT_PATH } : null;
+  if (raw === "off") return null;
+  if (raw.startsWith("/")) {
+    if (!STATS_PATH_RE.test(raw)) throw new Error(`@emunas/links: bad EMUNAS_STATS_URL path: ${JSON.stringify(raw)}`);
+    return { kind: "path", base: raw };
+  }
+  const origin = normalizeOrigin(raw);
+  if (!origin.startsWith("https://") && !LOCAL_ORIGIN_RE.test(origin)) {
+    throw new Error("@emunas/links: EMUNAS_STATS_URL must use https (http only for localhost)");
+  }
+  return { kind: "origin", base: origin };
+}
+
+/** True when the build is a stats test build (`EMUNAS_STATS_TEST`); throws in a deploy build. */
+export function statsTestBuild(env: StatsEnv): boolean {
+  statsTarget(env);
+  return truthy(env.EMUNAS_STATS_TEST);
+}
+
+/** The CSP `connect-src` source a target needs, or null when `'self'` covers it. */
+export function statsCspSource(target: StatsTarget | null): string | null {
+  return target?.kind === "origin" ? target.base : null;
 }

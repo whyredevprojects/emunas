@@ -10,12 +10,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { UI_DIR, UI_ENDONYM, UI_LANGS, languageName, otherUiLangs } from "@emunas/i18n";
+import { PRIVACY_SECTIONS, UI_DIR, UI_ENDONYM, UI_LANGS, languageName, otherUiLangs, siteStatsLabel } from "@emunas/i18n";
 import { THEME_INIT_SCRIPT } from "@emunas/tokens";
 import { DEDICATION } from "../src/components/dedication.ts";
 import { useT } from "../src/i18n/index.ts";
 import { checkFiles } from "../src/lib/check-files.ts";
-import { HOME_DEFAULT_LANG, homePath } from "../src/lib/lang-path.ts";
+import { HOME_DEFAULT_LANG, HOME_PRIVACY_PAGE, homePath } from "@emunas/links";
 import { OG_LOCALE, PAGES, SITEMAP_PATHS } from "../src/lib/seo.ts";
 import { astroBuild } from "./astro-build.ts";
 
@@ -25,13 +25,18 @@ const DOMAIN = "example.org";
 
 let work = "";
 let dist = "";
+let statsDist = "";
 
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), "home-build-"));
   dist = join(work, "dist");
   const b = astroBuild(app, dist, { EMUNAS_DOMAIN: DOMAIN, EMUNAS_DEPLOY: "", CI: "" });
   if (b.status !== 0) throw new Error(`astro build failed:\n${b.stdout.slice(-4000)}\n${b.stderr.slice(-4000)}`);
-}, 300_000);
+  // The same site with analytics on, same-origin (what a deploy build gets).
+  statsDist = join(work, "dist-stats");
+  const s = astroBuild(app, statsDist, { EMUNAS_DOMAIN: DOMAIN, EMUNAS_DEPLOY: "", CI: "", EMUNAS_STATS_URL: "/_e" });
+  if (s.status !== 0) throw new Error(`astro build (stats) failed:\n${s.stdout.slice(-4000)}\n${s.stderr.slice(-4000)}`);
+}, 600_000);
 
 afterAll(() => {
   if (work) rmSync(work, { recursive: true, force: true });
@@ -218,6 +223,80 @@ describe("the built home site", () => {
     const essays = read("essays/index.html");
     const manifestEssays = (JSON.parse(readFileSync(manifest, "utf8")) as { kind: string; path: string }[]).filter((x) => x.kind === "essay");
     for (const e of manifestEssays) expect(essays, e.path).toContain(`href="${e.path}"`);
+  });
+});
+
+/** Text as Astro writes it into HTML. */
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+describe("the Privacy page", () => {
+  const html = (lang: (typeof UI_LANGS)[number]) => read(fileOf(homePath(lang, HOME_PRIVACY_PAGE)));
+
+  it("has every section in order, in the page's language", () => {
+    for (const lang of UI_LANGS) {
+      const page = html(lang);
+      const ids = [...page.matchAll(/<h2 id="([^"]+)">([^<]*)<\/h2>/g)].map((m) => [m[1], m[2]]);
+      const want = PRIVACY_SECTIONS.map((sec) => [sec.id, siteStatsLabel(sec.heading, lang)]);
+      expect(ids.filter(([id]) => PRIVACY_SECTIONS.some((sec) => sec.id === id)), lang).toEqual(want);
+      for (const sec of PRIVACY_SECTIONS) {
+        for (const p of sec.paragraphs) expect(page, `${lang} ${p}`).toContain(`<p>${esc(siteStatsLabel(p, lang))}</p>`);
+      }
+      expect(page).toContain(`<h1>${esc(siteStatsLabel("title", lang))}</h1>`);
+    }
+  });
+
+  it("has the opt-out toggle hidden until its script runs, a status line, and a noscript line", () => {
+    for (const lang of UI_LANGS) {
+      const page = html(lang);
+      expect(page, lang).toMatch(/<div class="opt-out" data-opt-out data-messages="[^"]+" hidden>/);
+      expect(page, lang).toMatch(/<button type="button" class="button opt-out-toggle" aria-pressed="false" aria-describedby="opt-out-status">/);
+      expect(page, lang).toContain(esc(siteStatsLabel("optOut.turnOff", lang)));
+      expect(page, lang).toContain('<p id="opt-out-status" class="opt-out-status" role="status"></p>');
+      expect(page, lang).toContain(`<noscript><p class="opt-out-status">${esc(siteStatsLabel("optOut.noScript", lang))}</p></noscript>`);
+      // The script is bundled (an external module), inside <main>.
+      const main = /<main[^>]*>([\s\S]*?)<\/main>/.exec(page)?.[1] ?? "";
+      expect(main, lang).toMatch(/<script type="module" src="\/_astro\/[^"]+\.js"><\/script>/);
+    }
+  });
+
+  it("is linked from every page's footer list, not from the header", () => {
+    for (const f of htmlFiles()) {
+      const page = read(f);
+      const lang = (/<html lang="([^"]+)"/.exec(page)?.[1] ?? HOME_DEFAULT_LANG) as (typeof UI_LANGS)[number];
+      const link = `<a href="${homePath(lang, HOME_PRIVACY_PAGE)}">${esc(siteStatsLabel("footerLink", lang))}</a>`;
+      const footerNav = /<nav aria-labelledby="f-site">([\s\S]*?)<\/nav>/.exec(page)?.[1] ?? "";
+      expect(footerNav, f).toContain(`<li>${link}</li>`);
+      const primary = /<nav class="primary"[^>]*>([\s\S]*?)<\/nav>/.exec(page)?.[1] ?? "";
+      expect(primary, f).toContain("<li>");
+      expect(primary, f).not.toContain(HOME_PRIVACY_PAGE);
+    }
+  });
+});
+
+describe("analytics in the build", () => {
+  const scripts = (dir: string) =>
+    walk(join(dir, "_astro"))
+      .filter((f) => f.endsWith(".js"))
+      .map((f) => readFileSync(f, "utf8"));
+
+  it("ships no pageview code without a stats target", () => {
+    for (const js of scripts(dist)) {
+      expect(js).not.toContain("/collect");
+      expect(js).not.toContain("/_e");
+      expect(js).not.toMatch(/counterscale/i);
+    }
+  });
+
+  it("ships the tracker and the /_e target with one, still without inline scripts", () => {
+    const all = scripts(statsDist).join("\n");
+    expect(all).toMatch(/[`"']\/_e[`"']/);
+    expect(all).toContain("/collect");
+    expect(all).toContain("/event");
+    const init = `<script>${THEME_INIT_SCRIPT}</script>`;
+    for (const f of htmlFiles()) {
+      const html = readFileSync(join(statsDist, f), "utf8");
+      expect(html.replace(init, ""), f).not.toMatch(/<script\b(?![^>]*\bsrc=)/);
+    }
   });
 });
 

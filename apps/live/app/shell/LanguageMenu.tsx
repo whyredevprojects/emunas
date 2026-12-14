@@ -13,6 +13,7 @@ import { useRef, type JSX } from "react";
 import { UNSAFE_PortalProvider } from "react-aria";
 import { Button, Dialog, DialogTrigger, Heading, Label, Popover, Radio, RadioGroup } from "react-aria-components";
 import { Link, useLocation, useSearchParams } from "react-router";
+import { track } from "../analytics/index.ts";
 import { useT } from "../i18n/index.ts";
 import {
   readingLang,
@@ -49,6 +50,7 @@ export function LanguageMenu({ ui }: { ui: UiLang }): JSX.Element {
   const update = (patch: Partial<LanguageSettings>): void => {
     settingsStore.getState().apply(patch);
     const { audio: a, read: r } = settingsStore.getState();
+    track("lang_settings", { audio: a, read: r ?? ui }, { coalesce: "lang_settings" });
     setSearchParams((prev) => settingsToQuery({ audio: a, read: r }, prev), {
       replace: true,
       preventScrollReset: true,
@@ -65,6 +67,7 @@ export function LanguageMenu({ ui }: { ui: UiLang }): JSX.Element {
           lang={UI_LOCALE[other]}
           dir={UI_DIR[other]}
           hrefLang={UI_LOCALE[other]}
+          onClick={() => track("ui_switch", { from: ui, to: other, at: "header" })}
         >
           {UI_ENDONYM[other]}
         </Link>

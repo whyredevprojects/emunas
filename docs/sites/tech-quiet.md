@@ -165,6 +165,7 @@ Nothing named `heardAs`, `asrNotes`, `segs`, `audioKey` or `transcriptKey` exist
 | JS on a shiur page | ≤ 6 KB br (player) | |
 | JS on the title page | ≤ 1.5 KB br (edition switch, "this week") | the "this week" days ride in the HTML as templates, about 2 KB br |
 | JS on search page | Pagefind UI-less API + our 3 KB glue | Pagefind loads index chunks lazily |
+| Analytics (deploy builds only) | stats glue every page loads ≤ 2.5 KB br; Counterscale tracker chunk ≤ 1.5 KB br; `listen-stats` chunk (shiur pages, lazy) ≤ 1.5 KB br; player ≤ 6 KB and search glue ≤ 3 KB still hold with analytics on | measured 2026-12-11: glue 2,471 B (89 B headroom), tracker 1,283 B, listen-stats 958 B; enforced by `test/e2e/shell.test.ts` |
 | Fonts | ≤ 140 KB total woff2; only the edition's body face preloaded | |
 | Static asset files | ≤ 18,000 (CI fails above; Free plan limit is 20,000 per version, Paid 100,000) | ~2,000 shiur + ~4,000 index pages at full corpus + ~1,500 Pagefind files + ~30 assets |
 | Total `dist/` | ≤ 250 MB | ~150 MB |
@@ -268,6 +269,8 @@ Alternative, recorded for the reconciler: attach a custom domain such as `audio.
 ---
 
 ## 8. Workers, bindings, configuration
+
+> **As built (2026-12-11).** There is no audio Worker (Amendment A1; audio comes from `media.<domain>`). `emunas-quiet` has a Worker for one thing only: `run_worker_first: ["/_e/*"]`. `worker/index.ts` forwards the same-origin analytics paths over the `ANALYTICS` service binding to `emunas-analytics` (entrypoint `Collector`; staging `emunas-analytics-staging`). Every page is served without running it. The CSP stays `connect-src 'self'`: analytics is first party, same origin, and no third-party resource is loaded. `_headers` is rendered by `@emunas/site-headers`. The sketch below is the original plan; `ops-runbook.md` §1–§2 and `analytics.md` describe the deployed configuration.
 
 One Worker, `quiet-site` (`apps/quiet/worker/index.ts`):
 
@@ -419,7 +422,7 @@ T0 ──┬── T1 ──┬── T5, T6, T7, T8, T9 ── T12 ── T14
 | T9 | Search | `scripts/build-search.ts`, `pages/[ed]/search`, `src/scripts/search.ts` | T1 search-records, T2 fold | `dist/pagefind/`, search page | records contain only the fields in §5; folding parity tests; works without JS (fallback); ≤ 3 KB glue JS |
 | T10 | Player | `src/scripts/player.ts` | T6 markup contract (`data-rec`, `data-t`, `aria-current`) | enhancement script | e2e: seek, dock, margin mark, track switch, keyboard; ≤ 6 KB br; nothing breaks with JS off |
 | T11 | Guards and CI checks | `apps/quiet/test/guards/*`, `check-budgets.ts`, verbatim allow-list file (empty) | `dist/`, `.generated/`, `data/transcripts` (test-only) | dist scan, n-gram check, import boundary, budgets, link check, axe/Playwright harness | guards fail on a planted `heardAs` and on a planted 20-token transcript run; report lists today's overlaps |
-| T12 | Deploy pipeline | `wrangler.jsonc`, `_headers`, `.github/workflows/quiet.yml` | all builds | preview on PR, production on main + daily cron | a data-only commit redeploys within one run; CSP blocks third-party loads; concurrency cancels stale runs; file count reported |
+| T12 | Deploy pipeline | `wrangler.jsonc`, `_headers`, `.github/workflows/quiet.yml` | all builds | preview on PR, production on main + daily cron | a data-only commit redeploys within one run; CSP blocks third-party loads (first-party analytics at `/_e/*` is same origin); concurrency cancels stale runs; file count reported |
 | T13 | About and fixed copy | `src/content/about.{yi,en}.md`, UI copy review | owner/community text | placeholders clearly marked until text arrives | no generated text in About; Yiddish copy reviewed by a Yiddish reader |
 | T14 | Launch review | — | everything | checklist sign-off | owner decisions in §13 answered; leak report reviewed by a person |
 

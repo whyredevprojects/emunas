@@ -11,10 +11,14 @@ import { ASR_VARIANTS_FILE, createLeakScanner } from "@emunas/corpus-guard";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { plant } from "./plant.ts";
 import {
+  BUNDLES_DIR,
   chainEnv,
   chainSteps,
   countLines,
+  DEPLOY_ORDER,
   exitCode,
+  HEADERS_CLI,
+  HEADERS_FILES,
   main,
   parseChainArgs,
   REPO,
@@ -24,6 +28,7 @@ import {
   UsageError,
   type Runner,
   type StepId,
+  WORKER_BUNDLES,
 } from "./site-chain.ts";
 
 const REPORT = "/tmp/x/guard-post.json";
@@ -121,6 +126,106 @@ describe("workflows run the chain order", () => {
       expect(block).not.toContain("--no-aliases");
     });
   }
+});
+
+/** Index of a literal string in `text`; fails the test when it is missing. */
+function at(text: string, needle: string): number {
+  const i = text.indexOf(needle);
+  expect(i, `missing: ${needle}`).toBeGreaterThanOrEqual(0);
+  return i;
+}
+
+/** The `- name:` step that contains `needle`, as text (up to the next step). */
+function stepOf(text: string, needle: string): string {
+  const i = at(text, needle);
+  const start = text.lastIndexOf("\n      - ", i);
+  const end = text.indexOf("\n      - ", i);
+  return text.slice(start, end < 0 ? undefined : end);
+}
+
+const read = (file: string): string => readFileSync(join(REPO, file), "utf8");
+
+describe("workflows: headers, Worker bundles and the analytics Worker", () => {
+  const jobs = [
+    [".github/workflows/ci.yml", "build"],
+    [".github/workflows/deploy.yml", "deploy"],
+  ] as const;
+
+  for (const [file, job] of jobs) {
+    it(`${file}: all three _headers are rendered through @emunas/site-headers between the builds and guard post`, () => {
+      const text = jobText(read(file), job);
+      const homeBuild = text.search(SIGNATURES["home-build"]);
+      const post = text.search(SIGNATURES["guard-post"]);
+      for (const f of HEADERS_FILES) {
+        const i = at(text, `npx tsx ${HEADERS_CLI} ${f}`);
+        expect(i).toBeGreaterThan(homeBuild);
+        expect(i).toBeLessThan(post);
+      }
+      expect(text).not.toContain("render-headers.ts");
+    });
+
+    it(`${file}: the Worker bundles land in ${BUNDLES_DIR}/<name> before guard post; the analytics map is removed first`, () => {
+      const text = jobText(read(file), job);
+      const post = text.search(SIGNATURES["guard-post"]);
+      const assets = at(text, "npm run copy-assets --workspace=@emunas/analytics-worker");
+      for (const w of WORKER_BUNDLES) {
+        const outdir = w === "analytics" ? `--outdir "$PWD/${BUNDLES_DIR}/${w}"` : `--outdir ../../${BUNDLES_DIR}/${w}`;
+        expect(at(text, outdir)).toBeLessThan(post);
+      }
+      const analytics = at(text, `--config workers/analytics/wrangler.jsonc`);
+      expect(assets).toBeLessThan(analytics);
+      const rm = at(text, `rm -f ${BUNDLES_DIR}/analytics/*.map`);
+      expect(rm).toBeGreaterThan(analytics);
+      expect(rm).toBeLessThan(post);
+      // --config bundles go next to the config unless the outdir is absolute.
+      expect(text).not.toMatch(/--config \S+ [^\n]*--outdir \.wrangler/u);
+    });
+  }
+
+  it("ci.yml dry-runs the analytics Worker in both environments and checks its migrations", () => {
+    const text = jobText(read(".github/workflows/ci.yml"), "build");
+    at(text, "--config workers/analytics/wrangler.jsonc --env=staging");
+    at(text, "npm run migrations:local --workspace=@emunas/analytics-worker");
+  });
+
+  it("deploy.yml deploys in DEPLOY_ORDER, after the migrations of both D1 configs", () => {
+    const text = jobText(read(".github/workflows/deploy.yml"), "deploy");
+    const deploys = DEPLOY_ORDER.map((w) => at(text, `- name: Deploy ${w}\n`));
+    expect([...deploys].sort((a, b) => a - b)).toEqual(deploys);
+    const migrations = stepOf(text, "d1 migrations apply");
+    expect(migrations).toContain("--config workers/api/wrangler.jsonc");
+    expect(migrations).toContain("d1 migrations apply DB --remote");
+    expect(migrations).toContain("--config workers/analytics/wrangler.jsonc");
+    expect(at(text, migrations)).toBeLessThan(deploys[0]!);
+    const deployAnalytics = stepOf(text, "- name: Deploy emunas-analytics\n");
+    expect(deployAnalytics).toContain('deploy --config workers/analytics/wrangler.jsonc --env="${WRANGLER_ENV}"');
+  });
+
+  it("deploy.yml refuses unprovisioned analytics (placeholder D1 id, empty ACCESS_*) before building", () => {
+    const text = jobText(read(".github/workflows/deploy.yml"), "deploy");
+    const check = stepOf(text, "- name: Check emunas-api and emunas-analytics resources are provisioned");
+    expect(check).toContain("workers/analytics/wrangler.jsonc");
+    expect(check).toContain("ACCESS_TEAM_DOMAIN");
+    expect(check).toContain("ACCESS_AUD");
+    expect(at(text, check)).toBeLessThan(text.search(SIGNATURES["corpus-build"]));
+  });
+
+  it("stats test builds stay in ci.yml's Live build; deploys never set EMUNAS_STATS_TEST", () => {
+    const ci = read(".github/workflows/ci.yml");
+    const buildTest = jobText(ci, "build-test");
+    const live = stepOf(buildTest, "--from live-build --to live-build");
+    expect(live).toMatch(/EMUNAS_STATS_URL: \/_e\n/u);
+    expect(live).toMatch(/EMUNAS_STATS_TEST: "1"\n/u);
+    expect(ci.match(/EMUNAS_STATS_TEST: "1"/gu)).toHaveLength(1);
+    for (const job of ["build-test", "live-e2e", "quiet-e2e", "cross-site", "lighthouse"]) {
+      const head = jobText(ci, job).split("\n    steps:\n")[0]!;
+      expect(head, job).toContain('EMUNAS_STATS_URL: ""');
+      expect(head, job).toContain('EMUNAS_STATS_TEST: ""');
+    }
+    for (const file of [".github/workflows/deploy.yml", ".github/workflows/refresh-quiet.yml"]) {
+      expect(read(file)).not.toMatch(/EMUNAS_STATS_TEST: "?[^"\s]/u);
+    }
+  });
 });
 
 describe("options", () => {
