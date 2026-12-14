@@ -194,6 +194,10 @@ describe.each(EDS)("the 7 sample shiurim, %s edition", (ed) => {
     expect([...html.matchAll(/<audio\b[^>]*\ssrc="([^"]+)"/g)].map((x) => x[1])).toEqual(playable.map((r) => r.audioUrl));
     expect([...html.matchAll(/<a class="download" href="([^"]+)"/g)].map((x) => x[1])).toEqual(playable.map((r) => r.audioUrl));
 
+    // Structured data: none with placeholder hosts (no canonical either); the production-host
+    // build checks it (components/seo/test/site.build.test.ts).
+    expect(html).not.toContain("application/ld+json");
+
     // Size budget (tech-quiet §3.5): ≤ 120 KB raw, ≤ 30 KB brotli.
     const bytes = Buffer.byteLength(html);
     expect(bytes).toBeLessThanOrEqual(120 * 1024);

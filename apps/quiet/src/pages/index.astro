@@ -16,11 +16,23 @@ import { formatQuiet } from "@emunas/links";
 import { useT } from "../i18n/index.ts";
 import { CHOOSER_ORDER, dirOf } from "../lib/edition.ts";
 import Seo from "../components/seo/Seo.astro";
+import { rootWebsiteJsonLd } from "../components/seo/jsonld.ts";
+import { currentSiteEnv } from "../components/seo/site-env.ts";
 import Dedication from "../components/Dedication.astro";
 import ThemeHead from "../components/ThemeHead.astro";
 import StatsScript from "../components/StatsScript.astro";
 
 const en = useT("en");
+// The site name for search engines (Google reads it only on this page, the subdomain's home).
+const jsonLd = [
+  rootWebsiteJsonLd({
+    origin: currentSiteEnv().hosts.quiet,
+    name: en("site.name"),
+    alternateNames: CHOOSER_ORDER.map((ed) => useT(ed)("site.name")),
+    description: en("site.description"),
+    languages: CHOOSER_ORDER,
+  }),
+];
 const editions = CHOOSER_ORDER.map((ed) => ({ ed, dir: dirOf(ed), t: useT(ed), home: formatQuiet({ kind: "home", ed }), about: formatQuiet({ kind: "index", ed, index: "about" }) }));
 ---
 <!doctype html>
@@ -32,7 +44,7 @@ const editions = CHOOSER_ORDER.map((ed) => ({ ed, dir: dirOf(ed), t: useT(ed), h
     <title>{en("site.name")}</title>
     <meta name="description" content={en("site.description")} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <Seo path="/" title={en("site.name")} description={en("site.description")} siteName={en("site.name")} />
+    <Seo path="/" title={en("site.name")} description={en("site.description")} siteName={en("site.name")} jsonLd={jsonLd} />
   </head>
   <body>
     <main id="main">

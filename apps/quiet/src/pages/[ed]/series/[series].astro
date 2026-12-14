@@ -24,6 +24,8 @@ import { useCatalogT } from "../../../components/catalog/strings.ts";
 import { runAttrs } from "../../../lib/bidi.ts";
 import { langAttrs, langAttrsIn } from "../../../lib/content.ts";
 import { EDS, type Ed } from "../../../lib/edition.ts";
+import { seriesJsonLd } from "../../../components/seo/jsonld.ts";
+import { currentSiteEnv } from "../../../components/seo/site-env.ts";
 import { useT } from "../../../i18n/index.ts";
 
 export const getStaticPaths = (() => {
@@ -51,10 +53,22 @@ const jump: JumpItem[] = (model.groups ?? []).map((g) => ({
 }));
 const caption = (label: string) => c("table.caption", { name: label });
 const titleAttrs = langAttrsIn(model.title, ed);
+// Structured data from what the page shows: the title and the introduction's overview.
+const jsonLd = [
+  seriesJsonLd({
+    ed,
+    id: seriesId,
+    origin: currentSiteEnv().hosts.quiet,
+    name: model.title.text,
+    description: model.intro?.overview?.text ?? null,
+    lang,
+  }),
+];
 ---
 <Base
   ed={ed}
   title={model.title.text}
+  jsonLd={jsonLd}
   crumbs={[
     { label: t("nav.contents"), href: contentsHref(ed) },
     { label: model.title.text, ...titleAttrs },

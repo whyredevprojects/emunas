@@ -384,6 +384,13 @@ describe("built output", () => {
       const text = readFileSync(f, "utf8");
       for (const m of text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
         if (/\bsrc=/.test(m[1]!)) continue;
+        // A JSON-LD data block (components/seo/jsonld.ts) is never executed, so script-src does
+        // not apply; it must still be inert data: parseable JSON with no `<` in it.
+        if (m[1] === ' type="application/ld+json"') {
+          if (m[2]!.includes("<")) bad.push(`${f.slice(outDir.length)}: JSON-LD with a raw <`);
+          else JSON.parse(m[2]!);
+          continue;
+        }
         const hash = `sha256-${createHash("sha256").update(m[2]!, "utf8").digest("base64")}`;
         if (!allowed.has(hash)) bad.push(`${f.slice(outDir.length)}: <script${m[1]}> (${hash} not in the CSP)`);
       }

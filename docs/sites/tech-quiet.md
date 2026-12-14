@@ -204,6 +204,8 @@ components/shiur/PrevNext.astro  ← previous · series or section · next → (
 components/TimeLink.astro        the one way to render a time (a11y label, bdi, href fallback)
 components/HebrewYear.astro      תשמ"ג (1982–83)
 components/Coverage.astro        "Compiled from N of 997" line for AI indexes
+components/seo/Seo.astro        head tags: canonical, hreflang, Open Graph, robots, JSON-LD
+components/seo/jsonld.ts         schema.org JSON-LD builders (pure; see the rule below)
 lib/bidi.ts                      script detection → dir/lang for mixed runs
 pages/index.astro, pages/[ed]/…  routes in §2
 scripts/player.ts, scripts/search.ts
@@ -214,6 +216,7 @@ Rules:
 - **Mixed direction.** Each catalog title is a `<bdi>` with `lang` from `lib/bidi.ts` (Hebrew letters dominate → `lang="he"` or `yi` by shiur language; Latin → `en`). Times, daf and pasuk numbers sit in `<bdi dir="ltr">`.
 - **A place in a shiur** is linked as `/{ed}/shiur/{id}/#t=<global seconds>`; the player seeks there on load. The shiur page has no section anchors.
 - **Pending page.** Only `CatalogHeader`, `Listen`, `PrevNext` and one sentence. No skeletons.
+- **Structured data (JSON-LD).** `components/seo/jsonld.ts` builds one `<script type="application/ld+json">` per node, emitted by `Seo.astro` through `Base.astro`'s `jsonLd` prop: a `PodcastEpisode` (every playable recording as an `associatedMedia` `AudioObject`, `partOfSeries` for a shiur in a series, author a `Person` "Rabbi Moshe Wolfson" with `Harav Moshe Wolfson zt"l` and the Hebrew title as alternate names) and a `BreadcrumbList` on shiur pages, a `PodcastSeries` on series pages, a `WebSite` with the site name on the root chooser `/` (the only page Google reads a site name from), and a `WebSite` with a `SearchAction` (`/{ed}/search/?q=`) on each edition home (schema.org only: Google retired the sitelinks search box in 2024). None on noindex pages or with placeholder hosts, as for the canonical. Fields come from the public contract and the text the page itself shows; no `datePublished` (only a Hebrew year is known). The payload escapes `<`, so it cannot close the element; a JSON data block is not executed, so the CSP needs no hash for it, and the "no inline script" tests check that each such block is inert JSON.
 - **No-recording rows** (the 3 "not on disk" + 8 "not in bucket" guide rows) appear greyed in section tables with "no recording" and get no page (decision 3). Purim seudos are not listed.
 
 ---

@@ -17,6 +17,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { brotliCompressSync } from "node:zlib";
 import { CONTENT_FALLBACK, UI_DIR, pickText } from "@emunas/i18n";
 import { createLinks, homePrivacyUrl } from "@emunas/links";
 import { describe, expect, inject, it } from "vitest";
@@ -138,6 +139,98 @@ describe("head tags on every page", () => {
       expect(og.get("og:description")).toBe(pickText(shiur.notes.summary.oneLiner, ed).text);
       expect(og.get("og:type")).toBe("article");
     }
+  });
+});
+
+// ------------------------------------------------------------------ structured data
+
+describe("structured data (JSON-LD)", () => {
+  /** The JSON-LD nodes of a page, typed loosely for the fields read here. */
+  interface Node {
+    readonly "@type": string;
+    readonly [k: string]: unknown;
+  }
+  const jsonLd = (path: string): Node[] =>
+    [...head(html(path)).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => {
+      expect(m[1]).not.toMatch(/</);
+      return JSON.parse(m[1]!) as Node;
+    });
+
+  it("names the site on the root chooser, the subdomain's home", () => {
+    const nodes = jsonLd("/");
+    expect(nodes.map((n) => n["@type"])).toEqual(["WebSite"]);
+    expect(nodes[0]).toMatchObject({ url: `${QUIET}/`, name: expect.any(String), inLanguage: expect.arrayContaining([...EDS]) });
+    expect(nodes[0]).not.toHaveProperty("potentialAction");
+  });
+
+  it("marks each edition home as a WebSite whose SearchAction opens the edition's search page", () => {
+    for (const ed of EDS) {
+      const nodes = jsonLd(`/${ed}/`);
+      expect(nodes.map((n) => n["@type"])).toEqual(["WebSite"]);
+      expect(nodes[0]).toMatchObject({
+        url: `${QUIET}/${ed}/`,
+        potentialAction: { "@type": "SearchAction", target: { urlTemplate: `${QUIET}/${ed}/search/?q={search_term_string}` } },
+      });
+      expect(pages().has(`/${ed}/search/`)).toBe(true);
+    }
+  });
+
+  it("marks a shiur page as a PodcastEpisode in its series, with a BreadcrumbList", () => {
+    const index = JSON.parse(readFileSync(join(corpus, "index.json"), "utf8")) as {
+      shiurim: { id: string; lang: string; status: string; series: { id: string } | null; catalog: { titleOriginal: string } }[];
+    };
+    const inSeries = index.shiurim.find((s) => s.series !== null && s.status === "full")!;
+    const shiur = JSON.parse(readFileSync(join(corpus, "shiurim", `${inSeries.id}.json`), "utf8")) as {
+      recordings: { audioUrl: string | null }[];
+      notes: { summary: { oneLiner: { en: string; yi: string; he?: string } } };
+    };
+    for (const ed of EDS) {
+      const [episode, trail, ...rest] = jsonLd(`/${ed}/shiur/${inSeries.id}/`);
+      expect(rest).toEqual([]);
+      expect(episode).toMatchObject({
+        "@type": "PodcastEpisode",
+        url: `${QUIET}/${ed}/shiur/${inSeries.id}/`,
+        name: inSeries.catalog.titleOriginal,
+        inLanguage: inSeries.lang,
+        author: { "@type": "Person", name: "Rabbi Moshe Wolfson" },
+        partOfSeries: { "@type": "PodcastSeries", url: `${QUIET}/${ed}/series/${inSeries.series!.id}/` },
+      });
+      expect(episode!["duration"]).toMatch(/^PT(?:\d+H)?(?:\d+M)?(?:\d+S)?$/);
+      // the one-liner as the page shows it, and every playable recording
+      expect(episode!["description"]).toBe(pickText(shiur.notes.summary.oneLiner, ed).text);
+      const media = episode!["associatedMedia"] as { "@type": string; contentUrl: string }[];
+      expect(media.map((m) => m.contentUrl)).toEqual(shiur.recordings.map((r) => r.audioUrl).filter((u) => u !== null));
+      for (const m of media) expect(m.contentUrl).toMatch(new RegExp(`^${MEDIA}/`));
+      expect(pages().has(`/${ed}/series/${inSeries.series!.id}/`)).toBe(true);
+      expect(trail!["@type"]).toBe("BreadcrumbList");
+      // the same steps as the visible breadcrumb
+      const crumbs = /<nav class="breadcrumb"[\s\S]*?<\/nav>/.exec(html(`/${ed}/shiur/${inSeries.id}/`))![0];
+      const visible = [...crumbs.matchAll(/<bdi[^>]*>([^<]*)<\/bdi>/g)].map((x) => x[1]!.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+      expect((trail!["itemListElement"] as { name: string }[]).map((x) => x.name)).toEqual(visible);
+      for (const item of trail!["itemListElement"] as { item: string }[]) {
+        const path = item.item.slice(QUIET.length);
+        expect(item.item.startsWith(QUIET) && pages().has(path), item.item).toBe(true);
+      }
+    }
+  });
+
+  it("keeps every shiur page within the size budget with its JSON-LD (≤ 120 KB raw, ≤ 30 KB brotli)", () => {
+    const shiurPages = [...pages()].filter(([p]) => /^\/(?:en|yi|he)\/shiur\//.test(p));
+    expect(shiurPages.length).toBeGreaterThan(2000);
+    // Brotli over every page takes too long; the 20 largest raw pages stand for the rest.
+    const biggest = shiurPages.map(([, f]) => ({ f, size: statSync(f).size })).sort((x, y) => y.size - x.size).slice(0, 20);
+    expect(biggest[0]!.size).toBeLessThanOrEqual(120 * 1024);
+    let largest = 0;
+    for (const { f } of biggest) largest = Math.max(largest, brotliCompressSync(readFileSync(f)).length);
+    expect(largest).toBeLessThanOrEqual(30 * 1024);
+  });
+
+  it("marks a series page as a PodcastSeries", () => {
+    const series = [...pages().keys()].find((p) => p.startsWith("/en/series/"))!;
+    const nodes = jsonLd(series);
+    expect(nodes.map((n) => n["@type"])).toEqual(["PodcastSeries"]);
+    expect(nodes[0]).toMatchObject({ url: QUIET + series, name: expect.any(String) });
+    expect(["en", "yi"]).toContain(nodes[0]!["inLanguage"]);
   });
 });
 
