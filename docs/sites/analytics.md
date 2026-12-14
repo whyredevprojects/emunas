@@ -66,7 +66,7 @@ makes a build without stats. All the other e2e, cross-site and Lighthouse jobs b
 | What | Where | Why |
 |---|---|---|
 | A pageview: site, host, path (pathname only, language prefix kept), referrer host, country (`cf.country`), browser family and major version, device type, UTM tags | `metricsDataset` (Counterscale) | which pages are read, in which language, from where |
-| Counterscale's "new visitor" and bounce flags, from its cookieless `/cache` hit counter | `metricsDataset` | daily visitors per site (§3) |
+| Counterscale's "new visitor" and bounce flags, from its cookieless `/cache` hit counter | `metricsDataset` | daily visitors per site (§3). Bounce is not a KPI here: see §11 |
 | A `visit` event per counted pageview: first visit of the UTC day / ISO week / UTC month (`d`/`w`/`m`) and the time since the last visit (`since`) | `emunas_events` | weekly and monthly uniques and the share of returning readers (§3) |
 | Listening: `play_start`, `listen_milestone` (25/50/75/90% of the duration *actually listened*), `listen` (seconds, in 10 s steps), `listen_end`, `audio_version` | `emunas_events` | which shiurim are heard, and how far |
 | `download` (audio), `file_download` (home's PDFs, written by the home Worker itself) | `emunas_events` | what is taken away |
@@ -207,7 +207,7 @@ at volume.
 ## 6. D1 rollup
 
 Database `emunas-analytics` (staging `emunas-analytics-staging`), binding `DB`, schema in
-`workers/analytics/migrations/0001_init.sql`, statements in `workers/analytics/src/sql.ts`.
+`workers/analytics/migrations/` (`0001_init.sql`, `0002_engagement.sql`), statements in `workers/analytics/src/sql.ts`.
 deploy.yml applies the migrations (`d1 migrations apply DB --remote`) before the Worker deploys.
 ci.yml applies them to a local database.
 
@@ -219,16 +219,30 @@ ci.yml applies them to a local database.
 | `daily_total` | `day` | `vh_visitors`: distinct `vh` across all sites |
 | `daily_since` | `day, site, since` | `visits` |
 | `daily_events` | `day, site, name` | `events` |
+| `daily_engagement` | `day, site` | `play_visitors` (distinct `vh` with a `play_start`), `listen_seconds` (sum of `listen` seconds, all rows), `onward_library`, `onward_analyze`, `onward_visitors` (distinct `vh` with an `outbound` to the Library host, the Analyze host, either) |
+| `daily_milestones` | `day, site, pct` | `visitors`: distinct `vh` with a `listen_milestone` of `pct` (25, 50, 75, 90) |
+| `daily_landing` | `day, site, path` | `landings`, `played`, `onward`: first visits of the day (`visit` d=1) by path, and how many of those visitors played or went on (§11). The top 50 paths per site and day; the rest are summed into the path `(other)` |
 
 **Cron** `17 3 * * *` (UTC, both environments), `src/rollup.ts`:
 
 - It rolls yesterday, plus any day of the 7 before today that `rollup_days` lacks (backfill after
   an outage).
-- Each day is idempotent: its rows are deleted and rewritten in one D1 batch.
+- Each day is idempotent: its rows are deleted and rewritten in one D1 batch. The inserts are
+  multi-row (`INSERT … VALUES (…), (…)`), each within D1's 100 bound parameters per statement, so a
+  day is about 26 statements and a full 7-day backfill stays far below D1's 1,000 queries per
+  Worker invocation (Workers Paid; the free plan's 50 would not fit a backfill). A test checks a
+  busy 7-day backfill.
 - It reads the AE SQL API with the Worker secrets `CF_ACCOUNT_ID` and `CF_BEARER_TOKEN`. Without
   them it logs and skips the rollup, but still deletes old salts.
+- The engagement tables (§11) are joined from per-visitor AE rows (one per `vh`) in the Worker's
+  memory, and only counts are written. No `vh` reaches D1. These queries return one row per visitor (and
+  per path or host) for the day, so their size grows with daily visitors. The AE SQL API documents
+  no default or maximum row count (only `LIMIT n` or `LIMIT ALL`), so each of them carries an
+  explicit `LIMIT 100000` (`AE_VISITOR_ROW_LIMIT`). A result that reaches it may be truncated: the
+  day then fails (logged, listed in `failed`) and keeps its previous rows rather than partial counts.
 - Last, it deletes salts older than yesterday, whatever happened before.
-- There is no top-paths or top-searches table.
+- There is no top-searches table. The only per-path table is `daily_landing` (landing pages, top
+  50 per site and day).
 
 The staging cron runs too and writes `emunas-analytics-staging`. Its dashboard has no route: use
 `wrangler dev --remote --env staging` or SQL. Counterscale's own dashboard always reads
@@ -359,7 +373,8 @@ npx tsx scripts/analytics-report.ts --json search               # rows as JSON
 - **Reports:** `pageviews`, `uniques` (daily, ISO-weekly and monthly tables from the flags),
   `since`, `cross-site`, `events`, `top-shiurim`, `completion`, `downloads`, `search`, `languages`.
   The D1 source has `pageviews`, `uniques`, `since`, `cross-site` and `events`. The rollup has no
-  per-id or per-path rows.
+  per-id rows. The engagement tables (§11) are read with `wrangler d1 execute`; the script does
+  not report them.
 - **Analytics Engine** (`--source ae`, the default): the account id comes from `CF_ACCOUNT_ID`, else
   `CLOUDFLARE_ACCOUNT_ID`. The token comes from `CF_ANALYTICS_TOKEN`, else `CF_BEARER_TOKEN`, else
   `CLOUDFLARE_API_TOKEN`, and it needs **Account Analytics: Read**. The script reads the
@@ -443,3 +458,129 @@ already has.
 - [ ] The footer of each site has the Privacy link, and `/privacy/` on home turns the opt-out on
       and off.
 - [ ] After a day: `npx tsx scripts/analytics-report.ts --days 1` returns rows for all three sites.
+
+## 11. Engagement: what to watch instead of bounce
+
+### Why bounce misleads here
+
+Counterscale's bounce flag (`metricsDataset` double3) means one pageview on a site id in the
+UTC day. On these sites that is not "the visitor left":
+
+- **Home is a doorway.** Its job is to send readers on to Library or Analyze. Those are other
+  hosts and other site ids, so a home visitor who clicks straight into Library has one home
+  pageview: a home bounce. The better home gets at its job, the higher its bounce rate.
+- **A shiur page is the destination.** A Library visitor who lands on a shiur page from a shared
+  link, presses play and listens for an hour has one pageview: a bounce. Listening happens in the
+  audio player, not in pageviews.
+- Home's PDF downloads are served by the home Worker. They are not pageviews either.
+
+So bounce is high when the sites work, and it says nothing about listening. Watch the KPIs below
+instead. They all answer "did the visitor listen, or go on?". Keep bounce out of reports.
+
+### The KPIs
+
+The denominator is always `daily_site.vh_visitors`, the distinct daily visitor hashes of the
+site and day (§3), so numerator and denominator are counted the same way. Everything is per site
+and UTC day. Over a longer range, sum the daily numerators and the daily denominators
+(visitor-days), never average the daily percentages.
+
+| KPI | Sites | Definition | Table |
+|---|---|---|---|
+| **Onward rate** | home (any site) | visitors with an `outbound` to the Library or Analyze host ÷ visitors. Also per target (`onward_library`, `onward_analyze`); a visitor who went to both counts once in `onward_visitors` | `daily_engagement` |
+| **PDF downloads per 100 visitors** | home | `file_download` events × 100 ÷ visitors. A rate, not a share: these rows have no `vh` (§3), so one visitor's three downloads count three, and it can pass 100 | `daily_events`, `daily_site` |
+| **Play rate** | any site with `play_start` | visitors with a `play_start` ÷ visitors | `daily_engagement` |
+| **Reached 25% / 50%** | same | visitors with a `listen_milestone` of 25 (50) ÷ visitors. Milestones measure seconds actually listened ÷ duration, so skipping ahead reaches none. 75 and 90 are there too | `daily_milestones` |
+| **Minutes listened per visitor** | same | `listen_seconds` ÷ 60 ÷ visitors. Per listener: ÷ `play_visitors` instead | `daily_engagement` |
+| **Play rate by landing path** | any site | `landings` counts first visits of the day (`visit` rows with d=1, weighted) on this path: per browser, not strictly per visitor (one `vh` can have several, §11 caveats). Of those landings, the share whose `vh` played on that site that day (`played`) and the share whose `vh` went on to Library or Analyze (`onward`) | `daily_landing` |
+
+The queries treat sites generically: a site that does not send an event simply has 0 there.
+
+Caveats (read with §3):
+
+- **Shared IPs merge visitors.** Everyone behind one filter, proxy or office IP with the same
+  browser is one `vh`. If any of them played, that one "visitor" played. On filtered connections
+  this pushes the rates up and the visitor counts down. Mobile IP changes split one person in two
+  and push the rates down a little.
+- **Same site, same day.** Onward counts the click on home (or Library); whether Library then
+  loaded is Library's own visitors. A play the next UTC day is not joined.
+- **Landing.** A landing is a first visit of the day on *that* site, in that browser
+  (`localStorage`). A `vh` that merges several browsers can have several landing paths, and each
+  of them is counted as played when that `vh` played. Only the top 50 paths per site and day are
+  kept; `(other)` holds the rest of that day. A path that is top on some days and not on others
+  has part of its landings in `(other)`, so read low-traffic paths with care.
+- **Sampling.** At volume Analytics Engine samples rows. Visitors are distinct hashes over the
+  sampled rows (unweighted) and undercount; listened seconds and landings are weighted by
+  `_sample_interval` and do not. So under sampling **minutes per visitor and per listener are
+  biased upward** (weighted numerator, unweighted denominator), while the visitor shares (play
+  rate, milestones, onward) compare two unweighted distinct counts and stay roughly comparable.
+- **Visitors with no JavaScript send no events**, so they are in none of these numbers, numerator
+  or denominator.
+
+### Queries
+
+Run them on the rollup (all days) with wrangler. Replace the dates; for staging use `--env
+staging`:
+
+```sh
+npx --yes wrangler@4.156.0 d1 execute DB --remote --config workers/analytics/wrangler.jsonc --env= --command "<sql>"
+```
+
+```sql
+-- Home: onward rate (to Library, to Analyze, to either) and PDF downloads per 100 visitors, per day
+SELECT s.day, s.vh_visitors AS visitors,
+       e.onward_library, e.onward_analyze, e.onward_visitors,
+       ROUND(100.0 * e.onward_visitors / NULLIF(s.vh_visitors, 0), 1) AS onward_pct,
+       COALESCE(f.events, 0) AS pdf_downloads,
+       ROUND(100.0 * COALESCE(f.events, 0) / NULLIF(s.vh_visitors, 0), 1) AS pdf_per_100
+FROM daily_site s
+JOIN daily_engagement e ON e.day = s.day AND e.site = s.site
+LEFT JOIN daily_events f ON f.day = s.day AND f.site = s.site AND f.name = 'file_download'
+WHERE s.site = 'home' AND s.day >= '2026-12-01' AND s.day < '2026-12-08'
+ORDER BY s.day;
+
+-- Listening per site and day: play rate, reached 25% and 50%, minutes per visitor and per listener
+SELECT s.day, s.site, s.vh_visitors AS visitors,
+       ROUND(100.0 * e.play_visitors / NULLIF(s.vh_visitors, 0), 1) AS play_pct,
+       ROUND(100.0 * COALESCE(m25.visitors, 0) / NULLIF(s.vh_visitors, 0), 1) AS reached_25_pct,
+       ROUND(100.0 * COALESCE(m50.visitors, 0) / NULLIF(s.vh_visitors, 0), 1) AS reached_50_pct,
+       ROUND(e.listen_seconds / 60.0 / NULLIF(s.vh_visitors, 0), 1) AS minutes_per_visitor,
+       ROUND(e.listen_seconds / 60.0 / NULLIF(e.play_visitors, 0), 1) AS minutes_per_listener
+FROM daily_site s
+JOIN daily_engagement e ON e.day = s.day AND e.site = s.site
+LEFT JOIN daily_milestones m25 ON m25.day = s.day AND m25.site = s.site AND m25.pct = 25
+LEFT JOIN daily_milestones m50 ON m50.day = s.day AND m50.site = s.site AND m50.pct = 50
+WHERE s.day >= '2026-12-01' AND s.day < '2026-12-08'
+ORDER BY s.day, s.site;
+
+-- The same per month (sums of visitor-days, not averages of daily percentages)
+SELECT substr(s.day, 1, 7) AS month, s.site, SUM(s.vh_visitors) AS visitor_days,
+       ROUND(100.0 * SUM(e.play_visitors) / NULLIF(SUM(s.vh_visitors), 0), 1) AS play_pct,
+       ROUND(100.0 * SUM(COALESCE(m25.visitors, 0)) / NULLIF(SUM(s.vh_visitors), 0), 1) AS reached_25_pct,
+       ROUND(100.0 * SUM(COALESCE(m50.visitors, 0)) / NULLIF(SUM(s.vh_visitors), 0), 1) AS reached_50_pct,
+       ROUND(SUM(e.listen_seconds) / 60.0 / NULLIF(SUM(s.vh_visitors), 0), 1) AS minutes_per_visitor,
+       ROUND(100.0 * SUM(e.onward_visitors) / NULLIF(SUM(s.vh_visitors), 0), 1) AS onward_pct
+FROM daily_site s
+JOIN daily_engagement e ON e.day = s.day AND e.site = s.site
+LEFT JOIN daily_milestones m25 ON m25.day = s.day AND m25.site = s.site AND m25.pct = 25
+LEFT JOIN daily_milestones m50 ON m50.day = s.day AND m50.site = s.site AND m50.pct = 50
+GROUP BY month, s.site ORDER BY month, s.site;
+
+-- Play rate and onward rate by landing path: the top 20 paths of each site
+-- (paths with at least 20 landings in the range)
+SELECT site, path, landings, play_pct, onward_pct FROM (
+  SELECT site, path, SUM(landings) AS landings,
+         ROUND(100.0 * SUM(played) / SUM(landings), 1) AS play_pct,
+         ROUND(100.0 * SUM(onward) / SUM(landings), 1) AS onward_pct,
+         ROW_NUMBER() OVER (PARTITION BY site ORDER BY SUM(landings) DESC, path) AS n
+  FROM daily_landing
+  WHERE day >= '2026-12-01' AND day < '2026-12-08'
+  GROUP BY site, path HAVING SUM(landings) >= 20
+)
+WHERE n <= 20 ORDER BY site, landings DESC;
+```
+
+The last 3 months can also be read straight from Analytics Engine (§7), for example the home
+onward visitors of a range with `count(DISTINCT blob13)` over `blob1 = 'outbound'` rows. The
+rollup is the reference, because it classifies the Library and Analyze hosts (the production
+`library.` and `analyze.` hosts of `EMUNAS_DOMAIN`, and the `emunas-quiet` and `emunas-live`
+workers.dev hosts, staging included) and joins each visitor's landing path to their plays.
