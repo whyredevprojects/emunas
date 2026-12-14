@@ -56,6 +56,7 @@ export function makeEnv(overrides: Partial<Env> = {}): TestEnv {
     EMUNAS_DOMAIN: "emunas.com",
     COLLECT_HOST: "off",
     VERSION: "3.4.1",
+    WORKER_NAME: "emunas-analytics",
     ...overrides,
   } as TestEnv;
 }

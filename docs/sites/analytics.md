@@ -34,6 +34,8 @@ browser ──/_e/collect, /_e/cache, /_e/event (same origin)──▶ site Work
   the analytics Worker's `COLLECT_HOST` var, but it is off. Turning it on is a deliberate change of the
   same-origin rule, and the CSP renderer then adds that origin to `connect-src`.
 - **The dashboard** is Counterscale's, on `stats.<domain>`, behind a Cloudflare Access application.
+  Its Admin link (`/admin-redirect`) is answered by the wrapper, which sends it to this Worker's
+  page in the Cloudflare dashboard (`WORKER_NAME`); Counterscale's own names a Worker "counterscale".
   The wrapper also verifies the Access JWT, and it refuses every request while `ACCESS_TEAM_DOMAIN`
   or `ACCESS_AUD` is empty. Counterscale's password login is off (`CF_AUTH_ENABLED="false"`). The
   collector, cache and tracker paths return 404 on that host.

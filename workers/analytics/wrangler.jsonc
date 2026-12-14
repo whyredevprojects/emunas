@@ -58,7 +58,9 @@
     "AE_EVENTS_DATASET": "emunas_events",
     "EMUNAS_DOMAIN": "emunas.com",
     "COLLECT_HOST": "off",
-    "VERSION": "3.4.1"
+    "VERSION": "3.4.1",
+    // This Worker's own name, for the dashboard's Admin link (Counterscale's hardcodes "counterscale").
+    "WORKER_NAME": "emunas-analytics"
   },
   "env": {
     // Staging has no routes: its sites reach it through the service binding.
@@ -90,7 +92,8 @@
         "AE_EVENTS_DATASET": "emunas_events_staging",
         "EMUNAS_DOMAIN": "emunas.com",
         "COLLECT_HOST": "off",
-        "VERSION": "3.4.1"
+        "VERSION": "3.4.1",
+        "WORKER_NAME": "emunas-analytics-staging"
       }
     }
   }

@@ -77,6 +77,18 @@ describe("public host: stats.<domain>", () => {
     expect(deps.seen).toEqual([]);
   });
 
+  it("Admin link: this Worker's page in the Cloudflare dashboard, after Access", async () => {
+    const deps = fakeCounterscale();
+    const token = await goodToken();
+    const withId = await publicFetch(stats("/admin-redirect", { "cf-access-jwt-assertion": token }), makeEnv({ CF_ACCOUNT_ID: "acc123" }), ctx, deps);
+    expect(withId.status).toBe(302);
+    expect(withId.headers.get("location")).toBe("https://dash.cloudflare.com/acc123/workers/services/view/emunas-analytics/production");
+    const staging = await publicFetch(stats("/admin-redirect", { "cf-access-jwt-assertion": token }), makeEnv({ WORKER_NAME: "emunas-analytics-staging" }), ctx, deps);
+    expect(staging.headers.get("location")).toBe("https://dash.cloudflare.com/?to=/:account/workers/services/view/emunas-analytics-staging/production");
+    expect((await publicFetch(stats("/admin-redirect"), makeEnv(), ctx, deps)).status).toBe(401);
+    expect(deps.seen).toEqual([]);
+  });
+
   it("401 without an Access token, 403 with a bad one", async () => {
     const e = makeEnv();
     const deps = fakeCounterscale();
