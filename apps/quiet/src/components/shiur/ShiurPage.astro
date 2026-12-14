@@ -36,6 +36,8 @@ import { useT } from "../../i18n/index.ts";
 import PrevNext from "./PrevNext.astro";
 import TopicLine from "./TopicLine.astro";
 import { useShiurT } from "./strings.ts";
+import { breadcrumbJsonLd, shiurJsonLd } from "../seo/jsonld.ts";
+import { currentSiteEnv } from "../seo/site-env.ts";
 import Transcript from "../transcript/Transcript.astro";
 import type { TranscriptView } from "../transcript/published.ts";
 import { topicLine, type ShiurLayer } from "./refs.ts";
@@ -80,8 +82,15 @@ const oneLiner = shownText(notes?.summary.oneLiner, ed);
 const abstract = shownText(notes?.summary.abstract, ed);
 const description = oneLiner?.text;
 const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true });
+// Structured data from what this page shows (components/seo/jsonld.ts).
+const origin = currentSiteEnv().hosts.quiet;
+const jsonLd = [
+  // The series name as the previous/next line shows it (none when the page does not name it).
+  shiurJsonLd({ ed, shiur, origin, description: description ?? null, seriesName: prevNext?.of === "series" && prevNext.label ? prevNext.label : null }),
+  breadcrumbJsonLd(crumbs, origin, origin + path),
+];
 ---
-<Base ed={ed} title={c.titleOriginal} path={path} crumbs={crumbs} {...(description ? { description } : {})}>
+<Base ed={ed} title={c.titleOriginal} path={path} crumbs={crumbs} jsonLd={jsonLd} {...(description ? { description } : {})}>
   <article
     class="shiur"
     data-shiur={shiur.id}

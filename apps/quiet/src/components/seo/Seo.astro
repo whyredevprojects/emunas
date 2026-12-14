@@ -4,17 +4,24 @@
  * hreflang yi/en + x-default, Open Graph. Rendered by layouts/Base.astro on every edition page
  * and by the root chooser. Hosts come from the build environment (./site-env.ts); with dev
  * placeholders the page is `noindex` and carries no canonical.
+ *
+ * `jsonLd`: the page's structured data (./jsonld.ts), one `<script type="application/ld+json">`
+ * each. A JSON data block is never executed, so the CSP's script-src does not apply to it; the
+ * serializer escapes `<` so the payload cannot close the element.
  */
 import { headTags, type HeadInput } from "./head.ts";
+import { serializeJsonLd, type JsonLd } from "./jsonld.ts";
 import { currentSiteEnv } from "./site-env.ts";
 
-type Props = HeadInput;
+type Props = HeadInput & { readonly jsonLd?: readonly JsonLd[] };
 
 const env = currentSiteEnv();
 const tags = headTags(Astro.props, env.hosts, { placeholder: env.placeholder.hosts });
+const jsonLd = Astro.props.jsonLd ?? [];
 ---
 {tags.robots && <meta name="robots" content={tags.robots} />}
 {tags.canonical && <link rel="canonical" href={tags.canonical} />}
 {tags.alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
 {tags.og.map((m) => <meta property={m.property} content={m.content} />)}
 {tags.meta.map((m) => <meta name={m.name} content={m.content} />)}
+{jsonLd.map((node) => <script type="application/ld+json" is:inline set:html={serializeJsonLd(node)} />)}

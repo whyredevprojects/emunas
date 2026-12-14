@@ -141,6 +141,68 @@ describe("head tags on every page", () => {
   });
 });
 
+// ------------------------------------------------------------------ structured data
+
+describe("structured data (JSON-LD)", () => {
+  /** The JSON-LD nodes of a page, typed loosely for the fields read here. */
+  interface Node {
+    readonly "@type": string;
+    readonly [k: string]: unknown;
+  }
+  const jsonLd = (path: string): Node[] =>
+    [...head(html(path)).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => {
+      expect(m[1]).not.toMatch(/</);
+      return JSON.parse(m[1]!) as Node;
+    });
+
+  it("marks each edition home as a WebSite whose SearchAction opens the edition's search page", () => {
+    for (const ed of EDS) {
+      const nodes = jsonLd(`/${ed}/`);
+      expect(nodes.map((n) => n["@type"])).toEqual(["WebSite"]);
+      expect(nodes[0]).toMatchObject({
+        url: `${QUIET}/${ed}/`,
+        potentialAction: { "@type": "SearchAction", target: { urlTemplate: `${QUIET}/${ed}/search/?q={search_term_string}` } },
+      });
+      expect(pages().has(`/${ed}/search/`)).toBe(true);
+    }
+  });
+
+  it("marks a shiur page as a PodcastEpisode in its series, with a BreadcrumbList", () => {
+    const index = JSON.parse(readFileSync(join(corpus, "index.json"), "utf8")) as {
+      shiurim: { id: string; lang: string; series: { id: string } | null; catalog: { titleOriginal: string } }[];
+    };
+    const inSeries = index.shiurim.find((s) => s.series !== null)!;
+    for (const ed of EDS) {
+      const [episode, trail, ...rest] = jsonLd(`/${ed}/shiur/${inSeries.id}/`);
+      expect(rest).toEqual([]);
+      expect(episode).toMatchObject({
+        "@type": "PodcastEpisode",
+        url: `${QUIET}/${ed}/shiur/${inSeries.id}/`,
+        name: inSeries.catalog.titleOriginal,
+        inLanguage: inSeries.lang,
+        author: { "@type": "Person", name: "Rabbi Moshe Wolfson" },
+        partOfSeries: { "@type": "PodcastSeries", url: `${QUIET}/${ed}/series/${inSeries.series!.id}/` },
+      });
+      expect(episode!["duration"]).toMatch(/^PT(?:\d+H)?(?:\d+M)?(?:\d+S)?$/);
+      expect((episode!["associatedMedia"] as { contentUrl: string }).contentUrl).toMatch(new RegExp(`^${MEDIA}/`));
+      expect(pages().has(`/${ed}/series/${inSeries.series!.id}/`)).toBe(true);
+      expect(trail!["@type"]).toBe("BreadcrumbList");
+      for (const item of trail!["itemListElement"] as { item: string }[]) {
+        const path = item.item.slice(QUIET.length);
+        expect(item.item.startsWith(QUIET) && pages().has(path), item.item).toBe(true);
+      }
+    }
+  });
+
+  it("marks a series page as a PodcastSeries", () => {
+    const series = [...pages().keys()].find((p) => p.startsWith("/en/series/"))!;
+    const nodes = jsonLd(series);
+    expect(nodes.map((n) => n["@type"])).toEqual(["PodcastSeries"]);
+    expect(nodes[0]).toMatchObject({ url: QUIET + series, name: expect.any(String) });
+    expect(["en", "yi"]).toContain(nodes[0]!["inLanguage"]);
+  });
+});
+
 // ------------------------------------------------------------------ sitemaps, robots
 
 describe("sitemaps and robots.txt", () => {
