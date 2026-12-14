@@ -5,13 +5,15 @@
  *
  * Resume: while a shiur plays, its global position is kept in this browser's localStorage
  * (`RESUME_KEY`, one small map of shiur id → seconds, the newest {@link RESUME_MAX} shiurim). On the
- * next visit to the page, when no `#t=` time was asked for, `p[data-resume]` shows "Continue from
- * 12:34"; its button seeks there and plays. A position in the first or last
+ * next visit to the page, when no `#t=` time was asked for, `p[data-resume]` (above the tracks)
+ * shows "Continue from 12:34" (with the part, "(part 2)", and the time within it, on a shiur of
+ * several parts); its button seeks there, plays, and moves focus to that part's player. A position in the first or last
  * {@link RESUME_MARGIN} seconds, or a shiur heard to the end, is not kept. Nothing is ever sent.
  *
  * Up next: when the last recording ends, `aside[data-up-next]` (the next shiur in the series or
- * section, the same neighbour as the previous/next line) is shown and its link focused, so the
- * listener is one keypress from the next shiur. No autoplay into another page.
+ * section, the same neighbour as the previous/next line; inside the player, so in view when it is
+ * docked) is shown and its link focused without scrolling, so the listener is one keypress from the
+ * next shiur. No autoplay into another page.
  */
 import { formatClock } from "@emunas/i18n";
 
@@ -49,6 +51,18 @@ export function withPosition(map: ResumeMap, id: string, g: number | null, total
   const keep = g !== null && g >= RESUME_MARGIN && (!(total > 0) || g <= total - RESUME_MARGIN);
   if (keep) rest.push([id, Math.floor(g)]);
   return Object.fromEntries(rest.slice(-RESUME_MAX));
+}
+
+/**
+ * Where a global position falls: the part's index, its 1-based number (null for a one-part shiur)
+ * and the time within that part, which is what the player then shows.
+ */
+export function resumeAt(offsets: readonly number[], g: number): { index: number; part: number | null; local: number } {
+  let index = 0;
+  offsets.forEach((o, i) => {
+    if (o <= g) index = i;
+  });
+  return { index, part: offsets.length > 1 ? index + 1 : null, local: g - (offsets[index] ?? 0) };
 }
 
 /** What this needs of the page's player (`initPlayer()`'s return value). */
@@ -89,14 +103,21 @@ export function initContinue(doc: Document, win: Window, player: ContinuePlayer)
   // Resume: offered only when the page was not opened at a time of its own.
   const resume = doc.querySelector<HTMLElement>("[data-resume]");
   const button = resume?.querySelector("button");
+  const text = resume?.querySelector<HTMLElement>("[data-resume-text]");
   const saved = read()[id];
-  const offer = resume && button && saved !== undefined && !/^#t=/.test(win.location.hash);
-  if (offer) {
-    button.textContent = (resume.dataset["label"] ?? "").replace("{time}", formatClock(saved));
+  if (resume && button && text && saved !== undefined && !/^#t=/.test(win.location.hash)) {
+    const at = resumeAt(audios.map((a) => Number(a.dataset["offset"]) || 0), saved);
+    const label = at.part === null ? resume.dataset["label"] : resume.dataset["labelPart"];
+    text.textContent = (label ?? "").replace("{time}", formatClock(at.local)).replace("{part}", String(at.part ?? ""));
     resume.hidden = false;
     button.addEventListener("click", () => {
-      resume.hidden = true;
       player.seekGlobal(saved, true);
+      // The button hides itself: keep keyboard and screen reader users in the player.
+      const playing = audios[at.index];
+      if (playing) {
+        playing.focus({ preventScroll: true });
+      }
+      resume.hidden = true;
     });
   }
 
@@ -123,6 +144,7 @@ export function initContinue(doc: Document, win: Window, player: ContinuePlayer)
     save(null);
     if (!upNext) return;
     upNext.hidden = false;
-    upNext.querySelector<HTMLAnchorElement>("a")?.focus({ preventScroll: false });
+    // The card sits inside the (docked) player, so it is in view; focusing must not scroll the page.
+    upNext.querySelector<HTMLAnchorElement>("a[rel=next]")?.focus({ preventScroll: true });
   });
 }

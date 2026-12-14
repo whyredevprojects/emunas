@@ -24,6 +24,7 @@ export const shiurEn = {
   "prevNext.noTitle": "Untitled",
 
   "resume.label": "Continue from {time}",
+  "resume.labelPart": "Continue from {time} (part {part})",
   "upNext.series": "Next in this series",
   "upNext.section": "Next in this section",
 
@@ -57,8 +58,9 @@ export const shiurYi: MessageTable<ShiurKey> = {
   "prevNext.noTitle": "אן א קעפל",
 
   "resume.label": "ווייטער הערן פון {time}",
-  "upNext.series": "דער קומענדיגער אין דער סדרה",
-  "upNext.section": "דער קומענדיגער אין דער אפטיילונג",
+  "resume.labelPart": "ווייטער הערן פון {time} (טייל {part})",
+  "upNext.series": "ווייטער אין דער סדרה",
+  "upNext.section": "ווייטער אין דער אפטיילונג",
 
   "live.open": "עפענען אין עיון",
   "report.link": "מעלדן א טעות אויף דעם בלאט",
@@ -87,7 +89,8 @@ export const shiurHe: MessageTable<ShiurKey> = {
   "prevNext.seriesFallback": "סדרה",
   "prevNext.noTitle": "ללא כותרת",
 
-  "resume.label": "להמשיך מ־{time}",
+  "resume.label": "המשך מ־{time}",
+  "resume.labelPart": "המשך מ־{time} (חלק {part})",
   "upNext.series": "הבא בסדרה",
   "upNext.section": "הבא במדור",
 

@@ -1,6 +1,6 @@
 /** Pure parts of the shiur page's resume store (scripts/continue.ts). */
 import { describe, expect, it } from "vitest";
-import { RESUME_MARGIN, RESUME_MAX, parseResume, withPosition } from "../src/scripts/continue.ts";
+import { RESUME_MARGIN, RESUME_MAX, parseResume, resumeAt, withPosition } from "../src/scripts/continue.ts";
 
 describe("parseResume", () => {
   it("reads a map of positive finite seconds and drops anything else", () => {
@@ -38,5 +38,16 @@ describe("withPosition", () => {
     expect(Object.keys(m)).toHaveLength(RESUME_MAX);
     expect(m["s0"]).toBeUndefined();
     expect(m["new"]).toBe(300);
+  });
+});
+
+describe("resumeAt", () => {
+  it("gives the time itself for a one-part shiur", () => {
+    expect(resumeAt([0], 754)).toEqual({ index: 0, part: null, local: 754 });
+  });
+
+  it("finds the part and the time within it", () => {
+    expect(resumeAt([0, 1855.5], 2400)).toEqual({ index: 1, part: 2, local: 544.5 });
+    expect(resumeAt([0, 1855.5], 100)).toEqual({ index: 0, part: 1, local: 100 });
   });
 });

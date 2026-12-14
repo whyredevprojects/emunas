@@ -1,12 +1,17 @@
 ---
 /**
  * Up next: the next shiur in the series or section (the same neighbour as the previous/next line,
- * `view.ts` `prevNext`), shown under the player once the last recording has ended
- * (`scripts/continue.ts`), with its link focused. Rendered `hidden`: without script the
- * previous/next line at the foot of the page is the way on.
+ * `view.ts` `prevNext`), shown inside the player once the last recording has ended
+ * (`scripts/continue.ts`), with its link focused. It sits in Listen's default slot, so it stays in
+ * view inside the docked player when the reader has scrolled down. Rendered `hidden`: without
+ * script the previous/next line at the foot of the page is the way on.
+ *
+ * The label names the series or section ("Next in this series · Tanya"). The title paragraph takes
+ * the title's own direction, and the arrow points the way that title reads.
  */
+import type { AudioLang } from "@emunas/i18n";
 import { runAttrs } from "../../lib/bidi.ts";
-import { dirOf, type Ed } from "../../lib/edition.ts";
+import type { Ed } from "../../lib/edition.ts";
 import { useShiurT } from "./strings.ts";
 import type { PrevNextView, RowRef } from "./view.ts";
 
@@ -14,14 +19,20 @@ interface Props {
   ed: Ed;
   view: PrevNextView;
   next: RowRef;
+  /** Spoken language of this shiur: a section name is catalog text in it. */
+  shiurLang: AudioLang;
 }
 
-const { ed, view, next } = Astro.props;
+const { ed, view, next, shiurLang } = Astro.props;
 const t = useShiurT(ed);
 const title = next.title || t("prevNext.noTitle");
-const forward = dirOf(ed) === "rtl" ? "←" : "→";
+const titleAttrs = runAttrs(title, next.lang, ed);
+const titleDir = titleAttrs.dir;
+const forward = titleDir === "rtl" ? "←" : "→";
+const name = view.label;
+const nameAttrs = view.labelAttrs ?? runAttrs(name, shiurLang, ed);
 ---
 <aside class="up-next" data-up-next hidden aria-labelledby="up-next-label" data-print="hide">
-  <p class="label" id="up-next-label">{t(view.of === "series" ? "upNext.series" : "upNext.section")}</p>
-  <p class="up-next-title"><a href={next.href} rel="next"><bdi {...runAttrs(title, next.lang, ed)}>{title}</bdi> <span aria-hidden="true">{forward}</span></a></p>
+  <p class="label" id="up-next-label">{t(view.of === "series" ? "upNext.series" : "upNext.section")}{name && <> · <a class="up-next-of" href={view.href}><bdi {...nameAttrs}>{name}</bdi></a></>}</p>
+  <p class="up-next-title" dir={titleDir}><a href={next.href} rel="next"><bdi {...titleAttrs}>{title}</bdi> <span aria-hidden="true">{forward}</span></a></p>
 </aside>

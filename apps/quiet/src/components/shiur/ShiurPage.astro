@@ -94,9 +94,10 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
     data-player-album={sectionName}
   >
     <CatalogHeader ed={ed} shiur={shiur} />
-    <Listen ed={ed} recordings={shiur.recordings} />
-    <p class="resume" data-resume data-label={t("resume.label")} data-print="hide" hidden><button type="button" class="text-button"></button></p>
-    {prevNext?.next && <UpNext ed={ed} view={prevNext} next={prevNext.next} />}
+    <Listen ed={ed} recordings={shiur.recordings}>
+      <p slot="before" class="resume" data-resume data-label={t("resume.label")} data-label-part={t("resume.labelPart")} data-print="hide" hidden><button type="button" class="resume-button"><span aria-hidden="true">▶</span> <span data-resume-text></span></button></p>
+      {prevNext?.next && <UpNext ed={ed} view={prevNext} next={prevNext.next} shiurLang={shiur.lang} />}
+    </Listen>
     {liveHref && (
       <p class="open-live" data-print="hide"><a href={liveHref} hreflang={ed}>{t("live.open")}</a></p>
     )}

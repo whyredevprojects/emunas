@@ -330,12 +330,17 @@ describe("full page details", () => {
   it("carries a hidden resume line and a hidden up-next card for the next in the series", async () => {
     const shiur = corpus.shiur("yi-tanya-1-01");
     const html = await renderPage("en", shiur);
-    expect(html).toMatch(/<p class="resume" data-resume data-label="Continue from \{time\}"[^>]* hidden>/);
+    const listen = /<section class="listen"[\s\S]*?<\/section>/.exec(html)![0];
+    // resume above the tracks, up next inside the player section (so it stays in the dock)
+    expect(listen).toMatch(/<p class="resume" data-resume data-label="Continue from \{time\}" data-label-part="Continue from \{time\} \(part \{part\}\)"[^>]* hidden>[\s\S]*<ol class="tracks"/);
+    expect(listen).toContain('<aside class="up-next"');
     const n = corpus.neighbours[shiur.id]!.series!;
     expect(n.next).toBeTruthy();
     const card = /<aside class="up-next"[\s\S]*?<\/aside>/.exec(html)![0];
     expect(card).toContain(" hidden");
     expect(card).toContain(shiurEn["upNext.series"]);
+    expect(card).toContain('href="/en/series/tanya-yi/"');
+    expect(card).toMatch(/<p class="up-next-title" dir="rtl">/);
     expect(card).toContain(`href="/en/shiur/${n.next}/" rel="next"`);
   });
 
