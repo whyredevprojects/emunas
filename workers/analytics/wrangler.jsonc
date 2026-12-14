@@ -48,8 +48,8 @@
     "CF_STORAGE_ENABLED": "false",
     "CF_AUTH_ENABLED": "false",
     // Cloudflare Access application on stats.<domain> (set once Access is configured).
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
+    "ACCESS_TEAM_DOMAIN": "soft-rice-dd2f.cloudflareaccess.com",
+    "ACCESS_AUD": "780a05d24c70ddf06f7e1a7f8326c9791b803c09c350e283e243fb6c34a9cec1",
     "AE_PAGEVIEWS_DATASET": "metricsDataset",
     "AE_EVENTS_DATASET": "emunas_events",
     "EMUNAS_DOMAIN": "emunas.com",
@@ -80,8 +80,8 @@
       "vars": {
         "CF_STORAGE_ENABLED": "false",
         "CF_AUTH_ENABLED": "false",
-        "ACCESS_TEAM_DOMAIN": "",
-        "ACCESS_AUD": "",
+        "ACCESS_TEAM_DOMAIN": "soft-rice-dd2f.cloudflareaccess.com",
+        "ACCESS_AUD": "780a05d24c70ddf06f7e1a7f8326c9791b803c09c350e283e243fb6c34a9cec1",
         "AE_PAGEVIEWS_DATASET": "metricsDataset_staging",
         "AE_EVENTS_DATASET": "emunas_events_staging",
         "EMUNAS_DOMAIN": "emunas.com",
