@@ -36,6 +36,8 @@ const config = JSON.parse(
 const expected: Record<string, string> = {
   "counterscale-worker": join(pkgDir, "workers/app.ts"),
   react: join(pkgDir, "node_modules/react"),
+  "react/jsx-runtime": join(pkgDir, "node_modules/react/jsx-runtime"),
+  "react/jsx-dev-runtime": join(pkgDir, "node_modules/react/jsx-dev-runtime"),
   "react-dom": join(pkgDir, "node_modules/react-dom"),
 };
 for (const [name, target] of Object.entries(expected)) {
@@ -43,7 +45,7 @@ for (const [name, target] of Object.entries(expected)) {
   if (configured === undefined || resolve(root, configured) !== target) {
     throw new Error(`copy-assets: wrangler.jsonc alias ${name} should be ${JSON.stringify(relative(root, target))}`);
   }
-  if (!existsSync(target)) throw new Error(`copy-assets: ${target} is missing (npm layout changed?)`);
+  if (!existsSync(target) && !existsSync(`${target}.js`)) throw new Error(`copy-assets: ${target} is missing (npm layout changed?)`);
 }
 const reactVersion = (JSON.parse(readFileSync(join(expected["react"] ?? "", "package.json"), "utf8")) as { version: string }).version;
 if (!reactVersion.startsWith("18.")) throw new Error(`copy-assets: Counterscale's nested React is ${reactVersion}, expected 18.x`);

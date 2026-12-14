@@ -42,7 +42,7 @@ describe("wrangler.jsonc", () => {
     expect(cfg.main).toBe("src/index.ts");
     expect(cfg.compatibility_date).toBe("2026-10-28");
     expect(cfg.compatibility_flags).toEqual(["nodejs_compat"]);
-    expect(Object.keys(cfg.alias).sort()).toEqual(["counterscale-worker", "react", "react-dom"]);
+    expect(Object.keys(cfg.alias).sort()).toEqual(["counterscale-worker", "react", "react-dom", "react/jsx-dev-runtime", "react/jsx-runtime"]);
     expect(cfg.assets).toEqual({ directory: "./dist/client", binding: "ASSETS" });
   });
 

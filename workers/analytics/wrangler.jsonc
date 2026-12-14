@@ -11,6 +11,8 @@
 // - alias: `counterscale-worker` is Counterscale's Worker module. react/react-dom point at the
 //   React 18 that npm nests under @counterscale/server, so its hoisted Radix UI renders with the
 //   same React as its server build (the repo root has Analyze's React 19); copy-assets checks it.
+//   An alias matches only its exact specifier, so the jsx-runtime subpaths Radix imports are listed
+//   too; scripts/check-bundle.ts fails the build if any other React reaches the bundle.
 // Secrets (wrangler secret put, per env): CF_ACCOUNT_ID, CF_BEARER_TOKEN (Account Analytics: Read).
 // D1: emunas-analytics (prod) and emunas-analytics-staging, created with `wrangler d1 create`.
 {
@@ -22,6 +24,8 @@
   "alias": {
     "counterscale-worker": "../../node_modules/@counterscale/server/workers/app.ts",
     "react": "../../node_modules/@counterscale/server/node_modules/react",
+    "react/jsx-runtime": "../../node_modules/@counterscale/server/node_modules/react/jsx-runtime",
+    "react/jsx-dev-runtime": "../../node_modules/@counterscale/server/node_modules/react/jsx-dev-runtime",
     "react-dom": "../../node_modules/@counterscale/server/node_modules/react-dom"
   },
   "assets": { "directory": "./dist/client", "binding": "ASSETS" },
