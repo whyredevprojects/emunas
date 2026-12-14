@@ -1,0 +1,42 @@
+/** Pure parts of the shiur page's resume store (scripts/continue.ts). */
+import { describe, expect, it } from "vitest";
+import { RESUME_MARGIN, RESUME_MAX, parseResume, withPosition } from "../src/scripts/continue.ts";
+
+describe("parseResume", () => {
+  it("reads a map of positive finite seconds and drops anything else", () => {
+    expect(parseResume('{"a":120,"b":-1,"c":"x","d":0,"e":45.5}')).toEqual({ a: 120, e: 45.5 });
+  });
+
+  it("reads null, malformed JSON, arrays and scalars as empty", () => {
+    expect(parseResume(null)).toEqual({});
+    expect(parseResume("{")).toEqual({});
+    expect(parseResume("[1,2]")).toEqual({});
+    expect(parseResume("7")).toEqual({});
+  });
+});
+
+describe("withPosition", () => {
+  it("keeps a position past the opening margin, floored, as the newest entry", () => {
+    const m = withPosition({ a: 100, b: 200 }, "a", 754.9, 3600);
+    expect(m).toEqual({ b: 200, a: 754 });
+    expect(Object.keys(m)).toEqual(["b", "a"]);
+  });
+
+  it("forgets the shiur at the start, near the end, and when cleared", () => {
+    expect(withPosition({ a: 100 }, "a", RESUME_MARGIN - 1, 3600)).toEqual({});
+    expect(withPosition({ a: 100 }, "a", 3600 - RESUME_MARGIN + 1, 3600)).toEqual({});
+    expect(withPosition({ a: 100, b: 5 }, "a", null, 3600)).toEqual({ b: 5 });
+  });
+
+  it("keeps a position when the total is not known yet", () => {
+    expect(withPosition({}, "a", 500, 0)).toEqual({ a: 500 });
+  });
+
+  it("keeps only the newest entries", () => {
+    const full = Object.fromEntries(Array.from({ length: RESUME_MAX }, (_, i) => [`s${i}`, 100]));
+    const m = withPosition(full, "new", 300, 0);
+    expect(Object.keys(m)).toHaveLength(RESUME_MAX);
+    expect(m["s0"]).toBeUndefined();
+    expect(m["new"]).toBe(300);
+  });
+});

@@ -7,6 +7,9 @@
  * line of ענינים from the corpus layer: concept-quiet-corpus C4.8, `refs.ts`) · previous and next ·
  * report an error.
  *
+ * With script, under the player: "Continue from 12:34" when this browser heard part of the shiur
+ * before, and "Next in this series" once the last recording ends (`scripts/continue.ts`, UpNext).
+ *
  * Catalog-only page: the same without the notes area, which is one sentence instead ("Notes for
  * this shiur have not been prepared yet."). No skeletons, no placeholders.
  *
@@ -34,6 +37,7 @@ import { langAttrsIn, shownText } from "../../lib/content.ts";
 import type { Ed } from "../../lib/edition.ts";
 import { useT } from "../../i18n/index.ts";
 import PrevNext from "./PrevNext.astro";
+import UpNext from "./UpNext.astro";
 import TopicLine from "./TopicLine.astro";
 import { useShiurT } from "./strings.ts";
 import Transcript from "../transcript/Transcript.astro";
@@ -91,6 +95,8 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
   >
     <CatalogHeader ed={ed} shiur={shiur} />
     <Listen ed={ed} recordings={shiur.recordings} />
+    <p class="resume" data-resume data-label={t("resume.label")} data-print="hide" hidden><button type="button" class="text-button"></button></p>
+    {prevNext?.next && <UpNext ed={ed} view={prevNext} next={prevNext.next} />}
     {liveHref && (
       <p class="open-live" data-print="hide"><a href={liveHref} hreflang={ed}>{t("live.open")}</a></p>
     )}
@@ -117,6 +123,7 @@ const path = formatQuiet({ kind: "shiur", ed, id: shiur.id }, {}, { bare: true }
     /* global __EMUNAS_STATS_BASE__ */
     import { initPlayer } from "../../scripts/player.ts";
     const player = initPlayer(document, window);
+    if (player) void import("../../scripts/continue.ts").then((m) => m.initContinue(document, window, player));
     const transcript = document.querySelector<HTMLDetailsElement>("details.transcript");
     if (transcript) void import("../../scripts/transcript.ts").then((m) => m.initTranscript(transcript, player, window));
     // Listening statistics, its own chunk; absent from a build without analytics.

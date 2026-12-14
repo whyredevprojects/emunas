@@ -263,7 +263,7 @@ Alternative, recorded for the reconciler: attach a custom domain such as `audio.
   - Media Session API metadata (catalog title, citation) for lock-screen controls
   - keyboard: Space/K play-pause and ←/→ ±10 s, only while the dock has focus (never global)
   - `prefers-reduced-motion`: no transitions
-  - no localStorage resume. The concept wants visited-link colour as the only progress tracking. An optional "resume" can come later as a per-viewer convenience.
+  - resume and up next live in their own chunk (`scripts/continue.ts`, loaded after the player): the shiur's global position is kept in localStorage (`emunas:resume`, shiur id → seconds, the newest 50, never sent) every 10 s while playing and on pause; a later visit without `#t=` shows "Continue from 12:34". When the last recording ends the position is dropped and the hidden "Next in this series/section" card (`UpNext.astro`, the same neighbour as the previous/next line) is shown and focused. No autoplay into another page.
 - Multi-recording shiurim list the tracks in order. When one ends, the next starts. `ingest.json` today has 4 in-scope shiurim with more than one recording (three with 2, one with 4). The concept's "39, one with 21" doesn't match ingest and should be rechecked; the design works for any count.
 
 ---

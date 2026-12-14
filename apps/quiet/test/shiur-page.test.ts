@@ -327,6 +327,25 @@ describe("full page details", () => {
     expect(nav).not.toMatch(/ of \d|no\. /);
   });
 
+  it("carries a hidden resume line and a hidden up-next card for the next in the series", async () => {
+    const shiur = corpus.shiur("yi-tanya-1-01");
+    const html = await renderPage("en", shiur);
+    expect(html).toMatch(/<p class="resume" data-resume data-label="Continue from \{time\}"[^>]* hidden>/);
+    const n = corpus.neighbours[shiur.id]!.series!;
+    expect(n.next).toBeTruthy();
+    const card = /<aside class="up-next"[\s\S]*?<\/aside>/.exec(html)![0];
+    expect(card).toContain(" hidden");
+    expect(card).toContain(shiurEn["upNext.series"]);
+    expect(card).toContain(`href="/en/shiur/${n.next}/" rel="next"`);
+  });
+
+  it("has no up-next card on the last shiur of its order", async () => {
+    const last = Object.entries(corpus.neighbours).find(([, v]) => v.series === null && v.section.next === null)?.[0];
+    expect(last).toBeTruthy();
+    const html = await renderPage("en", corpus.shiur(last!));
+    expect(html).not.toContain('class="up-next"');
+  });
+
   it("follows the section order when the shiur is in no series", async () => {
     const shiur = corpus.shiur("yi-parshas-hashavua-brshys-01");
     expect(shiur.series).toBeNull();

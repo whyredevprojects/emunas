@@ -137,7 +137,7 @@ This is the page the whole site exists for. It is kept short: what the shiur is,
 - `summary.oneLiner`, then `summary.abstract`, in the edition's language.
 - One line of ענינים: the shiur's main topics (salience ≥ 0.6, at most five), each linked to its topic page.
 
-**4. Previous and next.** One line: `← previous title · series or section · next title →`. When the shiur is in a series the line follows the series order (a series can run past the end of its catalog section); otherwise it follows the section. The first and last shiur have one side only. Catalog fields only: the site does not show AI-invented "related shiurim".
+**4. Previous and next.** One line: `← previous title · series or section · next title →`. When the shiur is in a series the line follows the series order (a series can run past the end of its catalog section); otherwise it follows the section. The first and last shiur have one side only. Catalog fields only: the site does not show AI-invented "related shiurim". The same neighbour is offered right under the player when the recording ends ("Next in this series"), and a shiur heard partly before offers "Continue from 12:34" (this browser only).
 
 **5. Report an error.** A plain mail link that pre-fills the shiur id. For an unreviewed corpus this is the review process.
 

@@ -23,6 +23,10 @@ export const shiurEn = {
   "prevNext.seriesFallback": "Series",
   "prevNext.noTitle": "Untitled",
 
+  "resume.label": "Continue from {time}",
+  "upNext.series": "Next in this series",
+  "upNext.section": "Next in this section",
+
   "live.open": "Open in Analyze",
   "report.link": "Report an error on this page",
   "report.subject": "Error report: {id}",
@@ -52,6 +56,10 @@ export const shiurYi: MessageTable<ShiurKey> = {
   "prevNext.seriesFallback": "סדרה",
   "prevNext.noTitle": "אן א קעפל",
 
+  "resume.label": "ווייטער הערן פון {time}",
+  "upNext.series": "דער קומענדיגער אין דער סדרה",
+  "upNext.section": "דער קומענדיגער אין דער אפטיילונג",
+
   "live.open": "עפענען אין עיון",
   "report.link": "מעלדן א טעות אויף דעם בלאט",
   "report.subject": "א טעות: {id}",
@@ -78,6 +86,10 @@ export const shiurHe: MessageTable<ShiurKey> = {
   "prevNext.next": "הבא:",
   "prevNext.seriesFallback": "סדרה",
   "prevNext.noTitle": "ללא כותרת",
+
+  "resume.label": "להמשיך מ־{time}",
+  "upNext.series": "הבא בסדרה",
+  "upNext.section": "הבא במדור",
 
   "live.open": "פתיחה בעיון",
   "report.link": "דיווח על טעות בדף זה",
