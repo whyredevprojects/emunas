@@ -215,20 +215,32 @@
     text-decoration: none;
   }
 
+  /* Every item has its "·" before it, and the list is pulled back by one separator's width inside
+     a nav that clips its inline overflow: the separator that starts a line (the first, and any
+     after a wrap on a narrow screen) falls outside and is never seen. The nav keeps a sliver of
+     padding so a focus ring on the first item is not clipped. */
   .site-nav {
+    --nav-sep: calc(2 * var(--space-s) + 0.3em);
+    --nav-ring: var(--space-2xs);
+
     flex: 1 1 auto;
+    overflow-x: clip;
+    padding-inline-start: var(--nav-ring);
+    margin-inline-start: calc(-1 * var(--nav-ring));
   }
 
   .site-nav ul {
     display: flex;
     flex-wrap: wrap;
-    column-gap: var(--space-s);
+    margin-inline-start: calc(-1 * var(--nav-sep));
   }
 
-  .site-nav li + li::before {
+  .site-nav li::before {
     content: "·";
+    display: inline-block;
+    inline-size: var(--nav-sep);
+    text-align: center;
     color: var(--color-ink-muted);
-    margin-inline-end: var(--space-s);
   }
 
   .site-nav a {
