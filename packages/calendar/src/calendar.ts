@@ -186,7 +186,7 @@ function lastAtOrBefore(rows: readonly (readonly [string, ...unknown[]])[], iso:
 const MONTHS: readonly (readonly [string, string])[] = [
   ["", ""],
   ["Nisan", "ניסן"],
-  ["Iyyar", "אייר"],
+  ["Iyar", "אייר"],
   ["Sivan", "סיון"],
   ["Tamuz", "תמוז"],
   ["Av", "אב"],
@@ -194,8 +194,8 @@ const MONTHS: readonly (readonly [string, string])[] = [
   ["Tishrei", "תשרי"],
   ["Cheshvan", "חשון"],
   ["Kislev", "כסלו"],
-  ["Tevet", "טבת"],
-  ["Sh'vat", "שבט"],
+  ["Teves", "טבת"],
+  ["Shevat", "שבט"],
   ["Adar", "אדר"],
   ["Adar II", "אדר ב׳"],
 ];

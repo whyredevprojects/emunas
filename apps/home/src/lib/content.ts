@@ -126,6 +126,9 @@ export const ESSAY_HEBREW: Readonly<Record<string, string>> = {
   "hoshanah-rabbah-shemini-atzeres-simchas-torah": "שמיני עצרת",
 };
 
+/** The three sefarim of the home page's teaser (the whole shelf is on /sefarim/), by title: one of each series and author. */
+export const SEFARIM_TEASER: readonly string[] = ["Feast of Faith", "The Core of Emunah", "Flames of Faith"];
+
 /** Essays shown as covers under "From the archive" on the home page, by file path. */
 export const FEATURED_ESSAYS: readonly string[] = [
   "/files/essays/bereishis.pdf",

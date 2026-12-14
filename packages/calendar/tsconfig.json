@@ -1,7 +1,18 @@
 {
   "extends": "@emunas/config/tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "test/**/*.ts",
+    "*.ts"
+  ],
+  "exclude": [
+    "src/week-client.ts",
+    "test/week-client.test.ts"
+  ]
 }

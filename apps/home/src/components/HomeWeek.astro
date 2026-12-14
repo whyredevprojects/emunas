@@ -1,0 +1,63 @@
+---
+/**
+ * "This week" on the home page (lib/this-week.ts): for the build day, the parsha of the week and
+ * the zman now or soon, with shiurim to play right here and links into the Library and Analyze, or
+ * a link line to the next zman when it is weeks away. Self-contained (its own section and script),
+ * so the page can place it anywhere.
+ *
+ * Built for the build day's cards and shown as such without script; the section is hidden when
+ * the build day has none. The days around it are carried as inert templates (`weekWindow` of
+ * @emunas/calendar/week), and `showVisitorDay` (@emunas/calendar/week-client, shared with the
+ * Library's "This week") swaps in the visitor's own day on load. The Hebrew date line is rendered
+ * hidden and shown by the script only for the visitor's own day, so a page served after the window
+ * never names a wrong date. lib/week.client.ts also lets one card play at a time and, in a build
+ * with analytics, counts listening (lib/listen-stats.ts, its own chunk).
+ */
+import type { WeekBlockKey } from "@emunas/calendar/week";
+import type { UiLang } from "@emunas/i18n";
+import { useT } from "../i18n/index.ts";
+import type { HomeWeek, NextZman, WeekBlock as Block } from "../lib/this-week.ts";
+import WeekBlock from "./WeekBlock.astro";
+import WeekNext from "./WeekNext.astro";
+
+interface Props {
+  lang: UiLang;
+  week: HomeWeek;
+  /** The Library in the page language, for "All shiurim in the Library". */
+  library: string;
+}
+
+const { lang, week, library } = Astro.props;
+const t = useT(lang);
+const blocksOf = (keys: readonly WeekBlockKey[]) => keys.map((k) => week.blocks.get(k)).filter((b): b is Block => b !== undefined);
+const nextOf = (keys: readonly WeekBlockKey[]) => keys.map((k) => week.seasons.get(k)).filter((n): n is NextZman => n !== undefined);
+---
+{week.days.some((d) => d.blocks.length > 0) && (
+  <section class="wk" aria-labelledby="wk-h" data-this-week data-week-date={week.today.date} hidden={week.today.blocks.length === 0}>
+    <div class="wk-head">
+      <h2 id="wk-h" class="label">{t("week.heading")}</h2>
+      <p class="wk-date" data-week-lead hidden>{week.today.hebrewDate ?? ""}</p>
+    </div>
+    <div class="wk-grid" data-week-grid>
+      {blocksOf(week.today.blocks).map((b) => <WeekBlock lang={lang} block={b} />)}
+    </div>
+    <p class="wk-next" data-week-seasons-line hidden={week.today.seasons.length === 0}>
+      <span data-week-seasons>{nextOf(week.today.seasons).map((n) => <WeekNext lang={lang} next={n} />)}</span>
+    </p>
+    <p class="wk-all"><a href={library}>{t("week.all")} <span aria-hidden="true">{t("arrow.forward")}</span></a></p>
+    <template data-week-days>
+      {week.days.map((d) => <p data-day={d.date} data-blocks={d.blocks.join(" ")} data-seasons={d.seasons.join(" ")}>{d.hebrewDate ?? ""}</p>)}
+    </template>
+    {[...week.blocks].map(([key, b]) => (
+      <template data-week-block={key}><WeekBlock lang={lang} block={b} /></template>
+    ))}
+    {[...week.seasons].map(([key, n]) => (
+      <template data-week-block={key}><WeekNext lang={lang} next={n} /></template>
+    ))}
+  </section>
+)}
+
+<script>
+  import { startWeek } from "../lib/week.client.ts";
+  startWeek(document);
+</script>

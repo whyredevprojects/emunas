@@ -1,7 +1,9 @@
 /**
  * Browser side of the home site's analytics (`@emunas/analytics/client`): one pageview per page
  * (Counterscale, with the `visit` event of the last-visit flags) and an `outbound` event when a link
- * to another host is followed. PDF downloads are counted by the Worker (worker/index.ts), not here.
+ * to another host is followed or a form to another host is submitted (the search field: the host
+ * only, never the query). PDF downloads are counted by the Worker (worker/index.ts), not here.
+ * `withStats` hands the page's tracker to the listening statistics of "This week" (listen-stats.ts).
  *
  * Nothing runs in a build without analytics (`__EMUNAS_STATS_BASE__` null: the module is
  * tree-shaken), or when `statsAllowed` says no (Global Privacy Control, Do Not Track, the opt-out
@@ -18,28 +20,61 @@ function pageLang(doc: Document, loc: Location): UiLang {
   return isUiLang(lang) ? lang : loc.pathname.startsWith("/") ? homeLangOf(loc.pathname) : HOME_DEFAULT_LANG;
 }
 
-/** Sends `outbound` for a followed link to another http(s) host. */
-function trackOutbound(doc: Document, loc: Location, tracker: Tracker<"home">): void {
+export type HomeTracker = Tracker<"home">;
+
+let tracker: HomeTracker | null = null;
+let refused = false;
+const waiting: ((t: HomeTracker) => void)[] = [];
+
+/** Runs `fn` with the page's tracker, now or once analytics starts (never when it is refused). */
+export function withStats(fn: (t: HomeTracker) => void): void {
+  if (tracker) fn(tracker);
+  else if (!refused) waiting.push(fn);
+}
+
+/** The host of an http(s) URL other than the page's, lowercased, or null. */
+export function outboundHost(url: URL | HTMLAnchorElement, pageHost: string): string | null {
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.hostname === "" || url.hostname === pageHost) return null;
+  return url.hostname.toLowerCase();
+}
+
+/** Sends `outbound` for a followed link, or a submitted form, to another http(s) host. */
+function trackOutbound(doc: Document, loc: Location, t: HomeTracker): void {
   doc.addEventListener("click", (e) => {
     if (e.button !== 0) return;
     const target = e.target;
     const a = target instanceof Element ? target.closest<HTMLAnchorElement>("a[href]") : null;
     if (a === null) return;
-    if ((a.protocol === "https:" || a.protocol === "http:") && a.hostname !== loc.hostname && a.hostname !== "") {
-      tracker.track("outbound", { host: a.hostname.toLowerCase() });
+    const host = outboundHost(a, loc.hostname);
+    if (host !== null) t.track("outbound", { host });
+  });
+  doc.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    let action: URL;
+    try {
+      action = new URL(form.action, loc.href);
+    } catch {
+      return;
     }
+    // the host only: the query (`q`) is never read
+    const host = outboundHost(action, loc.hostname);
+    if (host !== null) t.track("outbound", { host });
   });
 }
 
 export function startHomeStats(doc: Document, win: Window): void {
-  if (__EMUNAS_STATS_BASE__ === null) return;
+  if (__EMUNAS_STATS_BASE__ === null || tracker) return;
   const base = __EMUNAS_STATS_BASE__;
   const test = __EMUNAS_STATS_TEST__;
-  if (test && (win as Window & { __emunasStatsTest?: unknown }).__emunasStatsTest !== true) return;
   const nav = win.navigator;
-  if (!statsAllowed(nav, doc, { test })) return;
+  if ((test && (win as Window & { __emunasStatsTest?: unknown }).__emunasStatsTest !== true) || !statsAllowed(nav, doc, { test })) {
+    refused = true;
+    waiting.length = 0;
+    return;
+  }
   const loc = win.location;
-  const tracker = createTracker<"home">({
+  const t = createTracker<"home">({
     base,
     site: "home",
     ui: () => pageLang(doc, loc),
@@ -48,11 +83,13 @@ export function startHomeStats(doc: Document, win: Window): void {
     win,
     allowed: () => statsAllowed(nav, doc, { test }),
   });
-  trackOutbound(doc, loc, tracker);
+  tracker = t;
+  for (const fn of waiting.splice(0)) fn(t);
+  trackOutbound(doc, loc, t);
   void startPageviews<"home">({
     base,
     site: "home",
-    tracker,
+    tracker: t,
     nav,
     doc,
     test,

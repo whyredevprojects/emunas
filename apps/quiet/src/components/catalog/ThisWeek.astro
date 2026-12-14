@@ -5,8 +5,9 @@
  * one), each as a short list of shiur titles with a link into the calendar index. From the third
  * zman of a day on (the parsha does not count), the grid shows a block compact, without its titles.
  * Long windows (a month, Sefirah) are one line of links under the grid. Built for the build day and shown as such without script.
- * The days around it (model.ts `thisWeekWindow`) are carried in inert templates, and
- * scripts/this-week.ts swaps in the visitor's own day on load.
+ * The days around it (model.ts `thisWeekWindow`, over `weekWindow` of @emunas/calendar) are carried
+ * in inert templates, and `showVisitorDay` (@emunas/calendar/week-client, shared with home) swaps in
+ * the visitor's own day on load.
  */
 import type { Ed } from "../../lib/edition.ts";
 import type { OccasionPick, SeasonPick, ThisWeekDay, ThisWeekWindow } from "./model.ts";
@@ -53,7 +54,7 @@ const todaySeasons = seasonsOf(week.today);
 )}
 
 <script>
-  import { showVisitorDay } from "../../scripts/this-week.ts";
+  import { showVisitorDay } from "@emunas/calendar/week-client";
   showVisitorDay(document, new Date());
 </script>
 

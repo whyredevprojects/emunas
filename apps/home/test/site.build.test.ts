@@ -3,38 +3,61 @@
  * EMUNAS_DOMAIN): every page exists in every interface language (`UI_LANGS`) at its path, with
  * `<html lang dir>`, the language switch and a complete hreflang set; every page ends with the
  * dedication alone in its footer, is self-canonical on the apex, follows the naming and CSP rules,
- * and links only /files/ paths in the manifest.
+ * and links only /files/ paths in the manifest. The home page has "This week" (shiurim to play,
+ * by the language rule, with the days around the build day carried for the visitor's day) and a
+ * search field for the Library.
+ *
+ * The build reads a corpus built here from the repository's data (packages/corpus/src/cli.ts into a
+ * temporary directory, so the test needs no prior `corpus:build`), on a pinned build day.
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WEEK_DAYS_AFTER, WEEK_DAYS_BEFORE, addIsoDays } from "@emunas/calendar/week";
+import type { IndexRow } from "@emunas/corpus/public";
 import { PRIVACY_SECTIONS, UI_DIR, UI_ENDONYM, UI_LANGS, languageName, otherUiLangs, siteStatsLabel } from "@emunas/i18n";
 import { THEME_INIT_SCRIPT } from "@emunas/tokens";
 import { DEDICATION } from "../src/components/dedication.ts";
 import { useT } from "../src/i18n/index.ts";
 import { checkFiles } from "../src/lib/check-files.ts";
 import { HOME_DEFAULT_LANG, HOME_PRIVACY_PAGE, homePath } from "@emunas/links";
+import { shiurLangsFor } from "../src/lib/this-week.ts";
 import { OG_LOCALE, PAGES, SITEMAP_PATHS } from "../src/lib/seo.ts";
 import { astroBuild } from "./astro-build.ts";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = join(app, "src", "data", "legacy-files.json");
+const repo = join(app, "..", "..");
 const DOMAIN = "example.org";
+const MEDIA = "https://media.example.org";
+/** Thursday 9 Kislev 5787: the window runs to Sunday, when the parsha turns from Vayeitzei to Vayishlach. */
+const BUILD_DATE = "2026-11-19";
 
 let work = "";
 let dist = "";
 let statsDist = "";
+let corpus = "";
 
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), "home-build-"));
+  corpus = join(work, "corpus");
+  const c = spawnSync(join(repo, "node_modules", ".bin", "tsx"), [join(repo, "packages", "corpus", "src", "cli.ts"), "--out", corpus, "--media-origin", MEDIA], {
+    cwd: repo,
+    env: { ...process.env, INIT_CWD: repo },
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (c.status !== 0) throw new Error(`corpus:build failed:\n${c.stdout.slice(-4000)}\n${c.stderr.slice(-4000)}`);
+  const env = { EMUNAS_DOMAIN: DOMAIN, EMUNAS_DEPLOY: "", CI: "", EMUNAS_CORPUS_DIR: corpus, EMUNAS_BUILD_DATE: BUILD_DATE };
   dist = join(work, "dist");
-  const b = astroBuild(app, dist, { EMUNAS_DOMAIN: DOMAIN, EMUNAS_DEPLOY: "", CI: "" });
+  const b = astroBuild(app, dist, env);
   if (b.status !== 0) throw new Error(`astro build failed:\n${b.stdout.slice(-4000)}\n${b.stderr.slice(-4000)}`);
   // The same site with analytics on, same-origin (what a deploy build gets).
   statsDist = join(work, "dist-stats");
-  const s = astroBuild(app, statsDist, { EMUNAS_DOMAIN: DOMAIN, EMUNAS_DEPLOY: "", CI: "", EMUNAS_STATS_URL: "/_e" });
+  const s = astroBuild(app, statsDist, { ...env, EMUNAS_STATS_URL: "/_e" });
   if (s.status !== 0) throw new Error(`astro build (stats) failed:\n${s.stdout.slice(-4000)}\n${s.stderr.slice(-4000)}`);
 }, 600_000);
 
@@ -195,10 +218,24 @@ describe("the built home site", () => {
   });
 
   it("follows the naming rules and never mentions transcripts", () => {
+    // שליט"א in any quote form (in HTML `&quot;`); not the word שליטה, "dominion"
+    const shlita = /shlit|שליט(?:["״'׳]|&quot;)א/i;
+    // The shiurim's own titles and summaries (This week's cards and their templates) name other
+    // people, "the Rav of Sanz", "דער רבונו של עולם": only the site's copy is held to "the Rav".
+    const generated = /<template\b[\s\S]*?<\/template>|<h3 class="wk-title"[^>]*>[\s\S]*?<\/h3>|<p class="wk-summary"[^>]*>[\s\S]*?<\/p>/g;
+    let cardTexts = 0;
     for (const f of htmlFiles()) {
-      const text = read(f).replace(/<[^>]+>/g, " ");
-      expect(text, f).not.toMatch(/\bthe Ro?v\b|\bthe Rav\b|דער רב|(?<![א-ת])הרב(?![א-ת])|shlit|שליט|transcri|\bASR\b|תמלול|תמליל/i);
+      const html = read(f);
+      const copy = html.replace(generated, " ").replace(/<[^>]+>/g, " ");
+      expect(copy, f).not.toMatch(/\bthe Ro?v\b|דער רב(?![א-ת])|(?<![א-ת])הרב(?![א-ת])|transcri|\bASR\b|תמלול|תמליל/i);
+      expect(copy, f).not.toMatch(shlita);
+      for (const m of html.match(generated) ?? []) {
+        cardTexts++;
+        expect(m.replace(/<[^>]+>/g, " "), f).not.toMatch(shlita);
+        expect(m, f).not.toMatch(/transcri|\bASR\b|תמלול|תמליל/i);
+      }
     }
+    expect(cardTexts).toBeGreaterThan(0);
   });
 
   it("loads nothing from outside the site and has no inline styles or scripts but the theme init", () => {
@@ -224,6 +261,158 @@ describe("the built home site", () => {
     const manifestEssays = (JSON.parse(readFileSync(manifest, "utf8")) as { kind: string; path: string }[]).filter((x) => x.kind === "essay");
     for (const e of manifestEssays) expect(essays, e.path).toContain(`href="${e.path}"`);
   });
+});
+
+describe("the home page: masthead and search", () => {
+  const page = (lang: (typeof UI_LANGS)[number]) => read(fileOf(homePath(lang, "/")));
+
+  it("opens with the portrait, the name and the lede; the introduction is on /about/", () => {
+    for (const lang of UI_LANGS) {
+      const html = page(lang);
+      const t = useT(lang);
+      const mast = /<section class="mast"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      expect(mast, lang).toMatch(/<img class="mast-portrait" src="\/files\/images\/portrait\.jpg" alt="[^"]+" width="150" height="150" decoding="async">/);
+      expect(mast, lang).not.toContain("loading=");
+      expect(mast.indexOf("mast-portrait"), lang).toBeLessThan(mast.indexOf("<h1"));
+      expect(mast, lang).toContain(esc(t("home.lede")));
+      // the quote is a band further down, not in the masthead
+      expect(mast, lang).not.toContain(esc(t("home.quote")));
+      expect(html, lang).toContain(`<figure class="quote-band">`);
+      expect(html, lang).not.toContain("dropcap");
+      expect(read(fileOf(homePath(lang, "/about/"))), lang).toContain(`<p class="dropcap">${esc(t("about.intro"))}</p>`);
+    }
+  });
+
+  it("has a search field that searches the Library in the page's language", () => {
+    for (const lang of UI_LANGS) {
+      const html = page(lang);
+      const form = /<form class="search"[^>]*>[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
+      expect(form, lang).toContain(`role="search" method="get" action="https://library.${DOMAIN}/${lang}/search/"`);
+      expect(form, lang).toMatch(/<input id="home-q" type="search" name="q"/);
+      expect(form, lang).toMatch(/<label class="vh" for="home-q">[^<]+<\/label>/);
+      expect(form, lang).toMatch(/<button type="submit">[^<]+<\/button>/);
+    }
+  });
+
+  it("teases three sefarim and links the whole shelf", () => {
+    for (const lang of UI_LANGS) {
+      const html = page(lang);
+      const shelf = /<ul class="shelf shelf--row">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "";
+      expect(shelf.match(/<li/g), lang).toHaveLength(3);
+      expect(html, lang).toContain(`href="${homePath(lang, "/sefarim/")}"`);
+    }
+  });
+});
+
+describe("the home page: This week", () => {
+  const page = (lang: (typeof UI_LANGS)[number]) => read(fileOf(homePath(lang, "/")));
+  const section = (html: string) => /<section class="wk"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  const grid = (html: string) => {
+    const s = section(html);
+    return s.slice(s.indexOf("data-week-grid"), s.indexOf("<template"));
+  };
+  const cards = (html: string) => [...html.matchAll(/<article class="wk-card" data-occasion="([^"]+)" data-kind="([^"]+)" data-shiur="([^"]+)" data-lang="([^"]+)">([\s\S]*?)<\/article>/g)];
+  const rows = () => new Map((JSON.parse(readFileSync(join(corpus, "index.json"), "utf8")) as { shiurim: IndexRow[] }).shiurim.map((r) => [r.id, r]));
+
+  it("is built for the build day and shown as such without script", () => {
+    for (const lang of UI_LANGS) {
+      const s = section(page(lang));
+      expect(s, lang).toContain(`data-this-week data-week-date="${BUILD_DATE}"`);
+      const today = new RegExp(`<p data-day="${BUILD_DATE}" data-blocks="([^"]*)"`).exec(s)?.[1] ?? "";
+      expect(today, lang).toBe("parsha:vayeitzei zman:yud-tes-kislev:2026-11-29:soon");
+      expect([...new Set(cards(grid(s)).map((c) => c[1]))], lang).toEqual(["vayeitzei", "yud-tes-kislev"]);
+      // at most three cards: the parsha per language, one for the zman
+      expect(cards(grid(s)).length, lang).toBeLessThanOrEqual(3);
+      expect(cards(grid(s)).filter((c) => c[2] === "zman").length, lang).toBe(1);
+      // the Hebrew date is shown by the script only for the visitor's own day
+      expect(s, lang).toMatch(/<p class="wk-date" data-week-lead hidden>/);
+      expect(s, lang).not.toMatch(/<section class="wk"[^>]*\shidden/);
+    }
+  });
+
+  it("carries every day of the window and every block it names as a template", () => {
+    for (const lang of UI_LANGS) {
+      const s = section(page(lang));
+      const days = [...s.matchAll(/<p data-day="([^"]+)" data-blocks="([^"]*)" data-seasons(?:="([^"]*)")?>/g)];
+      const want = Array.from({ length: WEEK_DAYS_BEFORE + 1 + WEEK_DAYS_AFTER }, (_, i) => addIsoDays(BUILD_DATE, i - WEEK_DAYS_BEFORE));
+      expect(days.map((d) => d[1]), lang).toEqual(want);
+      const keys = new Set(days.flatMap((d) => `${d[2]} ${d[3] ?? ""}`.split(" ").filter(Boolean)));
+      // the day before, Yud-Tes Kislev is eleven days off: a link line, not a card
+      expect(days[0]![3], lang).toBe("zman:yud-tes-kislev:2026-11-29:next");
+      // Sunday is Vayishlach's week
+      expect(keys.has("parsha:vayishlach"), lang).toBe(true);
+      for (const k of keys) expect(s, `${lang} ${k}`).toContain(`<template data-week-block="${k}">`);
+    }
+  });
+
+  it("plays the page language's shiurim and Yiddish ones: English and Yiddish in English, Yiddish in Yiddish and Hebrew", () => {
+    const all = rows();
+    expect(shiurLangsFor("en")).toEqual(["en", "yi"]);
+    expect(shiurLangsFor("yi")).toEqual(["yi"]);
+    expect(shiurLangsFor("he")).toEqual(["yi"]);
+    for (const lang of UI_LANGS) {
+      const s = section(page(lang));
+      const cs = cards(s);
+      expect(cs.length, lang).toBeGreaterThan(0);
+      const byOccasion = new Map<string, string[]>();
+      for (const c of cs) {
+        const key = `${c[1]}|${s.slice(0, c.index).lastIndexOf("<template")}`;
+        byOccasion.set(key, [...(byOccasion.get(key) ?? []), c[4]!]);
+        expect(shiurLangsFor(lang), `${lang} ${c[3]}`).toContain(c[4]);
+        expect(all.get(c[3]!)?.lang, c[3]).toBe(c[4]);
+      }
+      // at most one card per spoken language per occasion
+      for (const [k, ls] of byOccasion) expect(new Set(ls).size, `${lang} ${k}`).toBe(ls.length);
+    }
+    // the English page has both languages where the occasion has both
+    const en = cards(grid(page("en")));
+    expect(en.filter((c) => c[1] === "vayeitzei").map((c) => c[4]).sort()).toEqual(["en", "yi"]);
+    expect(cards(grid(page("he"))).map((c) => c[4])).toEqual(["yi", "yi"]);
+  });
+
+  it("gives each card a native player for the first recording and the shiur in the Library and Analyze", () => {
+    const all = rows();
+    for (const lang of UI_LANGS) {
+      for (const c of cards(section(page(lang)))) {
+        const body = c[5]!;
+        const id = c[3]!;
+        const rec = all.get(id)!.recordingIds[0]!;
+        expect(body, id).toMatch(new RegExp(`<audio class="wk-audio" controls preload="none" src="${MEDIA.replace(/\./g, "\\.")}/[^"]+\\.mp3" data-rec="${rec}"`));
+        // the player is named by the shiur's title alone
+        const unescape = (x: string) => x.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+        const title = unescape(/<h3 class="wk-title"[^>]*>([^<]+)<\/h3>/.exec(body)?.[1] ?? "");
+        expect(unescape(/<audio [^>]*aria-label="([^"]*)"/.exec(body)?.[1] ?? ""), id).toBe(title);
+        expect(body, id).toContain(`<a href="https://library.${DOMAIN}/${lang}/shiur/${id}/">${esc(useT(lang)("week.openLibrary"))}</a>`);
+        expect(body, id).toMatch(new RegExp(`<a href="https://analyze\\.${DOMAIN.replace(".", "\\.")}/${lang}/[^"]*${id}[^"]*">`));
+        expect(body, id).toMatch(/<h3 class="wk-title"[^>]*>[^<]+<\/h3>/);
+        expect(body, id).toContain(languageName(c[4] as "en" | "yi", lang));
+      }
+    }
+  });
+
+  it("marks a title or summary in another language than the page's", () => {
+    let hebrewTitles = 0;
+    for (const c of cards(section(page("en")))) {
+      const title = /<h3 class="wk-title"[^>]*>([^<]+)<\/h3>/.exec(c[5]!)?.[1] ?? "";
+      if (!/[A-Za-z]/.test(title)) {
+        hebrewTitles++;
+        expect(c[5], c[3]).toContain('<h3 class="wk-title" lang="yi" dir="rtl">');
+      }
+      const summary = /<p class="wk-summary"([^>]*)>/.exec(c[5]!)?.[1];
+      if (summary !== undefined && c[4] === "en") expect(summary, c[3]).toBe("");
+    }
+    expect(hebrewTitles).toBeGreaterThan(0);
+  });
+
+  it("picks the same shiurim on every build", () => {
+    const again = join(work, "dist-again");
+    const b = astroBuild(app, again, { EMUNAS_DOMAIN: DOMAIN, EMUNAS_DEPLOY: "", CI: "", EMUNAS_CORPUS_DIR: corpus, EMUNAS_BUILD_DATE: BUILD_DATE });
+    expect(b.status).toBe(0);
+    for (const lang of UI_LANGS) {
+      const f = fileOf(homePath(lang, "/"));
+      expect(section(readFileSync(join(again, f), "utf8")), lang).toBe(section(read(f)));
+    }
+  }, 300_000);
 });
 
 /** Text as Astro writes it into HTML. */

@@ -99,7 +99,7 @@ describe("thisWeek on 10 fixed dates", () => {
   it("7. Lag BaOmer 5787 (Tuesday 2027-05-25)", () => {
     // 15 Nisan 5787 = Thu 22 Apr 2027; the 33rd day of the Omer is 23 Apr + 32 = 25 May = 18 Iyar.
     const w = week("2027-05-25");
-    expect(w.hebrewDate).toMatchObject({ month: 2, monthName: "Iyyar", day: 18 });
+    expect(w.hebrewDate).toMatchObject({ month: 2, monthName: "Iyar", day: 18 });
     expect(active(w)).toEqual(expect.arrayContaining(["lag-baomer", "sefirah", "iyar"]));
     expect(nearestOccasion("2027-05-25")?.key).toBe("lag-baomer");
     // four days before, Iyar itself is in progress; skipping month-long windows finds Lag BaOmer

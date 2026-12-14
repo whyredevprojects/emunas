@@ -1,21 +1,28 @@
 ---
 /**
- * Home: a framed title page and lede, the Library and Analyze doorways with the offline ways
- * to hear the shiurim, a few covers from the archive, About + Sefarim, and supporting the sefarim.
- * Built once per interface language (lib/lang-path.ts).
+ * Home: a short masthead (a small portrait, the name, the lede, and one row of actions: the Library,
+ * Analyze and a search field for the Library), "This week" (shiurim of the parsha and the zman, to
+ * play right here), the Library and Analyze doorways, a few covers from the archive, a quote, and
+ * a teaser of the sefarim. The introduction to the Mashgiach is on /about/. Built once per
+ * interface language (lib/lang-path.ts).
  */
 import type { UiLang } from "@emunas/i18n";
+import { homePath } from "@emunas/links";
 import Base from "../../layouts/Base.astro";
 import DocCard from "../../components/DocCard.astro";
+import HomeSearch from "../../components/HomeSearch.astro";
+import HomeWeek from "../../components/HomeWeek.astro";
 import Shelf from "../../components/Shelf.astro";
 import Rich from "../../components/Rich.astro";
 import { useT } from "../../i18n/index.ts";
 import { ARTICLES, ESSAYS, fileAt } from "../../lib/legacy-files.ts";
-import { CONTACT, EXTERNAL, FEATURED_ESSAYS } from "../../lib/content.ts";
-import { homePath } from "@emunas/links";
+import { CONTACT, EXTERNAL, FEATURED_ESSAYS, SEFARIM, SEFARIM_TEASER } from "../../lib/content.ts";
+import { homeBuildDate } from "../../lib/build-day.ts";
+import { loadHomeCorpus } from "../../lib/corpus.ts";
 import { langStaticPaths } from "../../lib/lang-path.ts";
 import { siteLinks } from "../../lib/langs.ts";
 import { bareHost, currentSiteEnv } from "../../lib/site-env.ts";
+import { homeWeek } from "../../lib/this-week.ts";
 
 export const getStaticPaths = langStaticPaths;
 
@@ -27,28 +34,34 @@ const { lang } = Astro.props;
 const t = useT(lang);
 const env = currentSiteEnv();
 const links = siteLinks(env.hosts, lang);
+const week = homeWeek(loadHomeCorpus(), lang, homeBuildDate(), env.hosts);
 const featured = [...FEATURED_ESSAYS.map(fileAt), ...ARTICLES];
+const portrait = fileAt("/files/images/portrait.jpg");
+const teaser = SEFARIM_TEASER.map((title) => SEFARIM.find((s) => s.title === title)).filter((s) => s !== undefined);
+const arrow = t("arrow.forward");
 const spines = Array.from({ length: 10 });
 const bars = Array.from({ length: 19 });
 ---
 <Base lang={lang} page="/">
-  <section class="hero" aria-labelledby="h1">
-    <div class="wrap">
-      <div class="titlepage">
-        <span class="label">{t("home.label")}</span>
+  <section class="mast" aria-labelledby="h1">
+    <div class="wrap wrap--home">
+      <div class="mast-id">
+        <img class="mast-portrait" src={portrait.path} alt={t("aboutPage.portrait")} width="150" height="150" decoding="async" />
         <h1 id="h1">{t("home.h1")}</h1>
-        <p class="tp-name">{t("home.name")}</p>
-        <hr class="ornament" />
-        <blockquote class="tp-quote">
-          <p>{t("home.quote")}</p>
-          <footer>{t("home.quoteBy")}</footer>
-        </blockquote>
+        <p class="mast-name">{t("home.name")}</p>
+        <p class="mast-lede">{t("home.lede")}</p>
       </div>
-      <div class="hero-side">
-        <p class="lede">{t("home.lede")}</p>
+      <div class="mast-actions">
+        <a class="btn btn--ink" href={links.library}>{t("site.library")} <span aria-hidden="true">{arrow}</span></a>
+        <a class="btn" href={links.listen}>{t("site.analyze")} <span aria-hidden="true">{arrow}</span></a>
+        <HomeSearch lang={lang} />
       </div>
     </div>
   </section>
+
+  <div class="wrap wrap--home">
+    <HomeWeek lang={lang} week={week} library={links.library} />
+  </div>
 
   <section class="doors" aria-label={t("doors.label")}>
     <div class="wrap">
@@ -94,26 +107,22 @@ const bars = Array.from({ length: 19 });
     </div>
   </section>
 
-  <section class="section section--ruled" aria-labelledby="about-h">
-    <div class="wrap two-col">
-      <div class="about-block">
-        <span class="num">{t("about.label")}</span>
-        <h2 id="about-h">{t("about.heading")}</h2>
-        <p class="dropcap">{t("about.intro")}</p>
-        <p><Rich text={t("about.name")}><em slot="emunas">{t("about.nameWord")}</em></Rich></p>
-        <p><a href={homePath(lang, "/about/")}>{t("about.more")}</a></p>
-        <div class="support" id="support">
-          <h3>{t("support.heading")}</h3>
-          <p><Rich text={t("support.body")}><a slot="link" href={EXTERNAL.support}>{t("support.link")}</a></Rich></p>
-        </div>
+  <figure class="quote-band">
+    <div class="wrap">
+      <blockquote><p>{t("home.quote")}</p></blockquote>
+      <figcaption>{t("home.quoteBy")}</figcaption>
+    </div>
+  </figure>
+
+  <section class="section section--ruled sefarim-teaser" aria-labelledby="shelf-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="shelf-h">{t("shelf.heading")}</h2>
+        <a class="more" href={homePath(lang, "/sefarim/")}>{t("shelf.all")} <span aria-hidden="true">{arrow}</span></a>
       </div>
-      <div>
-        <div class="shelf-head">
-          <h3>{t("shelf.heading")}</h3>
-          <p>{t("shelf.intro")}</p>
-        </div>
-        <Shelf lang={lang} />
-      </div>
+      <p class="shelf-intro">{t("shelf.intro")}</p>
+      <Shelf lang={lang} items={teaser} row />
+      <p class="support-line" id="support"><Rich text={t("support.body")}><a slot="link" href={EXTERNAL.support}>{t("support.link")}</a></Rich></p>
     </div>
   </section>
 </Base>

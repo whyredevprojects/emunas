@@ -8,12 +8,26 @@
  * language (`PickedText`, ../../lib/content.ts): the Hebrew edition shows a Hebrew translation where
  * one exists, else the Yiddish, else the English.
  */
-import { calendar as defaultCalendar, LONG_WINDOW_DAYS, OCCASION_LOOKAHEAD_DAYS, type Calendar, type OccasionHit } from "@emunas/calendar";
+import { calendar as defaultCalendar, type Calendar } from "@emunas/calendar";
+import {
+  hebrewDateLabel,
+  hebrewDayParts,
+  occasionLabel,
+  parshaBlockKey,
+  seasonBlockKey,
+  weekOccasions,
+  weekWindow,
+  zmanBlockKey,
+  zmanStartDay,
+  type HebrewDayParts,
+  type WeekBlockKey,
+  type WeekWindow,
+  type WeekWindowDay,
+} from "@emunas/calendar/week";
 import type { OccasionShiurRef, ParshaOccasion, SeriesEntry, ZmanOccasion } from "@emunas/corpus/aggregate";
 import type { CatalogSource, IndexRow, IndexSection } from "@emunas/corpus/public";
-import { SOURCE_LANGS, UI_DIR, hebrewNumeral, hebrewYearParts, pickLocalized, pickText, type AudioLang, type LocalizedText, type PickedText } from "@emunas/i18n";
+import { SOURCE_LANGS, UI_DIR, pickLocalized, pickText, type AudioLang, type LocalizedText, type PickedText } from "@emunas/i18n";
 import { formatQuiet } from "@emunas/links";
-import { LANG_SCRIPT } from "@emunas/tokens";
 import { shownText } from "../../lib/content.ts";
 import type { Ed } from "../../lib/edition.ts";
 import type { CatalogCorpus } from "./corpus.ts";
@@ -283,11 +297,6 @@ export interface SectionModel {
 /** A section is sub-grouped when it is large and nearly all its rows carry the key (parsha, zman). */
 export const GROUP_MIN_ROWS = 12;
 const GROUP_SHARE = 0.9;
-
-/** An occasion's name in the edition's language (occasions carry a name in every language). */
-function occasionLabel(o: Readonly<Record<Ed, string>>, ed: Ed): string {
-  return o[ed];
-}
 
 function parshaLayout(rows: CatalogRow[], parshiyos: readonly ParshaOccasion[], ed: Ed): SectionLayout {
   const byKey = new Map(parshiyos.map((p) => [p.key, p]));
@@ -569,7 +578,7 @@ export interface ThisWeekModel {
   /**
    * The zmanim with shiurim, by the rule both sites share (`currentAndUpcoming` in
    * @emunas/calendar): every short one in progress, every one starting within
-   * {@link OCCASION_LOOKAHEAD_DAYS} days, and when there is none the next one however far ahead.
+   * `OCCASION_LOOKAHEAD_DAYS` days, and when there is none the next one however far ahead.
    * Long windows take blocks here only when nothing else would.
    */
   readonly zmanim: readonly OccasionPick[];
@@ -603,182 +612,63 @@ function pick(
   };
 }
 
-/** The time zone whose civil day is the build date (the listeners are mostly in New York). */
-export const BUILD_TIME_ZONE = "America/New_York";
-
-const buildDayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: BUILD_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** The build date: `EMUNAS_BUILD_DATE` (YYYY-MM-DD) when set, else today in {@link BUILD_TIME_ZONE}. */
-export function buildDate(env: Record<string, string | undefined> = {}, now: Date = new Date()): string {
-  const fixed = env["EMUNAS_BUILD_DATE"];
-  if (fixed && /^\d{4}-\d{2}-\d{2}$/.test(fixed)) return fixed;
-  const parts = buildDayFormat.formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-/** `YYYY-MM-DD` plus `days` civil days. */
-export function addIsoDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
 /**
  * "This week" on the title page (concept-quiet §5.1) for one day: the parsha of the week and the
- * zmanim now and coming that have shiurim in the collection (diaspora schedule).
+ * zmanim now and coming that have shiurim in the collection (`weekOccasions` of @emunas/calendar,
+ * the rule home shares).
  */
 export function thisWeekModel(corpus: CatalogCorpus, ed: Ed, date: string, cal: Calendar = defaultCalendar): ThisWeekModel {
-  const week = cal.thisWeek(date, { lookaheadDays: OCCASION_LOOKAHEAD_DAYS });
-  let parsha: OccasionPick | null = null;
-  if (week?.parshaKey) {
-    const byKey = new Map(corpus.occasions.parshiyos.map((p) => [p.key, p]));
-    // A combined parsha: its own shiurim, else those of its parts.
-    const main = byKey.get(week.parshaKey);
-    const refs = main?.shiurim.length
-      ? main.shiurim
-      : week.parshaKeys.slice(1).flatMap((k) => byKey.get(k)?.shiurim ?? []);
-    // only a parsha with shiurim is shown, as with the zmanim
-    if (main && refs.length > 0) parsha = pick(corpus, ed, "parsha", main, refs, { active: true, when: "now", start: null, startDay: null, oneDay: true });
-  }
-  const zmanim: OccasionPick[] = [];
-  let seasons: SeasonPick[] = [];
-  const byKey = new Map(corpus.occasions.zmanim.map((z) => [z.key, z]));
-  const cu = cal.currentAndUpcoming(date, {
-    lookaheadDays: OCCASION_LOOKAHEAD_DAYS,
-    longWindowDays: LONG_WINDOW_DAYS,
-    has: (k) => (byKey.get(k)?.count ?? 0) > 0,
-  });
-  if (cu) {
-    const zman = (h: OccasionHit, when: OccasionPick["when"]): OccasionPick => {
-      const z = byKey.get(h.key)!;
-      return pick(corpus, ed, "zman", z, [...z.shiurim, ...z.subs.flatMap((s) => s.shiurim)], {
-        active: h.active,
-        when,
-        start: h.start,
-        startDay: hebrewDayParts(cal, h.start, ed),
-        oneDay: h.length === 1,
-      });
-    };
-    for (const h of cu.current) zmanim.push(zman(h, "now"));
-    for (const h of cu.upcoming) zmanim.push(zman(h, "soon"));
-    if (cu.next) zmanim.push(zman(cu.next, "next"));
-    if (zmanim.length === 0) {
-      // nothing short in progress, coming or ahead: the long windows take the blocks
-      for (const h of cu.long) zmanim.push(zman(h, h.active ? "now" : "soon"));
-    } else {
-      seasons = cu.long.map((h) => {
-        const z = byKey.get(h.key)!;
-        return {
-          key: z.key,
-          label: occasionLabel(z, ed),
-          href: formatQuiet({ kind: "occasion", ed, key: z.key, occasion: "zman" }),
-          active: h.active,
-          start: h.start,
-          startDay: hebrewDayParts(cal, h.start, ed),
-        };
-      });
-    }
-  }
+  const week = weekOccasions(corpus.occasions, date, cal);
+  const parsha = week.parsha
+    ? pick(corpus, ed, "parsha", week.parsha.occasion, week.parsha.refs, { active: true, when: "now", start: null, startDay: null, oneDay: true })
+    : null;
+  const zmanim = week.zmanim.map((z) =>
+    pick(corpus, ed, "zman", z.occasion, z.refs, {
+      active: z.hit.active,
+      when: z.when,
+      start: z.hit.start,
+      startDay: zmanStartDay(cal, z.hit.start, ed, occasionLabel(z.occasion, ed)),
+      oneDay: z.hit.length === 1,
+    }),
+  );
+  const seasons = week.seasons.map(
+    ({ occasion: z, hit: h }): SeasonPick => ({
+      key: z.key,
+      label: occasionLabel(z, ed),
+      href: formatQuiet({ kind: "occasion", ed, key: z.key, occasion: "zman" }),
+      active: h.active,
+      start: h.start,
+      startDay: hebrewDayParts(cal, h.start, ed),
+    }),
+  );
   return { date, hebrewDate: hebrewDateLabel(cal, date, ed), parsha, zmanim, seasons };
 }
 
-/**
- * One block on the title page. A zman is keyed by its window and how it is shown (on now, coming,
- * next after a gap), so a block's text never depends on the day it is shown on; a long window shown
- * as a link is a `season`, keyed the same way (on now, or coming from its first day).
- */
-export type WeekBlockKey = `parsha:${string}` | `zman:${string}:${string}:${OccasionPick["when"]}` | `season:${string}:${string}:${"now" | "soon"}`;
-
 export function weekBlockKey(p: OccasionPick): WeekBlockKey {
-  return p.kind === "parsha" ? `parsha:${p.key}` : `zman:${p.key}:${p.start ?? ""}:${p.when}`;
+  return p.kind === "parsha" ? parshaBlockKey(p.key) : zmanBlockKey(p.key, p.start ?? "", p.when);
 }
 
-export function seasonBlockKey(p: SeasonPick): WeekBlockKey {
-  return `season:${p.key}:${p.start}:${p.active ? "now" : "soon"}`;
+export function seasonPickKey(p: SeasonPick): WeekBlockKey {
+  return seasonBlockKey(p.key, p.start, p.active);
 }
 
-export interface ThisWeekDay {
-  /** `YYYY-MM-DD`. */
-  readonly date: string;
+export interface ThisWeekDay extends WeekWindowDay {
   /** As in {@link ThisWeekModel}. */
   readonly hebrewDate: string | null;
-  /** Parsha first, then the zmanim; empty when there is nothing to show. */
-  readonly blocks: readonly WeekBlockKey[];
-  /** The long windows shown as links under the blocks. */
-  readonly seasons: readonly WeekBlockKey[];
 }
 
-export interface ThisWeekWindow {
-  /** The build day: what the page shows without script. */
-  readonly today: ThisWeekDay;
-  /** {@link WEEK_DAYS_BEFORE} days before the build day to {@link WEEK_DAYS_AFTER} after it, in order. */
-  readonly days: readonly ThisWeekDay[];
-  /** Every occasion block a day in the window refers to, rendered once each. */
-  readonly blocks: ReadonlyMap<WeekBlockKey, OccasionPick>;
-  /** Every season link a day in the window refers to, rendered once each. */
-  readonly seasons: ReadonlyMap<WeekBlockKey, SeasonPick>;
-}
+export type ThisWeekWindow = WeekWindow<{ readonly hebrewDate: string | null }, OccasionPick, SeasonPick>;
 
-/**
- * The days around the build day that the title page carries, so a small script can show the
- * visitor's own day: one behind (visitors west of New York before their midnight) and three ahead,
- * which covers the two days between scheduled rebuilds with a day to spare.
- */
-export const WEEK_DAYS_BEFORE = 1;
-export const WEEK_DAYS_AFTER = 3;
-
-/** "This week" for every day of the window around `date`, with each block once. */
+/** "This week" for every day of the window around `date` (`weekWindow` of @emunas/calendar), with each block once. */
 export function thisWeekWindow(corpus: CatalogCorpus, ed: Ed, date: string, cal: Calendar = defaultCalendar): ThisWeekWindow {
-  const blocks = new Map<WeekBlockKey, OccasionPick>();
-  const seasons = new Map<WeekBlockKey, SeasonPick>();
-  const days: ThisWeekDay[] = [];
-  for (let i = -WEEK_DAYS_BEFORE; i <= WEEK_DAYS_AFTER; i++) {
-    const m = thisWeekModel(corpus, ed, addIsoDays(date, i), cal);
-    const keys: WeekBlockKey[] = [];
-    for (const p of [...(m.parsha ? [m.parsha] : []), ...m.zmanim]) {
-      const key = weekBlockKey(p);
-      if (!blocks.has(key)) blocks.set(key, p);
-      keys.push(key);
-    }
-    const links: WeekBlockKey[] = [];
-    for (const p of m.seasons) {
-      const key = seasonBlockKey(p);
-      if (!seasons.has(key)) seasons.set(key, p);
-      links.push(key);
-    }
-    days.push({ date: m.date, hebrewDate: m.hebrewDate, blocks: keys, seasons: links });
-  }
-  const today = days[WEEK_DAYS_BEFORE]!;
-  return { today, days, blocks, seasons };
-}
-
-/** A Hebrew day and month in the edition's script, apart, so a message can join them (`בכ"ה בכסלו`). */
-export interface HebrewDayParts {
-  /** `25` / `כ"ה` */
-  readonly day: string;
-  /** `Kislev` / `כסלו` */
-  readonly month: string;
-}
-
-/** The Hebrew day and month of `date` in the edition, or null past the table. */
-export function hebrewDayParts(cal: Calendar, date: string, ed: Ed): HebrewDayParts | null {
-  const h = cal.hebrewDate(date);
-  if (!h) return null;
-  return LANG_SCRIPT[ed] === "latin" ? { day: String(h.day), month: h.monthName } : { day: hebrewNumeral(h.day), month: h.monthNameHe };
-}
-
-/** The Hebrew date of `date` in the edition (`5 Kislev 5787` / `ה' כסלו תשפ"ז`). */
-export function hebrewDateLabel(cal: Calendar, date: string, ed: Ed): string | null {
-  const h = cal.hebrewDate(date);
-  const parts = hebrewDayParts(cal, date, ed);
-  if (!h || !parts) return null;
-  const year = LANG_SCRIPT[ed] === "latin" ? String(h.year) : (hebrewYearParts(h.year)?.hebrew ?? String(h.year));
-  return `${parts.day} ${parts.month} ${year}`;
+  return weekWindow(date, (d) => {
+    const m = thisWeekModel(corpus, ed, d, cal);
+    return {
+      info: { hebrewDate: m.hebrewDate },
+      blocks: [...(m.parsha ? [m.parsha] : []), ...m.zmanim].map((p) => [weekBlockKey(p), p] as const),
+      seasons: m.seasons.map((p) => [seasonPickKey(p), p] as const),
+    };
+  });
 }
 
 export interface CorpusTotals {

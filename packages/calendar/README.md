@@ -56,6 +56,19 @@ nearestOccasion("2027-05-21", { maxLength: 8 });      // Lag BaOmer, 4 days ahea
   visitor's day in a browser, UTC on Workers/CI). Outside the table range every function returns
   `null`. Hebrew days start at nightfall; this package works in whole civil days.
 
+### The build-day week window (`@emunas/calendar/week`, `@emunas/calendar/week-client`)
+
+The "this week" blocks of Library's title page and home share these, kept off the main entry so
+its bundle stays small:
+
+- `@emunas/calendar/week` (build time): `buildDate(env, now?)` (`EMUNAS_BUILD_DATE` or today in
+  America/New_York), `addIsoDays`, `weekOccasions(source, date, cal)` (the parsha and the
+  current or upcoming zmanim of a day, with the shiur refs a site's corpus has for them),
+  `weekWindow(date, day)` (build day −`WEEK_DAYS_BEFORE` … +`WEEK_DAYS_AFTER`, each day's blocks
+  keyed by `parshaBlockKey` / `zmanBlockKey` / `seasonBlockKey`) and `hebrewDateLabel`.
+- `@emunas/calendar/week-client` (browser): `showVisitorDay(document)` swaps the build-day blocks
+  for the visitor's local day from the page's inert templates; without JS the build day stays.
+
 ## Keys
 
 Parsha keys and occasion keys are plain strings in the one occasion namespace of
