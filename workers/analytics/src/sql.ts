@@ -1,6 +1,6 @@
 /**
  * Every SQL string of the Worker: the D1 statements (salts, rollup tables; schema in
- * migrations/0001_init.sql) and the Analytics Engine SQL API queries of the daily rollup.
+ * migrations/) and the Analytics Engine SQL API queries of the daily rollup.
  *
  * Nothing untrusted is ever put into a string here. D1 values go through `bind`. The AE SQL API
  * has no bind parameters, so its queries take only two things, both checked before use:
@@ -73,6 +73,29 @@ export const AE = {
   /** Distinct daily visitor hashes across all sites. */
   vhAll: (ds: EventDataset, day: string): string =>
     `SELECT count(DISTINCT blob13) AS visitors FROM ${ds} WHERE ${dayRange(day)} AND blob13 != ''`,
+
+  // Engagement (analytics.md "Engagement: what to watch instead of bounce"). The per-visitor
+  // queries return one row per `vh` (or `vh` and path/host); the rollup joins and counts them in
+  // memory and writes counts only. No `vh` ever reaches D1.
+
+  /** Distinct visitors with a `play_start`, per site. */
+  playVisitors: (ds: EventDataset, day: string): string =>
+    `SELECT blob2 AS site, count(DISTINCT blob13) AS play_visitors FROM ${ds} WHERE ${dayRange(day)} AND blob1 = 'play_start' AND blob13 != '' GROUP BY site`,
+  /** Distinct visitors per `listen_milestone` percentage (`double1`), per site. */
+  milestoneVisitors: (ds: EventDataset, day: string): string =>
+    `SELECT blob2 AS site, double1 AS pct, count(DISTINCT blob13) AS milestone_visitors FROM ${ds} WHERE ${dayRange(day)} AND blob1 = 'listen_milestone' AND blob13 != '' GROUP BY site, pct`,
+  /** Seconds listened (`listen` rows, `sec` in `double1`), per site; every row, with or without `vh`. */
+  listenSeconds: (ds: EventDataset, day: string): string =>
+    `SELECT blob2 AS site, SUM(_sample_interval * double1) AS listen_seconds FROM ${ds} WHERE ${dayRange(day)} AND blob1 = 'listen' GROUP BY site`,
+  /** Per site and visitor: the hosts of their `outbound` events (`host` in `blob6`). */
+  outboundByVisitor: (ds: EventDataset, day: string): string =>
+    `SELECT blob2 AS site, blob13 AS vh, blob6 AS host, SUM(_sample_interval) AS outbound FROM ${ds} WHERE ${dayRange(day)} AND blob1 = 'outbound' AND blob13 != '' GROUP BY site, vh, host`,
+  /** Per site and visitor: the visitors who started playing. */
+  playByVisitor: (ds: EventDataset, day: string): string =>
+    `SELECT blob2 AS site, blob13 AS vh, SUM(_sample_interval) AS plays FROM ${ds} WHERE ${dayRange(day)} AND blob1 = 'play_start' AND blob13 != '' GROUP BY site, vh`,
+  /** Per site and visitor: the path of their first `visit` of the day (`d` = 1 in `double1`). */
+  landingByVisitor: (ds: EventDataset, day: string): string =>
+    `SELECT blob2 AS site, blob13 AS vh, blob4 AS path, SUM(_sample_interval) AS landings FROM ${ds} WHERE ${dayRange(day)} AND blob1 = 'visit' AND double1 = 1 AND blob13 != '' GROUP BY site, vh, path`,
 } as const;
 
 /** D1 statements (bind parameters only). */
@@ -87,11 +110,18 @@ export const SQL = {
     deleteTotalDay: "DELETE FROM daily_total WHERE day = ?1",
     deleteSinceDay: "DELETE FROM daily_since WHERE day = ?1",
     deleteEventsDay: "DELETE FROM daily_events WHERE day = ?1",
+    deleteEngagementDay: "DELETE FROM daily_engagement WHERE day = ?1",
+    deleteMilestonesDay: "DELETE FROM daily_milestones WHERE day = ?1",
+    deleteLandingDay: "DELETE FROM daily_landing WHERE day = ?1",
     insertSite:
       "INSERT INTO daily_site (day, site, pageviews, visitors, visits, visits_first_day, visits_first_week, visits_first_month, vh_visitors) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
     insertTotal: "INSERT INTO daily_total (day, vh_visitors) VALUES (?1, ?2)",
     insertSince: "INSERT INTO daily_since (day, site, since, visits) VALUES (?1, ?2, ?3, ?4)",
     insertEvents: "INSERT INTO daily_events (day, site, name, events) VALUES (?1, ?2, ?3, ?4)",
+    insertEngagement:
+      "INSERT INTO daily_engagement (day, site, play_visitors, listen_seconds, onward_library, onward_analyze, onward_visitors) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+    insertMilestone: "INSERT INTO daily_milestones (day, site, pct, visitors) VALUES (?1, ?2, ?3, ?4)",
+    insertLanding: "INSERT INTO daily_landing (day, site, path, landings, played, onward) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     markRolled: "INSERT OR REPLACE INTO rollup_days (day, rolled_at) VALUES (?1, ?2)",
   },
 } as const;
