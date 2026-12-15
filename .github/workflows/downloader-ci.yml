@@ -1,0 +1,37 @@
+name: downloader-ci
+
+# Tests the downloaders (tools/downloader: core, console program, window) on pull requests that touch
+# them. Releasing is downloader-release.yml. Separate from ci.yml, which is about the sites.
+
+on:
+  pull_request:
+    paths:
+      - "tools/downloader/**"
+      - ".github/workflows/downloader-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downloader-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: tools/downloader/global.json
+      - name: Tests (xunit)
+        run: dotnet test tools/downloader/tests --configuration Release
+      - name: Publish the window for Linux (trimmed, warnings are errors)
+        run: dotnet publish tools/downloader/gui -c Release -r linux-x64 -o /tmp/gui --nologo

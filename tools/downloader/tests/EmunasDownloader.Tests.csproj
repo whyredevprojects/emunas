@@ -17,5 +17,6 @@
   <ItemGroup>
     <ProjectReference Include="..\core\Emunas.Downloads.Core.csproj" />
     <ProjectReference Include="..\src\EmunasDownloader.csproj" />
+    <ProjectReference Include="..\gui\EmunasDownloader.Gui.csproj" />
   </ItemGroup>
 </Project>
