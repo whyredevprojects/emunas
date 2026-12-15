@@ -12,6 +12,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="Downloads.Engine" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\core\Emunas.Downloads.Core.csproj" />
     <ProjectReference Include="..\src\EmunasDownloader.csproj" />
   </ItemGroup>
 </Project>

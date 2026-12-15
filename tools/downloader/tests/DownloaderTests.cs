@@ -112,7 +112,7 @@ public sealed class ManifestTests
     {
         var m = ManifestParser.Parse(Valid);
         using var dir = new TempDir();
-        var plan = Selection.Plan(dir.Path, m.Files);
+        var plan = LocalFiles.Plan(dir.Path, m.Files);
         Directory.CreateDirectory(Path.GetDirectoryName(plan[0].FullPath)!);
         File.WriteAllBytes(plan[0].FullPath, new byte[100]); // complete (right size)
         Directory.CreateDirectory(Path.GetDirectoryName(plan[1].FullPath)!);
@@ -120,7 +120,7 @@ public sealed class ManifestTests
         Directory.CreateDirectory(Path.GetDirectoryName(plan[2].FullPath)!);
         File.WriteAllBytes(plan[2].FullPath, new byte[10]); // outdated: wrong size
 
-        var check = Selection.Check(plan);
+        var check = LocalFiles.Check(plan);
         Assert.Equal(new Amount(3, 450), check.Total);
         Assert.Equal(new Amount(1, 100), check.Complete);
         Assert.Equal(120, check.PartialBytes);
@@ -230,7 +230,7 @@ public sealed class FileDownloaderTests
         {
             var url = Server.Add(name, content);
             var f = new ManifestFile(url, size ?? content.Length, withMd5 ? FakeServer.Md5(content) : null, "c", "original", name);
-            return Selection.Plan(Dir.Path, [f])[0];
+            return LocalFiles.Plan(Dir.Path, [f])[0];
         }
 
         public void Dispose()
@@ -526,10 +526,10 @@ public sealed class UiTests
     [Fact]
     public void Sizes_read_plainly()
     {
-        Assert.Equal("15.4 GB", Ui.Size(15_400_000_000));
-        Assert.Equal("76 MB", Ui.Size(76_440_547));
-        Assert.Equal("1,142 files", Ui.Count(1142, "file", "files"));
-        Assert.Equal("1 file", Ui.Count(1, "file", "files"));
+        Assert.Equal("15.4 GB", Texts.Size(15_400_000_000));
+        Assert.Equal("76 MB", Texts.Size(76_440_547));
+        Assert.Equal("1,142 files", Texts.Count(1142, "file", "files"));
+        Assert.Equal("1 file", Texts.Count(1, "file", "files"));
     }
 
     [Fact]
@@ -547,5 +547,5 @@ public sealed class UiTests
 
     [Fact]
     public void Default_folder_is_in_documents() =>
-        Assert.EndsWith("Shiurim - Harav Moshe Wolfson", Ui.DefaultFolder(), StringComparison.Ordinal);
+        Assert.EndsWith("Shiurim - Harav Moshe Wolfson", Texts.DefaultFolder(), StringComparison.Ordinal);
 }

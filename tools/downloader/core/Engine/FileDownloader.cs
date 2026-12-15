@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 
-namespace Emunas.Downloader;
+namespace Downloads.Engine;
 
 /// <summary>What happened to one file.</summary>
 public enum FileOutcome
@@ -17,6 +17,10 @@ public interface IFileProgress
 {
     /// <summary>The file has this many bytes on disk before fetching (a resumed .part, or 0).</summary>
     void Start(long bytesOnDisk);
+    /// <summary>The file's full size, once known: at once when the catalog gives it, else from the server's reply.</summary>
+    void Length(long totalBytes)
+    {
+    }
     /// <summary>Bytes received from the network.</summary>
     void Advance(long bytes);
     void Status(string text);
@@ -33,6 +37,12 @@ public sealed class DownloadSettings
     public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
     /// <summary>An attempt that brought at least this much resets the attempt count (a flaky but working line).</summary>
     public long ProgressResetBytes { get; init; } = 1 << 20;
+    /// <summary>
+    /// At most this many files fetched from one host at the same time (null: no cap besides the run's
+    /// parallelism). A file waiting for its host keeps its place in the run, so with a cap, mix hosts
+    /// in the plan rather than grouping them.
+    /// </summary>
+    public int? MaxPerHost { get; init; }
 }
 
 /// <summary>
@@ -43,12 +53,33 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
 {
     private const int BufferSize = 1 << 16;
     private readonly DownloadSettings _s = settings ?? new DownloadSettings();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _hosts = new(StringComparer.OrdinalIgnoreCase);
+
+    private SemaphoreSlim? HostGate(string url) =>
+        _s.MaxPerHost is { } max && Uri.TryCreate(url, UriKind.Absolute, out var u)
+            ? _hosts.GetOrAdd(u.Host, _ => new SemaphoreSlim(Math.Max(1, max)))
+            : null;
 
     public async Task<FileOutcome> RunAsync(PlannedFile p, IFileProgress progress, CancellationToken ct)
     {
-        var f = p.File;
         if (await IsCompleteAsync(p, progress, ct).ConfigureAwait(false)) return FileOutcome.AlreadyComplete;
+        var gate = HostGate(p.File.Url);
+        if (gate is null) return await FetchWithRetriesAsync(p, progress, ct).ConfigureAwait(false);
+        if (gate.CurrentCount == 0) progress.Status("waiting for the server");
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await FetchWithRetriesAsync(p, progress, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
 
+    private async Task<FileOutcome> FetchWithRetriesAsync(PlannedFile p, IFileProgress progress, CancellationToken ct)
+    {
+        var f = p.File;
         var failures = 0;
         while (true)
         {
@@ -87,7 +118,9 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
     {
         var f = p.File;
         var fi = new FileInfo(p.FullPath);
-        if (!fi.Exists || fi.Length != f.Size) return false;
+        var size = f.Size ?? verified.KnownSize(f.Path);
+        if (!fi.Exists) return false;
+        if (size is null ? f.Md5 is null : fi.Length != size) return false;
         if (f.Md5 is null || verified.IsVerified(f.Path, f.Md5)) return true;
         progress.Status("checking");
         var md5 = await Md5Async(p.FullPath, ct).ConfigureAwait(false);
@@ -110,11 +143,15 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
             have = 0;
         }
         progress.Start(have);
-        if (have == f.Size) return;
+        if (f.Size is { } known)
+        {
+            progress.Length(known);
+            if (have == known) return;
+        }
 
         Local(() => Directory.CreateDirectory(Path.GetDirectoryName(p.FullPath)!));
         progress.Status(have > 0 ? "resuming" : "downloading");
-        if (have > 0) log.Write($"{f.Path}: resuming at {have} of {f.Size} bytes");
+        if (have > 0) log.Write($"{f.Path}: resuming at {have}{(f.Size is { } sz ? $" of {sz}" : "")} bytes");
 
         using var req = new HttpRequestMessage(HttpMethod.Get, f.Url);
         if (have > 0) req.Headers.Range = new RangeHeaderValue(have, null);
@@ -131,6 +168,8 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
             throw new DownloadException(ErrorKind.Timeout, "no response");
         }
 
+        // The size the finished file must have: the catalog's, else what the server says (null: until the body ends).
+        long? expected = f.Size;
         using (res)
         {
             long start;
@@ -138,14 +177,22 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
             {
                 var range = res.Content.Headers.ContentRange;
                 if (range?.From != have) throw new DownloadException(ErrorKind.Network, $"server resumed at {range?.From}, wanted {have}");
-                if (range.Length is { } len && len != f.Size)
-                    throw new DownloadException(ErrorKind.Changed, $"server has {len} bytes, the list says {f.Size}");
+                if (range.Length is { } len)
+                {
+                    if (expected is not null && len != expected)
+                        throw new DownloadException(ErrorKind.Changed, $"server has {len} bytes, the list says {expected}");
+                    expected = len;
+                }
                 start = have;
             }
             else if (res.StatusCode == HttpStatusCode.OK)
             {
-                if (res.Content.Headers.ContentLength is { } len && len != f.Size)
-                    throw new DownloadException(ErrorKind.Changed, $"server has {len} bytes, the list says {f.Size}");
+                if (res.Content.Headers.ContentLength is { } len)
+                {
+                    if (expected is not null && len != expected)
+                        throw new DownloadException(ErrorKind.Changed, $"server has {len} bytes, the list says {expected}");
+                    expected = len;
+                }
                 start = 0;
             }
             else if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
@@ -162,19 +209,21 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
             }
 
             if (start == 0 && have > 0) progress.Start(0);
-            await CopyAsync(res, p, start, progress, ct).ConfigureAwait(false);
+            if (f.Size is null && expected is { } learnt) progress.Length(learnt);
+            await CopyAsync(res, p, start, expected, progress, ct).ConfigureAwait(false);
         }
 
         var got = PartLength(p);
-        if (got < f.Size) throw new DownloadException(ErrorKind.Network, $"connection ended at {got} of {f.Size} bytes");
-        if (got > f.Size)
+        if (expected is null) return; // no length anywhere: the body ended normally, so it is all there
+        if (got < expected) throw new DownloadException(ErrorKind.Network, $"connection ended at {got} of {expected} bytes");
+        if (got > expected)
         {
             Local(() => File.Delete(p.PartPath));
-            throw new DownloadException(ErrorKind.Changed, $"got {got} bytes, the list says {f.Size}");
+            throw new DownloadException(ErrorKind.Changed, $"got {got} bytes, expected {expected}");
         }
     }
 
-    private async Task CopyAsync(HttpResponseMessage res, PlannedFile p, long start, IFileProgress progress, CancellationToken ct)
+    private async Task CopyAsync(HttpResponseMessage res, PlannedFile p, long start, long? expected, IFileProgress progress, CancellationToken ct)
     {
         var file = Local(() =>
         {
@@ -189,7 +238,7 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
             await using (body.ConfigureAwait(false))
             {
                 var buffer = new byte[BufferSize];
-                var remaining = p.File.Size - start;
+                var remaining = expected - start ?? long.MaxValue;
                 using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 while (remaining > 0)
                 {
@@ -240,8 +289,10 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
                 throw new DownloadException(ErrorKind.Corrupt, $"MD5 {md5}, the list says {f.Md5}");
             }
         }
+        var length = PartLength(p);
         Local(() => File.Move(p.PartPath, p.FullPath, overwrite: true));
         if (f.Md5 is not null) verified.MarkVerified(f.Path, f.Md5);
+        else if (f.Size is null) verified.MarkComplete(f.Path, length);
     }
 
     public static async Task<string> Md5Async(string path, CancellationToken ct)

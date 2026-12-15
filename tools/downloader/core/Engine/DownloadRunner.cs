@@ -1,4 +1,4 @@
-namespace Emunas.Downloader;
+namespace Downloads.Engine;
 
 /// <summary>Progress of a whole run: one handle per file being worked on.</summary>
 public interface IRunProgress

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Downloads.Engine;
 using Spectre.Console;
 
 namespace Emunas.Downloader;
@@ -34,7 +35,7 @@ public sealed class LiveProgress(ProgressContext ctx, long bytesToDownload, int 
         public Handle(LiveProgress owner, PlannedFile file)
         {
             _owner = owner;
-            _size = file.File.Size;
+            _size = file.File.Size ?? 0;
             // Room for the name next to the bar, percentage, speed and time left (about 45 columns).
             var room = Math.Clamp(AnsiConsole.Profile.Width - 48, 16, 60);
             var name = Path.GetFileNameWithoutExtension(file.FullPath);
@@ -107,7 +108,7 @@ public sealed class PlainProgress(long bytesToDownload, int files) : IRunProgres
         var speed = bytes / Math.Max(1, now / 1000.0);
         var pct = bytesToDownload > 0 ? Math.Min(100, 100.0 * bytes / bytesToDownload) : 100;
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{pct:0}%: {Ui.Size(bytes)} of {Ui.Size(bytesToDownload)}, {Ui.Size((long)speed)}/s, {_done} of {files} files"));
+            $"{pct:0}%: {Texts.Size(bytes)} of {Texts.Size(bytesToDownload)}, {Texts.Size((long)speed)}/s, {_done} of {files} files"));
     }
 
     private sealed class Handle(PlainProgress owner) : IFileProgress

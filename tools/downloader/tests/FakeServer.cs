@@ -18,6 +18,15 @@ internal sealed class FakeServer : HttpMessageHandler
     /// <summary>The next responses are this status instead of the file.</summary>
     public Queue<HttpStatusCode> Statuses { get; } = new();
     public bool IgnoreRange { get; set; }
+    /// <summary>Send no Content-Length or Content-Range total, as a chunked response would.</summary>
+    public bool NoLength { get; set; }
+    /// <summary>Wait this long before answering, to make requests overlap.</summary>
+    public TimeSpan Latency { get; set; }
+    /// <summary>The most responses open at once (from the request until the body is closed).</summary>
+    public int MaxOpen => Volatile.Read(ref _maxOpen);
+
+    private int _open;
+    private int _maxOpen;
 
     public string Add(string name, byte[] content)
     {
@@ -38,42 +47,64 @@ internal sealed class FakeServer : HttpMessageHandler
         Convert.ToHexString(MD5.HashData(b)).ToLowerInvariant();
 #pragma warning restore CA5351
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var open = Interlocked.Increment(ref _open);
+        var max = Volatile.Read(ref _maxOpen);
+        while (open > max && Interlocked.CompareExchange(ref _maxOpen, open, max) != max) max = Volatile.Read(ref _maxOpen);
+        if (Latency > TimeSpan.Zero) await Task.Delay(Latency, cancellationToken).ConfigureAwait(false);
+        var res = Respond(request);
+        if (res.Content is not StreamContent) Interlocked.Decrement(ref _open);
+        return res;
+    }
+
+    private HttpResponseMessage Respond(HttpRequestMessage request)
     {
         var url = request.RequestUri!.AbsoluteUri;
         var from = request.Headers.Range?.Ranges.FirstOrDefault()?.From;
         lock (Requests) Requests.Add((url, from));
 
-        if (Statuses.TryDequeue(out var status)) return Task.FromResult(new HttpResponseMessage(status));
-        if (!_files.TryGetValue(url, out var content)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        if (Statuses.TryDequeue(out var status)) return new HttpResponseMessage(status);
+        if (!_files.TryGetValue(url, out var content)) return new HttpResponseMessage(HttpStatusCode.NotFound);
 
         long start = 0;
         var res = new HttpResponseMessage(HttpStatusCode.OK);
         if (from is { } f && !IgnoreRange)
         {
             if (f >= content.Length)
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable));
+                return new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable);
             start = f;
             res.StatusCode = HttpStatusCode.PartialContent;
         }
         var body = content.AsMemory((int)start).ToArray();
         long? cut = CutAfter.TryDequeue(out var c) ? c : null;
-        res.Content = new StreamContent(new CuttingStream(body, cut));
-        res.Content.Headers.ContentLength = body.Length;
+        res.Content = new StreamContent(new CuttingStream(body, cut, () => Interlocked.Decrement(ref _open)));
+        if (!NoLength) res.Content.Headers.ContentLength = body.Length;
         if (res.StatusCode == HttpStatusCode.PartialContent)
-            res.Content.Headers.ContentRange = new ContentRangeHeaderValue(start, content.Length - 1, content.Length);
-        return Task.FromResult(res);
+        {
+            res.Content.Headers.ContentRange = NoLength
+                ? new ContentRangeHeaderValue(start, content.Length - 1)
+                : new ContentRangeHeaderValue(start, content.Length - 1, content.Length);
+        }
+        return res;
     }
 
     /// <summary>A body that throws IOException (a dropped connection) after <c>cut</c> bytes.</summary>
-    private sealed class CuttingStream(byte[] data, long? cut) : Stream
+    private sealed class CuttingStream(byte[] data, long? cut, Action closed) : Stream
     {
         private int _pos;
+        private int _closed;
+
+        protected override void Dispose(bool disposing)
+        {
+            if (Interlocked.Exchange(ref _closed, 1) == 0) closed();
+            base.Dispose(disposing);
+        }
 
         public override bool CanRead => true;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
-        public override long Length => data.Length;
+        public override long Length => throw new NotSupportedException();
         public override long Position { get => _pos; set => throw new NotSupportedException(); }
 
         public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));

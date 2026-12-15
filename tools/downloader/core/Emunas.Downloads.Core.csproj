@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The download engine and the Emunas catalog, shared by the console program (src/) and the window (gui/).
+    Engine/ (namespace Downloads.Engine) uses only the .NET base library and knows nothing of Emunas: the
+    Chassidus archive downloader (yringler/chassidus-archive) vendors a copy of that folder. Change it here
+    first. Catalog/ (namespace Emunas.Downloader) is the Emunas manifest, its tree and the texts.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Emunas.Downloads.Core</AssemblyName>
+    <RootNamespace>Emunas.Downloader</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EmunasDownloader.Tests" />
+  </ItemGroup>
+</Project>

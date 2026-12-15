@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Emunas.Downloader;
+namespace Downloads.Engine;
 
 public interface ILog
 {
