@@ -25,7 +25,7 @@ of W6.1 and follows the checklist in §12. Every GitHub variable and secret is l
 | `emunas-quiet` | `apps/quiet/wrangler.jsonc` | `apps/quiet/dist` (Astro static), `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`; Worker first for `/_e/*` only | `apps/quiet/worker/index.ts` (the `/_e` forward; every page is served without running it) |
 | `emunas-live` | `apps/live/wrangler.jsonc` | `apps/live/build/client`, `not_found_handling: single-page-application`; Worker first for `/`, `/api/*`, `/admin/*`, `/_e/*` | `apps/live/worker/index.ts` |
 | `emunas-api` | `workers/api/wrangler.jsonc` (W2.6) | reached only through Live's `API` service binding (`workers_dev: false`, no route) | `workers/api/src` |
-| `emunas-analytics` | `workers/analytics/wrangler.jsonc` | `stats.<domain>`: Counterscale's dashboard behind Cloudflare Access (+ its own JWT check); the named entrypoint `Collector`, reached only through the sites' `ANALYTICS` service bindings; cron `17 3 * * *` (D1 rollup, salt cleanup). `workers_dev: false` | `workers/analytics/src` (Counterscale 3.4.1 from npm behind our wrapper) |
+| `emunas-analytics` | `workers/analytics/wrangler.jsonc` | `stats.<domain>`: Insights (`/insights`, the custom events and the D1 rollup) and Counterscale's dashboard (`/dashboard`), behind Cloudflare Access (+ its own JWT check); the named entrypoint `Collector`, reached only through the sites' `ANALYTICS` service bindings; cron `17 3 * * *` (D1 rollup, salt cleanup). `workers_dev: false` | `workers/analytics/src` (Counterscale 3.4.1 from npm behind our wrapper) |
 
 Each config has a top level (production) and `env.staging` (`emunas-home-staging`,
 `emunas-quiet-staging`, `emunas-live-staging` → `emunas-api-staging`; all three sites →
