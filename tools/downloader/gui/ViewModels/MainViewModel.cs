@@ -15,6 +15,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     public const int Parallel = 6;
     private const long SpaceMargin = 200_000_000;
+    private readonly TimeSpan _manifestTimeout;
 
     private readonly string _manifestSource;
     private readonly string? _settingsPath;
@@ -35,8 +36,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private long _toDownload;
     private int _planCount;
 
-    public MainViewModel(string manifestSource, AppSettings settings, HttpClient? http = null, string? settingsPath = null)
+    public MainViewModel(string manifestSource, AppSettings settings, HttpClient? http = null, string? settingsPath = null, TimeSpan? manifestTimeout = null)
     {
+        _manifestTimeout = manifestTimeout ?? TimeSpan.FromSeconds(90);
         _manifestSource = manifestSource;
         _settings = settings;
         _settingsPath = settingsPath;
@@ -45,7 +47,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
 
-    public ObservableCollection<NodeViewModel> Roots { get; } = [];
+    /// <summary>The top folders the search shows (the root's filtered children).</summary>
+    public ObservableCollection<NodeViewModel> Roots => _root?.Children ?? [];
     public ObservableCollection<VersionOption> Versions { get; } = [];
     public ObservableCollection<ActiveFileView> ActiveFiles { get; } = [];
 
@@ -121,8 +124,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LoadError = null;
         try
         {
-            var m = await ManifestParser.LoadAsync(_manifestSource, _http, Task.Delay, CancellationToken.None).ConfigureAwait(true);
+            // The download client has no overall timeout (big files take hours); the list must not hang.
+            using var timeout = new CancellationTokenSource(_manifestTimeout);
+            var m = await ManifestParser.LoadAsync(_manifestSource, _http, Task.Delay, timeout.Token).ConfigureAwait(true);
             Show(m);
+        }
+        catch (OperationCanceledException)
+        {
+            LoadError = Texts.ErrorMessage(ErrorKind.Timeout);
         }
         catch (ManifestException e)
         {
@@ -140,8 +149,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _bulk = true; // no summaries (or saved settings) until everything is in place
         _manifest = m;
         _root = new NodeViewModel(CatalogTree.Build(m), null, OnNodeChanged);
-        Roots.Clear();
-        foreach (var n in _root.All) Roots.Add(n);
+        OnPropertyChanged(nameof(Roots));
 
         Versions.Clear();
         var wanted = _settings.Versions?.Where(id => m.Versions.Any(v => v.Id == id)).ToList();

@@ -59,7 +59,10 @@ public sealed class EngineTests
         Assert.Equal(1, LocalFiles.Check([p], verified).UnknownSize);
         Assert.Equal(FileOutcome.Downloaded, await d.RunAsync(p, new RecordingProgress(), default));
         Assert.Equal(content, File.ReadAllBytes(p.FullPath));
-        Assert.Equal(70_000L, verified.KnownSize("c.mp3"));
+        // Nothing vouches for its length, so it is not remembered as complete: the next run fetches it again.
+        Assert.Null(verified.KnownSize("c.mp3"));
+        Assert.Equal(FileOutcome.Downloaded, await d.RunAsync(p, new RecordingProgress(), default));
+        Assert.Equal(2, server.Requests.Count);
     }
 
     [Fact]

@@ -52,7 +52,7 @@ public sealed class GuiTests : IDisposable
     }
 
     private static NodeViewModel Find(MainViewModel vm, string key) =>
-        vm.Roots.SelectMany(r => r.Descendants()).Single(n => n.Node.Key == key);
+        vm.Roots[0].Parent!.Descendants().Single(n => n.Node.Key == key); // the whole tree, whatever the search shows
 
     [Fact]
     public void First_run_ticks_everything_in_the_original_version()
@@ -123,11 +123,11 @@ public sealed class GuiTests : IDisposable
         var yiddish = Find(vm, "Yiddish Shiurim");
         Assert.Equal(["Shemos"], yiddish.Children.Select(c => c.Name));
         Assert.True(yiddish.IsExpanded);
-        Assert.Empty(Find(vm, "English Shiurim").Children);
+        Assert.Equal(["Yiddish Shiurim"], vm.Roots.Select(r => r.Name)); // non-matching collections are hidden
 
         vm.Search = "";
         Assert.Equal(2, yiddish.Children.Count);
-        Assert.Single(Find(vm, "English Shiurim").Children);
+        Assert.Equal(["Yiddish Shiurim", "English Shiurim"], vm.Roots.Select(r => r.Name));
     }
 
     [Fact]
@@ -150,6 +150,26 @@ public sealed class GuiTests : IDisposable
         vm.SelectWhatIsHereCommand.Execute(null);
         Assert.True(Find(vm, "Yiddish Shiurim").IsChecked);
         Assert.False(Find(vm, "English Shiurim").IsChecked);
+    }
+
+    [Fact]
+    public async Task A_list_that_never_arrives_ends_in_a_problem_with_try_again()
+    {
+        var hang = new HangingHandler();
+        using var http = new HttpClient(hang);
+        using var vm = new MainViewModel("https://media.test/manifest.json", new AppSettings(), http, SettingsPath, TimeSpan.FromMilliseconds(200));
+        await vm.LoadAsync();
+        Assert.False(vm.IsLoading);
+        Assert.Equal(Texts.ErrorMessage(ErrorKind.Timeout), vm.LoadError);
+    }
+
+    private sealed class HangingHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("unreachable");
+        }
     }
 
     [Fact]

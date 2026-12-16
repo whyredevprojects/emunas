@@ -87,8 +87,8 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
             long before = PartLength(p);
             try
             {
-                await FetchAsync(p, progress, ct).ConfigureAwait(false);
-                await VerifyAndFinishAsync(p, progress, ct).ConfigureAwait(false);
+                var lengthKnown = await FetchAsync(p, progress, ct).ConfigureAwait(false);
+                await VerifyAndFinishAsync(p, lengthKnown, progress, ct).ConfigureAwait(false);
                 return FileOutcome.Downloaded;
             }
             catch (Exception e) when (!ct.IsCancellationRequested && e is not DownloadException { IsFatal: true })
@@ -133,7 +133,8 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
         return false;
     }
 
-    private async Task FetchAsync(PlannedFile p, IFileProgress progress, CancellationToken ct)
+    /// <summary>Fetches into the .part file. Returns whether the file's length was known (catalog or server); false means only a normal end of the body vouches for it.</summary>
+    private async Task<bool> FetchAsync(PlannedFile p, IFileProgress progress, CancellationToken ct)
     {
         var f = p.File;
         long have = PartLength(p);
@@ -146,7 +147,7 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
         if (f.Size is { } known)
         {
             progress.Length(known);
-            if (have == known) return;
+            if (have == known) return true;
         }
 
         Local(() => Directory.CreateDirectory(Path.GetDirectoryName(p.FullPath)!));
@@ -214,13 +215,14 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
         }
 
         var got = PartLength(p);
-        if (expected is null) return; // no length anywhere: the body ended normally, so it is all there
+        if (expected is null) return false; // no length anywhere: the body ended normally, which is all we can go by
         if (got < expected) throw new DownloadException(ErrorKind.Network, $"connection ended at {got} of {expected} bytes");
         if (got > expected)
         {
             Local(() => File.Delete(p.PartPath));
             throw new DownloadException(ErrorKind.Changed, $"got {got} bytes, expected {expected}");
         }
+        return true;
     }
 
     private async Task CopyAsync(HttpResponseMessage res, PlannedFile p, long start, long? expected, IFileProgress progress, CancellationToken ct)
@@ -276,7 +278,7 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
         }
     }
 
-    private async Task VerifyAndFinishAsync(PlannedFile p, IFileProgress progress, CancellationToken ct)
+    private async Task VerifyAndFinishAsync(PlannedFile p, bool lengthKnown, IFileProgress progress, CancellationToken ct)
     {
         var f = p.File;
         if (f.Md5 is not null)
@@ -292,7 +294,10 @@ public sealed class FileDownloader(HttpClient http, VerifiedStore verified, ILog
         var length = PartLength(p);
         Local(() => File.Move(p.PartPath, p.FullPath, overwrite: true));
         if (f.Md5 is not null) verified.MarkVerified(f.Path, f.Md5);
-        else if (f.Size is null) verified.MarkComplete(f.Path, length);
+        else if (f.Size is null && lengthKnown) verified.MarkComplete(f.Path, length);
+        // With no length and no MD5, a connection closed early looks like a normal end: keep the file but don't
+        // remember it as complete, so the next run fetches it again.
+        else if (f.Size is null) log.Write($"{f.Path}: no length from the server and no MD5; kept, but it will be fetched again next time");
     }
 
     public static async Task<string> Md5Async(string path, CancellationToken ct)
