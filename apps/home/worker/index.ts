@@ -7,17 +7,23 @@
  * - `/_e/*`: the analytics, forwarded as they are to the analytics Worker's `Collector`
  *   entrypoint (service binding ANALYTICS) by `forwardAnalytics` of `@emunas/analytics/worker`,
  *   with site id "home". Any other `/_e/` path falls through to ASSETS (the 404 page).
- * - `/files/*`: the essay and article PDFs and images copied from the old site, read from R2
- *   (binding FILES, bucket `emunas`) at key `site/files/<rest>`. Only that prefix is ever read.
+ * - `/files/*`: the essay and article PDFs and images copied from the old site, and the Shiurim
+ *   Downloader release (`/files/downloader/latest/<file>` and its manifest
+ *   `/files/downloader/latest.json`, put there by .github/workflows/downloader-site.yml, same-origin
+ *   because github.com is blocked on many filtered connections), read from R2 (binding FILES,
+ *   bucket `emunas`) at key `site/files/<rest>`. Only that prefix is ever read. The object's own
+ *   HTTP metadata (Content-Type, Content-Disposition `attachment; filename="<release name>"`) is
+ *   passed on as stored.
  *
  * Supports GET and HEAD, single byte ranges (206, 416), and conditional requests (ETag,
  * If-None-Match / If-Modified-Since → 304, If-Match / If-Unmodified-Since → 412, If-Range).
  * A path that is not a valid file name, or a key that is not in R2, falls through to ASSETS,
  * which answers with the site's 404 page.
  *
- * PDF downloads are counted here, server-side (the page runs no code for them): a served PDF
- * (`shouldCount`: a GET answered 200, or 206 for a range from byte 0, so a viewer's later ranges
- * don't count again) writes one `file_download` row straight to the Analytics Engine dataset of
+ * Downloads are counted here, server-side (the page runs no code for them): a served PDF, or a
+ * downloader program (`.exe`/`.zip` under `site/files/downloader/latest/`; never the manifest or
+ * SHA256SUMS.txt) (`shouldCount`: a GET answered 200, or 206 for a range from byte 0, so a
+ * viewer's or download manager's later ranges don't count again) writes one `file_download` row straight to the Analytics Engine dataset of
  * the events (binding EVENTS) with `toPoint` of `@emunas/analytics/server`. Not counted: robots
  * (`isBotUA`), and a browser that sends Global Privacy Control (`Sec-GPC: 1`) or Do Not Track
  * (`DNT: 1`) or carries the opt-out cookie of the Privacy page. The row holds the file key, the
@@ -25,7 +31,11 @@
  * here (that needs the analytics Worker's daily salt), so `vh` stays empty on these rows.
  *
  * Responses produced here do not get `_headers` rules, so the Worker sets its own security and
- * caching headers, and `X-Robots-Tag: noindex` on workers.dev hosts.
+ * caching headers, and `X-Robots-Tag: noindex` on workers.dev hosts. The PDFs and images never
+ * change in place and are cached for a day (`CACHE_CONTROL`). The downloader files keep their
+ * names from release to release and are replaced in place, so they get `DOWNLOADER_CACHE_CONTROL`
+ * (`no-cache`: a browser revalidates every time and gets a cheap 304 while the ETag is the same),
+ * which keeps the manifest, its sizes and hashes, and the files in step right after a release.
  */
 import { EVENTS, cleanPath, fitsSpec, isBotUA, type Event } from "@emunas/analytics";
 import { toPoint, type DataPoint } from "@emunas/analytics/server";
@@ -75,6 +85,14 @@ export interface Env {
 export const FILES_PATH_PREFIX = "/files/";
 export const R2_KEY_PREFIX = "site/files/";
 export const CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
+/** The Shiurim Downloader release and its manifest, replaced in place on every release. */
+export const DOWNLOADER_KEY_PREFIX = "site/files/downloader/";
+export const DOWNLOADER_FILES_PREFIX = "site/files/downloader/latest/";
+export const DOWNLOADER_CACHE_CONTROL = "public, no-cache";
+
+export function cacheControlFor(key: string): string {
+  return key.startsWith(DOWNLOADER_KEY_PREFIX) ? DOWNLOADER_CACHE_CONTROL : CACHE_CONTROL;
+}
 
 /** Lowercase path segments of letters, digits, `-`, `_` and `.`, never `.`/`..` or empty. */
 const SEGMENT_RE = /^[a-z0-9][a-z0-9._-]*$/;
@@ -165,26 +183,33 @@ export function ifRangeMatches(h: Headers, obj: R2ObjectLike): boolean {
   return t !== null && seconds(obj.uploaded) === t;
 }
 
-function baseHeaders(obj: R2ObjectLike, url: URL): Headers {
+function baseHeaders(obj: R2ObjectLike, url: URL, key: string): Headers {
   const h = new Headers();
   obj.writeHttpMetadata(h);
   h.set("ETag", obj.httpEtag);
   h.set("Last-Modified", obj.uploaded.toUTCString());
   h.set("Accept-Ranges", "bytes");
-  h.set("Cache-Control", CACHE_CONTROL);
+  h.set("Cache-Control", cacheControlFor(key));
   h.set("X-Content-Type-Options", "nosniff");
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (isWorkersDevHost(url.hostname)) h.set("X-Robots-Tag", "noindex");
   return h;
 }
 
+/** A PDF, or a downloader program (not its manifest or SHA256SUMS.txt). */
+export function isCountedFile(key: string): boolean {
+  if (key.endsWith(".pdf")) return true;
+  return key.startsWith(DOWNLOADER_FILES_PREFIX) && (key.endsWith(".exe") || key.endsWith(".zip"));
+}
+
 /**
- * A download is a GET of a PDF answered with the whole file (200) or with a range that starts at
- * byte 0 (206): not HEAD, a revalidation (304), a failed precondition (412), an unsatisfiable range
- * (416), a later range, a missing file or an image.
+ * A download is a GET of a counted file (`isCountedFile`) answered with the whole file (200) or
+ * with a range that starts at byte 0 (206): not HEAD, a revalidation (304), a failed precondition
+ * (412), an unsatisfiable range (416), a later range, a missing file, an image, the downloader's
+ * manifest or its SHA256SUMS.txt.
  */
 export function shouldCount(method: string, status: number, range: ByteRange | null, key: string): boolean {
-  if (method !== "GET" || !key.endsWith(".pdf")) return false;
+  if (method !== "GET" || !isCountedFile(key)) return false;
   return status === 200 || (status === 206 && range !== null && range.offset === 0);
 }
 
@@ -238,7 +263,7 @@ export async function serveFile(request: Request, env: Env, key: string): Promis
   const url = new URL(request.url);
   const meta = await env.FILES.head(key);
   if (meta === null) return env.ASSETS.fetch(request);
-  const headers = baseHeaders(meta, url);
+  const headers = baseHeaders(meta, url, key);
 
   const pre = evaluatePreconditions(request.headers, meta);
   if (pre === "failed") return new Response(null, { status: 412, headers });

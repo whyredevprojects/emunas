@@ -8,7 +8,8 @@ in two forms: a window (for everyone) and a console program (for scripts and ser
 
 ### Which file?
 
-Download it from the repository's **Releases** page:
+Download it from **https://emunas.com/download/**. The page offers the right file for your computer
+and works where github.com is blocked. The same files are on the repository's **Releases** page:
 
 | Your computer | File |
 |---|---|
@@ -173,3 +174,16 @@ git tag downloader-v1.0.0 && git push origin downloader-v1.0.0
 the Mac files on a macOS runner (for the ad-hoc signature), and creates the GitHub Release with the
 ten files (five for the window, five for the console program), `SHA256SUMS.txt` and a short note for end users (which file, and the SmartScreen and
 macOS steps). The version comes from the tag.
+
+Its last job, `.github/workflows/downloader-site.yml`, puts the release on emunas.com for the
+download page: it checks the files against `SHA256SUMS.txt`, uploads them to R2 (bucket `emunas`,
+`site/files/downloader/latest/<name in lower case>`, with the original name in Content-Disposition)
+and then writes the manifest `site/files/downloader/latest.json` (version, date, and each file's
+path, size and sha256; `apps/home/scripts/downloader-manifest.ts`). The home Worker serves them at
+`/files/downloader/…`. It uploads with an R2 API token of its own (Object Read & Write on `emunas`
+only), stored as `DOWNLOADER_R2_ACCESS_KEY_ID` and `DOWNLOADER_R2_SECRET_ACCESS_KEY` on the
+`production` environment. To put an existing release on the site (or again), run that workflow by hand:
+
+```
+gh workflow run downloader-site.yml --ref main -f tag=downloader-v1.1.0
+```

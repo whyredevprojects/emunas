@@ -14,5 +14,6 @@ export const NAV: readonly NavItem[] = [
   { path: "/essays/", label: "nav.essays" },
   { path: "/sefarim/", label: "nav.sefarim" },
   { path: "/weekly-devar-torah/", label: "nav.devarTorah" },
+  { path: "/download/", label: "nav.download" },
   { path: "/contact/", label: "nav.contact" },
 ];

@@ -189,6 +189,7 @@ const others = otherUiLangs(lang).map((l) => ({ lang: l, dir: UI_DIR[l], href: h
           <ul>
             <li><a href={links.library}>{t("site.library")}</a></li>
             <li><a href={links.listen}>{t("site.analyze")}</a></li>
+            <li><a href={homePath(lang, "/download/")}>{t("footer.downloader")}</a></li>
             <li><Rich text={t("footer.byPhone")}><a slot="phone" href={CONTACT.phoneHref} dir="ltr">{CONTACT.phone}</a></Rich></li>
           </ul>
         </nav>

@@ -21,7 +21,7 @@ of W6.1 and follows the checklist in §12. Every GitHub variable and secret is l
 
 | Worker | Config | Serves | Code |
 |---|---|---|---|
-| `emunas-home` | `apps/home/wrangler.jsonc` | the landing site on `<domain>`; Worker first for `/files/*` (essay and article PDFs, images) from the `emunas` bucket, key prefix `site/files/` (`/files/essays/<slug>.pdf`, `/files/articles/<slug>.pdf`, `/files/images/<name>`; PDF downloads counted into `emunas_events` through its `EVENTS` binding) and `/_e/*` | `apps/home/worker/index.ts` |
+| `emunas-home` | `apps/home/wrangler.jsonc` | the landing site on `<domain>`; Worker first for `/files/*` (essay and article PDFs, images) from the `emunas` bucket, key prefix `site/files/` (`/files/essays/<slug>.pdf`, `/files/articles/<slug>.pdf`, `/files/images/<name>`, and the Shiurim Downloader at `/files/downloader/latest/<file>` and `/files/downloader/latest.json`, written by `downloader-site.yml`; PDF and downloader downloads counted into `emunas_events` through its `EVENTS` binding) and `/_e/*` | `apps/home/worker/index.ts` |
 | `emunas-quiet` | `apps/quiet/wrangler.jsonc` | `apps/quiet/dist` (Astro static), `html_handling: auto-trailing-slash`, `not_found_handling: 404-page`; Worker first for `/_e/*` only | `apps/quiet/worker/index.ts` (the `/_e` forward; every page is served without running it) |
 | `emunas-live` | `apps/live/wrangler.jsonc` | `apps/live/build/client`, `not_found_handling: single-page-application`; Worker first for `/`, `/api/*`, `/admin/*`, `/_e/*` | `apps/live/worker/index.ts` |
 | `emunas-api` | `workers/api/wrangler.jsonc` (W2.6) | reached only through Live's `API` service binding (`workers_dev: false`, no route) | `workers/api/src` |
@@ -229,6 +229,7 @@ without it.
 | secret | `CLOUDFLARE_API_TOKEN` | environments `production`, `staging`; repository (PR previews) | yes | deploy.yml (wrangler, D1/Vectorize sync, R2 embedding mirror); ci.yml `preview` | API token, scopes below |
 | secret | `CLOUDFLARE_ACCOUNT_ID` | same | yes | same; also the R2 S3 endpoint `https://<id>.r2.cloudflarestorage.com` | account id |
 | secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | environments (optional) | no | deploy.yml embedding mirror (and the W3.10 sync) | an R2 API token pair, read on `emunas-site-build`. Unset: derived from `CLOUDFLARE_API_TOKEN` (key id = token id, secret = sha256(token)) |
+| secret | `DOWNLOADER_R2_ACCESS_KEY_ID`, `DOWNLOADER_R2_SECRET_ACCESS_KEY` | environment `production` | only for the downloader upload | downloader-site.yml (upload of the Shiurim Downloader files) | an R2 API token pair (R2 → Manage R2 API Tokens), **Object Read & Write** on bucket `emunas` only |
 | variable | `EMUNAS_MEDIA_ORIGIN` | repository (also serves PR builds) or each environment | yes | corpus build (audio URLs), `_headers` CSP `media-src`/`connect-src` | `https://media.<domain>` (no path, no trailing slash) |
 | variable | `EMUNAS_DOMAIN` | environment `production` **only** (see "Staging vs production hosts") | one of these two | home build (links to the library and the listening app); Quiet build (canonical, hreflang, sitemaps, robots.txt, OG, cross-site links); Live build (canonical to Quiet, hreflang) | the apex, e.g. `emunas.com` (home = apex, Quiet = `library.` + it, Live = `analyze.` + it). Must match the `wrangler.jsonc` routes (§3) |
 | variable | `EMUNAS_WORKERS_SUBDOMAIN` | repository | one of these two | same, for the workers.dev hosts | the `<sub>` in `emunas-quiet.<sub>.workers.dev` (dashboard → Workers → Subdomain) |
@@ -297,8 +298,12 @@ deploy check: `CI=true npm run corpus:build -- --deploy` (fails without `EMUNAS_
 Token scopes: Workers Scripts edit, Workers Routes edit (custom domains), D1 edit, Vectorize edit,
 Workers AI read, Account settings read, and R2 limited to `emunas-site-build`. Analytics needs no
 new scope (its D1 migrations use D1 edit; Analytics Engine datasets are created on first write).
-The Analytics Read token is a separate Worker secret, never a GitHub secret. No workflow holds
-credentials for the `emunas` bucket; the build never reads R2.
+The Analytics Read token is a separate Worker secret, never a GitHub secret. The build never reads
+R2. The one workflow that writes to the `emunas` bucket is `downloader-site.yml` (the Shiurim
+Downloader files under `site/files/downloader/`). It does not use this token: it uploads over the S3
+API with its own R2 API token pair (`DOWNLOADER_R2_ACCESS_KEY_ID`, `DOWNLOADER_R2_SECRET_ACCESS_KEY` on
+the `production` environment), Object Read & Write on `emunas` only, so this token keeps no access to
+`emunas` (which also holds `transcripts/`).
 
 Environments: put required reviewers (or a branch rule "main only") on `production`.
 
@@ -375,6 +380,19 @@ them), Live, D1/Vectorize, emunas-api and emunas-analytics. It shares the `deplo
 group without cancelling: a full deploy cancels a refresh, and a refresh waits for a full deploy.
 If GitHub's schedule runs late or one run fails, the window still covers the next day. If runs
 keep failing, dispatch it by hand or push to `main`.
+
+**downloader-site.yml** (called by `downloader-release.yml` after each Shiurim Downloader release;
+manual dispatch with an existing tag, e.g. `gh workflow run downloader-site.yml --ref main -f
+tag=downloader-v1.1.0`): puts the release on the home site for `/download/`. It refuses a tag not
+matching `downloader-vX.Y.Z`, downloads the release with `gh release download`, checks it with
+`sha256sum --check` and `apps/home/scripts/downloader-manifest.ts` (exactly the ten files the page
+links, each in `SHA256SUMS.txt`), then puts the files into `emunas` with `aws s3api put-object` at
+`site/files/downloader/latest/<name in lower case>` (Content-Type, `Content-Disposition:
+attachment; filename="<release name>"`), `SHA256SUMS.txt` too, and `site/files/downloader/latest.json`
+last. It runs in the `production` environment (its own R2 key pair, Object Read & Write on `emunas`, §4; a "main
+only" branch rule there blocks the call from a tag push, so allow `downloader-v*` tags too or
+dispatch from main). It deploys nothing: the home Worker serves the new objects at once, with
+`Cache-Control: public, no-cache` under `/files/downloader/`.
 
 The data steps between the corpus build and the app builds:
 

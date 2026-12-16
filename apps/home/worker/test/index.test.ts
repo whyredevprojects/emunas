@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DataPoint } from "@emunas/analytics/server";
 import worker, {
   CACHE_CONTROL,
+  DOWNLOADER_CACHE_CONTROL,
   evaluatePreconditions,
   fileDownloadPoint,
   keyForPath,
@@ -21,14 +22,15 @@ const BYTES = new TextEncoder().encode("0123456789abcdefghij"); // 20 bytes
 const ETAG = '"5d41402abc4b2a76b9719d911017c592"';
 const UPLOADED = new Date("2026-11-16T17:00:00.000Z");
 
-function bucket(objects: Record<string, Uint8Array<ArrayBuffer>>) {
+/** `http`: the stored HTTP metadata per key (R2's writeHttpMetadata); default a PDF's Content-Type. */
+function bucket(objects: Record<string, Uint8Array<ArrayBuffer>>, http: Record<string, Record<string, string>> = {}) {
   const gets: { key: string; options: R2GetOptionsLike | undefined }[] = [];
-  const meta = (bytes: Uint8Array<ArrayBuffer>) => ({
+  const meta = (bytes: Uint8Array<ArrayBuffer>, key: string) => ({
     size: bytes.byteLength,
     httpEtag: ETAG,
     uploaded: UPLOADED,
     writeHttpMetadata(h: Headers) {
-      h.set("Content-Type", "application/pdf");
+      for (const [k, v] of Object.entries(http[key] ?? { "Content-Type": "application/pdf" })) h.set(k, v);
     },
   });
   const b: R2BucketLike & { gets: typeof gets; heads: string[] } = {
@@ -37,14 +39,14 @@ function bucket(objects: Record<string, Uint8Array<ArrayBuffer>>) {
     head: vi.fn(async (key: string) => {
       b.heads.push(key);
       const bytes = objects[key];
-      return bytes ? meta(bytes) : null;
+      return bytes ? meta(bytes, key) : null;
     }),
     get: vi.fn(async (key: string, options?: R2GetOptionsLike): Promise<R2ObjectBodyLike | null> => {
       gets.push({ key, options });
       const bytes = objects[key];
       if (!bytes) return null;
       const slice = options?.range ? bytes.slice(options.range.offset, options.range.offset + options.range.length) : bytes;
-      return { ...meta(bytes), body: new Response(slice).body! };
+      return { ...meta(bytes, key), body: new Response(slice).body! };
     }),
   };
   return b;
@@ -80,12 +82,30 @@ function analytics(): Env["ANALYTICS"] & { calls: Request[] } {
   };
 }
 
+const DL = "site/files/downloader/latest/";
+const DL_HTTP: Record<string, Record<string, string>> = {
+  [`${DL}shiurim-downloader-windows.exe`]: {
+    "Content-Type": "application/vnd.microsoft.portable-executable",
+    "Content-Disposition": 'attachment; filename="Shiurim-Downloader-Windows.exe"',
+  },
+  [`${DL}shiurim-downloader-mac-applesilicon.zip`]: {
+    "Content-Type": "application/zip",
+    "Content-Disposition": 'attachment; filename="Shiurim-Downloader-Mac-AppleSilicon.zip"',
+  },
+  [`${DL}sha256sums.txt`]: { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": 'attachment; filename="SHA256SUMS.txt"' },
+  "site/files/downloader/latest.json": { "Content-Type": "application/json; charset=utf-8" },
+};
+
 function env() {
   const ASSETS = assets();
-  const FILES = bucket({
-    "site/files/essays/noach.pdf": BYTES,
-    "site/files/images/portrait.jpg": BYTES,
-  });
+  const FILES = bucket(
+    {
+      "site/files/essays/noach.pdf": BYTES,
+      "site/files/images/portrait.jpg": BYTES,
+      ...Object.fromEntries(Object.keys(DL_HTTP).map((k) => [k, BYTES])),
+    },
+    DL_HTTP,
+  );
   return { ASSETS, FILES, ANALYTICS: analytics(), EVENTS: events() } satisfies Env;
 }
 
@@ -307,6 +327,16 @@ describe("shouldCount", () => {
     for (const status of [304, 412, 416, 404, 503]) expect(shouldCount("GET", status, null, KEY), String(status)).toBe(false);
     expect(shouldCount("GET", 200, null, "site/files/images/portrait.jpg")).toBe(false);
   });
+  it("counts the downloader programs, never its manifest, SHA256SUMS.txt or programs elsewhere", () => {
+    expect(shouldCount("GET", 200, null, `${DL}shiurim-downloader-windows.exe`)).toBe(true);
+    expect(shouldCount("GET", 206, { offset: 0, length: 5 }, `${DL}shiurim-downloader-mac-intel.zip`)).toBe(true);
+    expect(shouldCount("GET", 206, { offset: 9, length: 5 }, `${DL}shiurim-downloader-mac-intel.zip`)).toBe(false);
+    expect(shouldCount("HEAD", 200, null, `${DL}shiurim-downloader-windows.exe`)).toBe(false);
+    expect(shouldCount("GET", 200, null, `${DL}sha256sums.txt`)).toBe(false);
+    expect(shouldCount("GET", 200, null, "site/files/downloader/latest.json")).toBe(false);
+    expect(shouldCount("GET", 200, null, "site/files/images/setup.exe")).toBe(false);
+    expect(shouldCount("GET", 200, null, "site/files/downloader/old/shiurim-downloader-windows.exe")).toBe(false);
+  });
 });
 
 describe("mayCount and refHost", () => {
@@ -424,5 +454,61 @@ describe("/_e/* forwarding", () => {
     expect((await worker.fetch(req("/_e/other"), e)).status).toBe(404);
     expect(e.ANALYTICS.calls).toHaveLength(0);
     expect(e.ASSETS.calls).toHaveLength(1);
+  });
+});
+
+describe("Shiurim Downloader files", () => {
+  const get = (path: string, init: RequestInit = {}) =>
+    req(path, { ...init, headers: { "user-agent": BROWSER, referer: "https://example.org/download/", ...(init.headers as Record<string, string> | undefined) } });
+
+  it("serves a program as an attachment with its stored type and name, revalidated every time", async () => {
+    const e = env();
+    const res = await worker.fetch(get("/files/downloader/latest/shiurim-downloader-windows.exe"), e);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/vnd.microsoft.portable-executable");
+    expect(res.headers.get("content-disposition")).toBe('attachment; filename="Shiurim-Downloader-Windows.exe"');
+    expect(res.headers.get("content-length")).toBe("20");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBe(DOWNLOADER_CACHE_CONTROL);
+    expect(DOWNLOADER_CACHE_CONTROL).toBe("public, no-cache");
+    expect(await res.text()).toBe("0123456789abcdefghij");
+  });
+
+  it("serves the manifest as JSON, inline and revalidated, and answers a revalidation with 304", async () => {
+    const e = env();
+    const res = await worker.fetch(get("/files/downloader/latest.json"), e);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toBeNull();
+    expect(res.headers.get("cache-control")).toBe(DOWNLOADER_CACHE_CONTROL);
+    const again = await worker.fetch(get("/files/downloader/latest.json", { headers: { "if-none-match": ETAG } }), e);
+    expect(again.status).toBe(304);
+    expect(again.headers.get("cache-control")).toBe(DOWNLOADER_CACHE_CONTROL);
+  });
+
+  it("counts a program download as file_download with its key, not the manifest or SHA256SUMS.txt", async () => {
+    const e = env();
+    await worker.fetch(get("/files/downloader/latest.json"), e);
+    await worker.fetch(get("/files/downloader/latest/sha256sums.txt"), e);
+    expect(e.EVENTS.points).toEqual([]);
+    const res = await worker.fetch(get("/files/downloader/latest/shiurim-downloader-mac-applesilicon.zip"), e);
+    expect(res.headers.get("content-disposition")).toBe('attachment; filename="Shiurim-Downloader-Mac-AppleSilicon.zip"');
+    await worker.fetch(get("/files/downloader/latest/shiurim-downloader-mac-applesilicon.zip", { headers: { range: "bytes=10-" } }), e);
+    expect(e.EVENTS.points).toHaveLength(1);
+    const blobs = e.EVENTS.points[0]!.blobs;
+    expect(blobs.slice(0, 6)).toEqual([
+      "file_download",
+      "home",
+      "",
+      "/files/downloader/latest/shiurim-downloader-mac-applesilicon.zip",
+      "downloader/latest/shiurim-downloader-mac-applesilicon.zip",
+      "example.org",
+    ]);
+  });
+
+  it("keeps the day-long cache for the PDFs and images", async () => {
+    const e = env();
+    const res = await worker.fetch(get("/files/images/portrait.jpg"), e);
+    expect(res.headers.get("cache-control")).toBe(CACHE_CONTROL);
   });
 });

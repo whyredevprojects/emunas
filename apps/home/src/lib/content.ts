@@ -17,6 +17,8 @@ export const CONTACT = {
 } as const;
 
 export const EXTERNAL = {
+  /** Every Shiurim Downloader release with its notes (the Download page serves the latest itself). */
+  downloaderReleases: "https://github.com/whyredevprojects/emunas/releases",
   /** Support the printing of the Mashgiach's sefarim (card payments, third party). */
   support: "https://secure.merchpay.com/cong-emunas-yisroel/",
   /** Weekly Devar Torah sign-up (Brevo). */

@@ -69,7 +69,7 @@ makes a build without stats. All the other e2e, cross-site and Lighthouse jobs b
 | Counterscale's "new visitor" and bounce flags, from its cookieless `/cache` hit counter | `metricsDataset` | daily visitors per site (§3). Bounce is not a KPI here: see §11 |
 | A `visit` event per counted pageview: first visit of the UTC day / ISO week / UTC month (`d`/`w`/`m`) and the time since the last visit (`since`) | `emunas_events` | weekly and monthly uniques and the share of returning readers (§3) |
 | Listening (Library: the shiur page, and the play buttons of "this week" with `play_start` `from` = `this-week`, sent once the file plays): `play_start`, `listen_milestone` (25/50/75/90% of the duration *actually listened*), `listen` (seconds, in 10 s steps), `listen_end`, `audio_version` | `emunas_events` | which shiurim are heard, and how far. Library and Analyze send all of them; home sends the first four from its This week players (the recording id, version `o`; `apps/home/src/lib/listen-stats.ts`, loaded on the first play) |
-| `download` (audio), `file_download` (home's PDFs, written by the home Worker itself) | `emunas_events` | what is taken away |
+| `download` (audio), `file_download` (home's PDFs and Shiurim Downloader programs, written by the home Worker itself) | `emunas_events` | what is taken away |
 | `search` (result-count bucket, query-length bucket, zero results, mode, filter count (Library: 1 under a spoken-language choice), script), `search_pick` (rank, kind) | `emunas_events` | whether search finds things. **Never the words searched for.** |
 | UI choices: `ui_switch`, `lang_settings`, `lang_filter` (Library's spoken-language choice: both, yi or en), `timelink`, `transcript_open`, `room_tab`, `transcript_back`, `explore_filter`, `explore_view`, `skip_undo`, `shelf`, `feedback` (never the note text), `outbound` (host only) | `emunas_events` | which features are used. Home's search field submits to the Library's search page and counts as an `outbound` to the Library host: **never the query** |
 | The daily visitor hash `vh` on every event row (server-side only) | `emunas_events` blob13 | daily uniques per site and across the three sites (§3) |
@@ -473,7 +473,7 @@ UTC day. On these sites that is not "the visitor left":
 - **A shiur page is the destination.** A Library visitor who lands on a shiur page from a shared
   link, presses play and listens for an hour has one pageview: a bounce. Listening happens in the
   audio player, not in pageviews.
-- Home's PDF downloads are served by the home Worker. They are not pageviews either.
+- Home's PDF and Shiurim Downloader downloads are served by the home Worker. They are not pageviews either.
 
 So bounce is high when the sites work, and it says nothing about listening. Watch the KPIs below
 instead. They all answer "did the visitor listen, or go on?". Keep bounce out of reports.
@@ -488,7 +488,7 @@ and UTC day. Over a longer range, sum the daily numerators and the daily denomin
 | KPI | Sites | Definition | Table |
 |---|---|---|---|
 | **Onward rate** | home (any site) | visitors with an `outbound` to the Library or Analyze host ÷ visitors. Also per target (`onward_library`, `onward_analyze`); a visitor who went to both counts once in `onward_visitors` | `daily_engagement` |
-| **PDF downloads per 100 visitors** | home | `file_download` events × 100 ÷ visitors. A rate, not a share: these rows have no `vh` (§3), so one visitor's three downloads count three, and it can pass 100 | `daily_events`, `daily_site` |
+| **PDF downloads per 100 visitors** | home | `file_download` events × 100 ÷ visitors (the Shiurim Downloader programs are `file_download` rows too, with `id` under `downloader/`; split on blob5 in Analytics Engine to tell them apart). A rate, not a share: these rows have no `vh` (§3), so one visitor's three downloads count three, and it can pass 100 | `daily_events`, `daily_site` |
 | **Play rate** | any site with `play_start` | visitors with a `play_start` ÷ visitors | `daily_engagement` |
 | **Reached 25% / 50%** | same | visitors with a `listen_milestone` of 25 (50) ÷ visitors. Milestones measure seconds actually listened ÷ duration, so skipping ahead reaches none. 75 and 90 are there too | `daily_milestones` |
 | **Minutes listened per visitor** | same | `listen_seconds` ÷ 60 ÷ visitors. Per listener: ÷ `play_visitors` instead | `daily_engagement` |

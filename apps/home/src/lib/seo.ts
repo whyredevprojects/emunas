@@ -65,7 +65,7 @@ export function headTags(input: HeadInput, homeOrigin: string, opts: { readonly 
 }
 
 /** Every page of the site, language-neutral: each is built in every language (src/pages/[...lang]/). */
-export const PAGES: readonly string[] = ["/", "/about/", "/essays/", "/sefarim/", "/weekly-devar-torah/", "/contact/", "/privacy/"];
+export const PAGES: readonly string[] = ["/", "/about/", "/essays/", "/sefarim/", "/weekly-devar-torah/", "/download/", "/contact/", "/privacy/"];
 
 /** The paths listed in the sitemap: every page in every language; the 404 page is left out. */
 export const SITEMAP_PATHS: readonly string[] = UI_LANGS.flatMap((l) => PAGES.map((p) => homePath(l, p)));
