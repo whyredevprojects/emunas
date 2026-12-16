@@ -180,7 +180,9 @@ download page: it checks the files against `SHA256SUMS.txt`, uploads them to R2 
 `site/files/downloader/latest/<name in lower case>`, with the original name in Content-Disposition)
 and then writes the manifest `site/files/downloader/latest.json` (version, date, and each file's
 path, size and sha256; `apps/home/scripts/downloader-manifest.ts`). The home Worker serves them at
-`/files/downloader/…`. To put an existing release on the site (or again), run that workflow by hand:
+`/files/downloader/…`. It uploads with an R2 API token of its own (Object Read & Write on `emunas`
+only), stored as `DOWNLOADER_R2_ACCESS_KEY_ID` and `DOWNLOADER_R2_SECRET_ACCESS_KEY` on the
+`production` environment. To put an existing release on the site (or again), run that workflow by hand:
 
 ```
 gh workflow run downloader-site.yml --ref main -f tag=downloader-v1.1.0

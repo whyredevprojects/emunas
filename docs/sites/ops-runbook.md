@@ -229,6 +229,7 @@ without it.
 | secret | `CLOUDFLARE_API_TOKEN` | environments `production`, `staging`; repository (PR previews) | yes | deploy.yml (wrangler, D1/Vectorize sync, R2 embedding mirror); ci.yml `preview` | API token, scopes below |
 | secret | `CLOUDFLARE_ACCOUNT_ID` | same | yes | same; also the R2 S3 endpoint `https://<id>.r2.cloudflarestorage.com` | account id |
 | secret | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | environments (optional) | no | deploy.yml embedding mirror (and the W3.10 sync) | an R2 API token pair, read on `emunas-site-build`. Unset: derived from `CLOUDFLARE_API_TOKEN` (key id = token id, secret = sha256(token)) |
+| secret | `DOWNLOADER_R2_ACCESS_KEY_ID`, `DOWNLOADER_R2_SECRET_ACCESS_KEY` | environment `production` | only for the downloader upload | downloader-site.yml (upload of the Shiurim Downloader files) | an R2 API token pair (R2 → Manage R2 API Tokens), **Object Read & Write** on bucket `emunas` only |
 | variable | `EMUNAS_MEDIA_ORIGIN` | repository (also serves PR builds) or each environment | yes | corpus build (audio URLs), `_headers` CSP `media-src`/`connect-src` | `https://media.<domain>` (no path, no trailing slash) |
 | variable | `EMUNAS_DOMAIN` | environment `production` **only** (see "Staging vs production hosts") | one of these two | home build (links to the library and the listening app); Quiet build (canonical, hreflang, sitemaps, robots.txt, OG, cross-site links); Live build (canonical to Quiet, hreflang) | the apex, e.g. `emunas.com` (home = apex, Quiet = `library.` + it, Live = `analyze.` + it). Must match the `wrangler.jsonc` routes (§3) |
 | variable | `EMUNAS_WORKERS_SUBDOMAIN` | repository | one of these two | same, for the workers.dev hosts | the `<sub>` in `emunas-quiet.<sub>.workers.dev` (dashboard → Workers → Subdomain) |
@@ -299,8 +300,10 @@ Workers AI read, Account settings read, and R2 limited to `emunas-site-build`. A
 new scope (its D1 migrations use D1 edit; Analytics Engine datasets are created on first write).
 The Analytics Read token is a separate Worker secret, never a GitHub secret. The build never reads
 R2. The one workflow that writes to the `emunas` bucket is `downloader-site.yml` (the Shiurim
-Downloader files under `site/files/downloader/`), with the `production` environment's token, so
-that token also needs R2 Object Read & Write on `emunas`.
+Downloader files under `site/files/downloader/`). It does not use this token: it uploads over the S3
+API with its own R2 API token pair (`DOWNLOADER_R2_ACCESS_KEY_ID`, `DOWNLOADER_R2_SECRET_ACCESS_KEY` on
+the `production` environment), Object Read & Write on `emunas` only, so this token keeps no access to
+`emunas` (which also holds `transcripts/`).
 
 Environments: put required reviewers (or a branch rule "main only") on `production`.
 
@@ -383,10 +386,10 @@ manual dispatch with an existing tag, e.g. `gh workflow run downloader-site.yml 
 tag=downloader-v1.1.0`): puts the release on the home site for `/download/`. It refuses a tag not
 matching `downloader-vX.Y.Z`, downloads the release with `gh release download`, checks it with
 `sha256sum --check` and `apps/home/scripts/downloader-manifest.ts` (exactly the ten files the page
-links, each in `SHA256SUMS.txt`), then `wrangler r2 object put`s the files into `emunas` at
+links, each in `SHA256SUMS.txt`), then puts the files into `emunas` with `aws s3api put-object` at
 `site/files/downloader/latest/<name in lower case>` (Content-Type, `Content-Disposition:
 attachment; filename="<release name>"`), `SHA256SUMS.txt` too, and `site/files/downloader/latest.json`
-last. It runs in the `production` environment (its token needs R2 write on `emunas`, §4; a "main
+last. It runs in the `production` environment (its own R2 key pair, Object Read & Write on `emunas`, §4; a "main
 only" branch rule there blocks the call from a tag push, so allow `downloader-v*` tags too or
 dispatch from main). It deploys nothing: the home Worker serves the new objects at once, with
 `Cache-Control: public, no-cache` under `/files/downloader/`.
