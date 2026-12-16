@@ -9,6 +9,8 @@
  *   off (the default) that host is 404 throughout.
  * - Named entrypoint `Collector`: reached only through the site Workers' `ANALYTICS` service
  *   binding; `/_e/collect`, `/_e/cache`, `/_e/event` (./collector.ts).
+ * - `/insights` (./insights/): our dashboard of the custom events and the D1 rollup, after the same
+ *   Access check; `/` redirects there. Counterscale's pageview dashboard stays at `/dashboard`.
  * - `/admin-redirect` (the dashboard's Admin link) goes to this Worker's page in the Cloudflare
  *   dashboard; Counterscale's own sends it to a Worker named "counterscale".
  * - `scheduled` (cron "17 3 * * *"): the daily D1 rollup and the salt cleanup (./rollup.ts).
@@ -22,6 +24,7 @@ import { COUNTRY_HEADER, IP_HEADER, SITE_HEADER } from "@emunas/analytics/worker
 import { COLLECT_SUBDOMAIN, normalizeOrigin, productionHosts } from "@emunas/links";
 import { handleCollector, type CollectorDeps, type Endpoint } from "./collector.ts";
 import type { Env } from "./env.ts";
+import { INSIGHTS_PATH, insightsFetch, isInsightsPath } from "./insights/index.ts";
 import { runDaily } from "./rollup.ts";
 import { SaltStore } from "./visitor.ts";
 
@@ -113,6 +116,8 @@ export async function publicFetch(request: Request, env: Env, ctx: ExecutionCont
   const access = await verifyAccess(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
   if (!access.ok) return new Response(access.status === 401 ? "Unauthorized" : "Forbidden", { status: access.status });
   if (url.pathname === ADMIN_PATH) return Response.redirect(adminUrl(env), 302);
+  if (url.pathname === "/" || url.pathname === "") return Response.redirect(new URL(INSIGHTS_PATH, url).toString(), 302);
+  if (isInsightsPath(url.pathname)) return insightsFetch(request, env);
   return deps.counterscale.fetch(request, env, ctx);
 }
 

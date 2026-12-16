@@ -33,7 +33,10 @@ browser ──/_e/collect, /_e/cache, /_e/event (same origin)──▶ site Work
 - **Option A (a direct collector on `e.<domain>`)** stays possible through `EMUNAS_STATS_URL` and
   the analytics Worker's `COLLECT_HOST` var, but it is off. Turning it on is a deliberate change of the
   same-origin rule, and the CSP renderer then adds that origin to `connect-src`.
-- **The dashboard** is Counterscale's, on `stats.<domain>`, behind a Cloudflare Access application.
+- **Two dashboards** share `stats.<domain>`, behind one Cloudflare Access application:
+  **Insights** (`/insights`, ours, §12; `/` redirects there) for the custom events and the D1
+  rollup, and Counterscale's (`/dashboard`) for pageviews, referrers, countries and browsers.
+- **Counterscale's dashboard** is unmodified.
   Its Admin link (`/admin-redirect`) is answered by the wrapper, which sends it to this Worker's
   page in the Cloudflare dashboard (`WORKER_NAME`); Counterscale's own names a Worker "counterscale".
   The wrapper also verifies the Access JWT, and it refuses every request while `ACCESS_TEAM_DOMAIN`
@@ -451,8 +454,10 @@ already has.
 
 **Production:**
 
-- [ ] `https://stats.<domain>/` asks for the Access login, then shows the Counterscale dashboard
-      with the sites `home`, `library` and `analyze`.
+- [ ] `https://stats.<domain>/` asks for the Access login, then redirects to `/insights`, which
+      shows the rollup and the live sections without a "not configured" or "query failed" note.
+- [ ] `https://stats.<domain>/dashboard` shows the Counterscale dashboard with the sites `home`,
+      `library` and `analyze`.
 - [ ] `https://stats.<domain>/collect`, `/cache` and `/tracker.js` → 404.
 - [ ] `https://library.<domain>/_e/collect?sid=x&p=/` from a browser → 200 `image/gif`.
 - [ ] Each site's CSP `connect-src` is exactly `'self'`: no stats host was added.
@@ -585,3 +590,33 @@ onward visitors of a range with `count(DISTINCT blob13)` over `blob1 = 'outbound
 rollup is the reference, because it classifies the Library and Analyze hosts (the production
 `library.` and `analyze.` hosts of `EMUNAS_DOMAIN`, and the `emunas-quiet` and `emunas-live`
 workers.dev hosts, staging included) and joins each visitor's landing path to their plays.
+
+## 12. Insights: the dashboard of the custom events
+
+Counterscale shows pageviews only. Everything else the sites count (listening, downloads,
+search buckets, UI choices, the visit flags, the engagement KPIs of §11) is on **Insights**, at
+`https://stats.<domain>/insights`. Code: `workers/analytics/src/insights/` (`sql.ts` the queries,
+`data.ts` the loading, `html.ts` the page, `index.ts` the handler), served by the wrapper after
+the same Access check as Counterscale's dashboard.
+
+- **Filters:** 7 days, 28 days (default), 90 days or 1 year; all sites or one. Plain links
+  (`?days=28&site=library`); anything else in the query falls back to the default.
+- **Two sources, labelled on the page.** The rollup sections (tiles, daily visitors, minutes
+  listened, engagement, returning readers, unique visitors, the events table, landing pages) read
+  D1 through yesterday, any range. The live sections (most played recordings, files served by
+  home, languages, and every event page) read Analytics Engine through today with the Worker
+  secrets `CF_ACCOUNT_ID` / `CF_BEARER_TOKEN`, capped at the 90 days it keeps. Without the
+  secrets, or when a query fails, a live section shows a note and the rest of the page still renders.
+- **Event pages** (`/insights/events/<name>`, linked from the events table, one per event in
+  `EVENTS`): events per day per site, visitor-days that sent it, then a breakdown of every prop
+  built from its spec (enums, ids, hosts, routes and languages grouped, top 25; booleans as yes/no;
+  whole numbers as sum, average, min and max), and the UI language, page, country, device and
+  browser it was sent from. A new event in `EVENTS` gets its page with no change here.
+- **Recordings are shown by id.** The Worker has no corpus data, so no titles; the ids are the
+  `data-rec` recording ids that the players send.
+- **Same privacy rules as the rest of this file.** No `vh` is read back, no search text exists to
+  show, and every value put into Analytics Engine SQL is an allow-listed constant (dataset, site,
+  event name, column) or a day the Worker computed; D1 values are bound. The page has no script and
+  loads nothing from outside (`default-src 'none'`), and is never cached (`no-store`).
+- Visitor counts mean what §3 and §11 say: distinct daily visitor hashes, summed over days
+  ("visitor-days"); shares are sums of daily numerators over sums of daily visitors.

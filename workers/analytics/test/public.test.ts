@@ -115,11 +115,32 @@ describe("public host: stats.<domain>", () => {
     const e = makeEnv();
     const deps = fakeCounterscale();
     const token = await goodToken();
-    for (const path of ["/", "/dashboard?site=library", "/resources/browser?site=library"]) {
+    for (const path of ["/dashboard?site=library", "/resources/browser?site=library"]) {
       const res = await publicFetch(stats(path, { "cf-access-jwt-assertion": token }), e, ctx, deps);
       expect(res.status).toBe(200);
     }
-    expect(deps.seen).toEqual(["/", "/dashboard", "/resources/browser"]);
+    expect(deps.seen).toEqual(["/dashboard", "/resources/browser"]);
+  });
+
+  it("serves Insights after Access: / redirects there, Counterscale never sees it", async () => {
+    const e = makeEnv();
+    const deps = fakeCounterscale();
+    const token = await goodToken();
+    const root = await publicFetch(stats("/", { "cf-access-jwt-assertion": token }), e, ctx, deps);
+    expect(root.status).toBe(302);
+    expect(root.headers.get("location")).toBe("https://stats.emunas.com/insights");
+    for (const path of ["/insights", "/insights/events/play_start?days=7"]) {
+      const res = await publicFetch(stats(path, { "cf-access-jwt-assertion": token }), e, ctx, deps);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+    }
+    expect((await publicFetch(stats("/insights/events/nope", { "cf-access-jwt-assertion": token }), e, ctx, deps)).status).toBe(404);
+    expect(deps.seen).toEqual([]);
+    for (const path of ["/", "/insights", "/insights/events/play_start"]) {
+      expect((await publicFetch(stats(path), e, ctx, deps)).status, path).toBe(401);
+      expect((await publicFetch(stats(path, { "cf-access-jwt-assertion": "a.b.c" }), e, ctx, deps)).status, path).toBe(403);
+    }
   });
 
   it("the real Counterscale dashboard renders behind the check (one React, password login off)", async () => {
