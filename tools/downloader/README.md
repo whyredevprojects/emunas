@@ -47,8 +47,8 @@ remembers what you ticked, the version and the folder. **Tick what is already in
 exactly the shiurim you already have, so Download brings just those up to date.
 
 If something goes wrong it says so in plain words, and the details are in `download-log.txt` in the
-download folder, for whoever helps you. Unfinished files end in `.part`; everything else in the folder
-is complete. `download-state.json` remembers which files were already checked, so a rerun starts
+download folder, for whoever helps you. Unfinished files end in `.part` (with a small `.part.validator`
+next to each); everything else in the folder is complete. `download-state.json` remembers which files were already checked, so a rerun starts
 quickly; deleting it is harmless.
 
 ### "Windows protected your PC" / "cannot be opened" (the program is not signed)
@@ -120,7 +120,8 @@ How a run works:
   the manifest has one) is checked once and remembered in `download-state.json`. The server is
   never asked about files already there (R2 bills every request).
 - **Resume.** Each file is fetched into `<name>.part`, with `Range: bytes=<have>-` when part of it is
-  there. After the size and MD5 check it is renamed. Ctrl+C or closing the window leaves `.part`
+  there, and `If-Range` with the ETag (or Last-Modified) its first response had, kept in
+  `<name>.part.validator`: a file that changed on the server comes back whole instead of being appended. After the size and MD5 check it is renamed. Ctrl+C or closing the window leaves `.part`
   files only.
 - **Retries.** Dropped connections, timeouts (60 s without data), 429 and 5xx are retried with
   backoff (2, 4, 8… s; `Retry-After` is honoured) up to 6 times per file without progress. 404 and a

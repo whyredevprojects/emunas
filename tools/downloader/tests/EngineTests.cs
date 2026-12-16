@@ -82,6 +82,44 @@ public sealed class EngineTests
     }
 
     [Fact]
+    public async Task A_file_that_changed_on_the_server_is_fetched_whole_not_appended()
+    {
+        using var dir = new TempDir();
+        var server = new FakeServer();
+        using var http = new HttpClient(server);
+        var verified = VerifiedStore.InMemory();
+        var old = FakeServer.Bytes(80_000, seed: 24);
+        var p = Item(dir, server, old, "e.mp3");
+        server.CutAfter.Enqueue(30_000);
+        var once = new FileDownloader(http, verified, NullLog.Instance, new DownloadSettings { Attempts = 1 });
+        await Assert.ThrowsAsync<DownloadException>(() => once.RunAsync(p, new RecordingProgress(), default));
+        Assert.Equal(30_000, new FileInfo(p.PartPath).Length);
+
+        var replaced = FakeServer.Bytes(80_000, seed: 25); // same URL and size, other bytes
+        server.Add("e.mp3", replaced);
+        await new FileDownloader(http, verified, NullLog.Instance, Fast()).RunAsync(p, new RecordingProgress(), default);
+        Assert.Equal(replaced, File.ReadAllBytes(p.FullPath));
+        Assert.Equal($"\"{FakeServer.Md5(old)}\"", server.IfRanges[^1]);
+        Assert.False(File.Exists(p.PartPath + ".validator"));
+    }
+
+    [Fact]
+    public async Task An_unchanged_file_resumes_with_if_range()
+    {
+        using var dir = new TempDir();
+        var server = new FakeServer();
+        using var http = new HttpClient(server);
+        var content = FakeServer.Bytes(60_000, seed: 26);
+        var p = Item(dir, server, content, "f.mp3");
+        server.CutAfter.Enqueue(20_000);
+
+        await new FileDownloader(http, VerifiedStore.InMemory(), NullLog.Instance, Fast()).RunAsync(p, new RecordingProgress(), default);
+        Assert.Equal(content, File.ReadAllBytes(p.FullPath));
+        Assert.Equal([null, 20_000L], server.Requests.Select(r => r.RangeFrom));
+        Assert.Equal([null, $"\"{FakeServer.Md5(content)}\""], server.IfRanges);
+    }
+
+    [Fact]
     public void Remembered_sizes_survive_a_reload_next_to_md5s()
     {
         using var dir = new TempDir();

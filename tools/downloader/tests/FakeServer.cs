@@ -18,6 +18,10 @@ internal sealed class FakeServer : HttpMessageHandler
     /// <summary>The next responses are this status instead of the file.</summary>
     public Queue<HttpStatusCode> Statuses { get; } = new();
     public bool IgnoreRange { get; set; }
+    /// <summary>Send a strong ETag (the content's MD5) and honour If-Range.</summary>
+    public bool SendETag { get; set; } = true;
+    /// <summary>The If-Range ETag of each request (null when none).</summary>
+    public List<string?> IfRanges { get; } = [];
     /// <summary>Send no Content-Length or Content-Range total, as a chunked response would.</summary>
     public bool NoLength { get; set; }
     /// <summary>Wait this long before answering, to make requests overlap.</summary>
@@ -69,6 +73,12 @@ internal sealed class FakeServer : HttpMessageHandler
 
         long start = 0;
         var res = new HttpResponseMessage(HttpStatusCode.OK);
+        var etag = new EntityTagHeaderValue($"\"{Md5(content)}\"");
+        if (SendETag) res.Headers.ETag = etag;
+        // If-Range with another ETag: the file changed, so the whole new file (200) instead of a range.
+        var ifRange = request.Headers.IfRange?.EntityTag;
+        lock (Requests) IfRanges.Add(ifRange?.Tag);
+        if (ifRange is not null && ifRange.Tag != etag.Tag) from = null;
         if (from is { } f && !IgnoreRange)
         {
             if (f >= content.Length)
