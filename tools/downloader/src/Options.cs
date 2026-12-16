@@ -1,3 +1,4 @@
+using Downloads.Engine;
 namespace Emunas.Downloader;
 
 /// <summary>Command-line options. With none at all the program runs its step-by-step wizard.</summary>

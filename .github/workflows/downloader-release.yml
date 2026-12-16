@@ -1,7 +1,7 @@
 name: downloader-release
 
-# Builds the audio downloader (tools/downloader) and publishes it as a GitHub Release, for people to
-# download and double-click. Runs only on a pushed tag `downloader-v<x.y.z>` or by hand; nothing on
+# Builds the audio downloaders (tools/downloader: the window and the console program) and publishes them
+# as a GitHub Release, for people to download and double-click. Runs only on a pushed tag `downloader-v<x.y.z>` or by hand; nothing on
 # pushes to main, and it does not touch the sites. See tools/downloader/README.md.
 # - build: the xunit tests, then the Windows (x64, ARM) and Linux files, cross-published on Ubuntu.
 # - mac: the two Mac files on a macOS runner, because Apple Silicon only runs signed binaries and only
@@ -28,6 +28,7 @@ concurrency:
 env:
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
@@ -97,7 +98,7 @@ jobs:
       - name: Release notes
         run: |
           cat > notes.md <<'EOF'
-          Download the shiurim of Harav Moshe Wolfson zt"l to your computer. Download one file below, double-click it, and answer the questions. You can close it at any time and run it again later: it continues where it stopped and fetches anything new.
+          Download the shiurim of Harav Moshe Wolfson zt"l to your computer. Download one file below and double-click it. A window opens: tick what you want (everything is ticked to start with), choose the folder, and press Download. You can close it at any time and open it again later: it continues where it stopped and fetches anything new.
 
           **Which file?**
           - **Windows** (most computers): `Shiurim-Downloader-Windows.exe`
@@ -106,11 +107,13 @@ jobs:
           - **Mac with Intel chip** (older Macs): `Shiurim-Downloader-Mac-Intel.zip`
           - **Linux**: `Shiurim-Downloader-Linux.zip`
 
+          The files with **Console** in their name are the same downloader without a window, for scripts and servers (`--help` lists its options).
+
           Not sure which Mac you have? Apple menu → About This Mac: "Chip: Apple" means Apple chip, "Processor: Intel" means Intel.
 
           **Windows says "Windows protected your PC"?** The program is not signed with a paid certificate, so Windows warns about it. Click **More info**, then **Run anyway**.
 
-          **Mac says it "cannot be opened" or "cannot verify the developer"?** Double-click the zip to unpack it. Then right-click (or Control-click) `Shiurim-Downloader`, choose **Open**, and click **Open** again. On newer macOS versions, if there is no Open button: click **Done**, open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to Shiurim-Downloader, and confirm. You only need to do this once.
+          **Mac says it "cannot be opened" or "cannot verify the developer"?** Double-click the zip to unpack it, and drag **Shiurim Downloader** to Applications if you like. Then right-click (or Control-click) **Shiurim Downloader**, choose **Open**, and click **Open** again. On newer macOS versions, if there is no Open button: click **Done**, open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to Shiurim Downloader, and confirm. You only need to do this once.
 
           `SHA256SUMS.txt` lists the checksums of the files, for those who want to check them.
 

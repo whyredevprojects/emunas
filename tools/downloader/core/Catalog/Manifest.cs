@@ -1,11 +1,17 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using Downloads.Engine;
 
 namespace Emunas.Downloader;
 
-/// <summary>One downloadable file (packages/audio/src/download-manifest.ts, ManifestFile).</summary>
-public sealed record ManifestFile(string Url, long Size, string? Md5, string Collection, string Version, string Path);
+/// <summary>
+/// One downloadable file (packages/audio/src/download-manifest.ts, ManifestFile). The manifest always
+/// gives the size; it is nullable only because <see cref="DownloadItem"/> allows catalogs without one.
+/// <see cref="DownloadItem.Path"/> starts with the version's folder: <c>Original/Yiddish Shiurim/Album/01 - A.mp3</c>.
+/// </summary>
+public sealed record ManifestFile(string Url, long? Size, string? Md5, string Collection, string Version, string Path)
+    : DownloadItem(Url, Size, Md5, Path);
 
 public sealed record ManifestCollection(string Id, string Name, string Language);
 
@@ -28,7 +34,6 @@ public sealed record Manifest(
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip)]
 [JsonSerializable(typeof(Manifest))]
-[JsonSerializable(typeof(Dictionary<string, string>))]
 internal sealed partial class ManifestJson : JsonSerializerContext;
 
 /// <summary>A manifest that cannot be used. <see cref="Exception.Message"/> is for people; Detail is for the log.</summary>
@@ -96,7 +101,7 @@ public static partial class ManifestParser
     {
         if (!Uri.TryCreate(f.Url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
             return "bad url";
-        if (f.Size <= 0) return "bad size";
+        if (f.Size is not > 0) return "bad size";
         if (f.Md5 is not null && !Md5Pattern().IsMatch(f.Md5)) return "bad md5";
         if (f.Collection is null || !collections.Contains(f.Collection)) return "unknown collection";
         if (f.Version is null || !versions.Contains(f.Version)) return "unknown version";
@@ -127,7 +132,7 @@ public static partial class ManifestParser
                 if (res.IsSuccessStatusCode) return Parse(await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
                 var kind = Errors.FromStatus(res.StatusCode);
                 if (!Errors.IsRetryable(kind) || attempt >= 4)
-                    throw new ManifestException(Errors.Message(kind), $"GET {uri} → HTTP {(int)res.StatusCode}");
+                    throw new ManifestException(Texts.ErrorMessage(kind), $"GET {uri} → HTTP {(int)res.StatusCode}");
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
@@ -135,7 +140,7 @@ public static partial class ManifestParser
                 {
                     // Not even the small list came through: for people, that is "no internet".
                     var kind = Errors.Classify(e) is ErrorKind.Network ? ErrorKind.NoInternet : Errors.Classify(e);
-                    throw new ManifestException(Errors.Message(kind), $"GET {uri}: {e.GetType().Name}: {e.Message}", e);
+                    throw new ManifestException(Texts.ErrorMessage(kind), $"GET {uri}: {e.GetType().Name}: {e.Message}", e);
                 }
             }
             await delay(TimeSpan.FromSeconds(2 * attempt), ct).ConfigureAwait(false);

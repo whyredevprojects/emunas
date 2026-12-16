@@ -1,12 +1,18 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
-namespace Emunas.Downloader;
+namespace Downloads.Engine;
 
 /// <summary>
 /// Remembers which files were checked against which MD5 (<c>download-state.json</c> in the download
-/// folder), so a rerun can skip a complete file without reading it again. Losing it costs only a
-/// re-check: files whose size matches are then hashed once more.
+/// folder), so a rerun can skip a complete file without reading it again, and the final size of files
+/// whose size the catalog does not give. Losing it costs only a re-check: files whose size matches are
+/// hashed once more, and files of unknown size are fetched again.
 /// </summary>
+/// <remarks>
+/// The file is a JSON object from relative path to a value: the MD5 (32 hex digits) for a checked file,
+/// or <c>size:&lt;bytes&gt;</c> for a finished file of unknown size.
+/// </remarks>
 public sealed class VerifiedStore
 {
     public const string FileName = "download-state.json";
@@ -34,7 +40,7 @@ public sealed class VerifiedStore
         {
             if (File.Exists(path))
             {
-                var read = JsonSerializer.Deserialize(File.ReadAllText(path), ManifestJson.Default.DictionaryStringString);
+                var read = JsonSerializer.Deserialize(File.ReadAllText(path), StateJson.Default.DictionaryStringString);
                 if (read is not null) entries = new Dictionary<string, string>(read, StringComparer.Ordinal);
             }
         }
@@ -50,11 +56,31 @@ public sealed class VerifiedStore
         lock (_lock) return _md5ByPath.TryGetValue(relativePath, out var known) && known == md5;
     }
 
-    public void MarkVerified(string relativePath, string md5)
+    /// <summary>The size a file of unknown size had when it was finished, or null.</summary>
+    public long? KnownSize(string relativePath)
     {
         lock (_lock)
         {
-            _md5ByPath[relativePath] = md5;
+            return _md5ByPath.TryGetValue(relativePath, out var v) && v.StartsWith(SizePrefix, StringComparison.Ordinal)
+                && long.TryParse(v.AsSpan(SizePrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+                ? n
+                : null;
+        }
+    }
+
+    /// <summary>Remembers that a file of unknown size was finished with <paramref name="size"/> bytes.</summary>
+    public void MarkComplete(string relativePath, long size) =>
+        Set(relativePath, SizePrefix + size.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    public void MarkVerified(string relativePath, string md5) => Set(relativePath, md5);
+
+    private const string SizePrefix = "size:";
+
+    private void Set(string relativePath, string value)
+    {
+        lock (_lock)
+        {
+            _md5ByPath[relativePath] = value;
             _dirty = true;
             if (DateTime.UtcNow - _lastSave > TimeSpan.FromSeconds(5)) SaveLocked();
         }
@@ -71,7 +97,7 @@ public sealed class VerifiedStore
         try
         {
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_md5ByPath, ManifestJson.Default.DictionaryStringString));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(_md5ByPath, StateJson.Default.DictionaryStringString));
             File.Move(tmp, _path, overwrite: true);
             _dirty = false;
             _lastSave = DateTime.UtcNow;
@@ -82,3 +108,6 @@ public sealed class VerifiedStore
         }
     }
 }
+
+[JsonSerializable(typeof(Dictionary<string, string>))]
+internal sealed partial class StateJson : JsonSerializerContext;

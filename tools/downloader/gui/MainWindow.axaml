@@ -1,0 +1,179 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Emunas.Downloader.Gui.ViewModels"
+        xmlns:core="using:Emunas.Downloader"
+        x:Class="Emunas.Downloader.Gui.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Shiurim Downloader"
+        Width="1100" Height="760" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <Style Selector="TreeViewItem" x:DataType="vm:NodeViewModel">
+      <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+    <Style Selector="TextBlock.problem">
+      <Setter Property="Foreground" Value="OrangeRed" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="20,16,20,10">
+
+    <!-- Title -->
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14" Spacing="4">
+      <TextBlock Text="{x:Static core:Texts.Title}" FontSize="24" FontWeight="SemiBold" />
+      <TextBlock Classes="muted" TextWrapping="Wrap"
+                 Text="Tick what you want, choose where to save it, and press Download. You can stop at any time: next time it continues where it stopped, and fetches anything new." />
+    </StackPanel>
+
+    <!-- Dedication: small, muted, centered, alone at the bottom. -->
+    <TextBlock DockPanel.Dock="Bottom" Text="{x:Static core:Texts.Dedication}" FlowDirection="RightToLeft"
+               HorizontalAlignment="Center" FontSize="11" Classes="muted" Margin="0,10,0,0" />
+
+    <!-- Loading and loading problems -->
+    <Panel>
+      <StackPanel IsVisible="{Binding IsLoading}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+        <TextBlock Text="Getting the list of shiurim…" HorizontalAlignment="Center" />
+        <ProgressBar IsIndeterminate="True" Width="260" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding LoadError, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" MaxWidth="520">
+        <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <Button Content="Try again" Command="{Binding LoadCommand}" HorizontalAlignment="Left" />
+      </StackPanel>
+
+      <!-- The main view -->
+      <Grid IsVisible="{Binding IsReady}" ColumnDefinitions="*,16,340" RowDefinitions="*">
+
+        <!-- What: the archive's folders and recordings -->
+        <Border Classes="card" Grid.Column="0">
+          <DockPanel IsEnabled="{Binding IsIdle}">
+            <TextBlock DockPanel.Dock="Top" Classes="heading" Text="What to download" />
+            <TextBox DockPanel.Dock="Top" Margin="0,0,0,8" Text="{Binding Search}"
+                     PlaceholderText="Search (for example: bereishis, purim, 5770)" />
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <Button Content="Tick everything" Command="{Binding SelectAllCommand}" Margin="0,0,8,0" />
+              <Button Content="Clear" Command="{Binding SelectNoneCommand}" Margin="0,0,8,0" />
+              <Button Content="Tick what is already in the folder" Command="{Binding SelectWhatIsHereCommand}"
+                      ToolTip.Tip="Ticks the recordings you already have, so Download brings them up to date and adds nothing else." />
+            </WrapPanel>
+            <TreeView ItemsSource="{Binding Roots}">
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate DataType="vm:NodeViewModel" ItemsSource="{Binding Children}">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" IsThreeState="False" MinWidth="0" Margin="0,0,6,0"
+                              VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding Here}" Classes="muted" Foreground="SeaGreen" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding Detail}" Classes="muted" VerticalAlignment="Center" Margin="12,0,4,0" />
+                  </Grid>
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+          </DockPanel>
+        </Border>
+
+        <!-- Versions, folder, summary, progress -->
+        <ScrollViewer Grid.Column="2">
+          <StackPanel Spacing="12">
+
+            <Border Classes="card">
+              <StackPanel Spacing="8" IsEnabled="{Binding IsIdle}">
+                <TextBlock Classes="heading" Text="Version" />
+                <ItemsControl ItemsSource="{Binding Versions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:VersionOption">
+                      <CheckBox IsChecked="{Binding IsSelected}" Margin="0,0,0,4">
+                        <StackPanel>
+                          <TextBlock>
+                            <Run Text="{Binding Name}" FontWeight="SemiBold" />
+                            <Run Text="  " />
+                            <Run Text="{Binding Size}" />
+                          </TextBlock>
+                          <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap" FontSize="12" />
+                        </StackPanel>
+                      </CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Both versions go in separate folders." />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="heading" Text="Save in" />
+                <TextBox Text="{Binding Folder}" IsEnabled="{Binding IsIdle}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Choose folder…" Command="{Binding BrowseCommand}" IsEnabled="{Binding IsIdle}" />
+                  <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding FreeText}" Classes="muted" FontSize="12" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock Text="{Binding SelectedText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding HereText}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ToDownloadText}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SpaceWarning}" Foreground="OrangeRed" TextWrapping="Wrap"
+                           IsVisible="{Binding SpaceWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Grid ColumnDefinitions="*,8,Auto" Margin="0,8,0,0">
+                  <Button Grid.Column="0" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                          Content="Download" Command="{Binding DownloadCommand}" FontSize="15" Padding="12,8" />
+                  <Button Grid.Column="2" Content="Stop" Command="{Binding StopCommand}" Padding="12,8" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsVisible="{Binding IsDownloading}">
+              <StackPanel Spacing="6">
+                <ProgressBar Value="{Binding ProgressValue}" Maximum="100" Height="8" />
+                <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding FilesText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding ActiveFiles}" Margin="0,6,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ActiveFileView">
+                      <StackPanel Margin="0,0,0,6">
+                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding Name}" />
+                          <Run Text="{Binding Status}" />
+                        </TextBlock>
+                        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="3" MinHeight="3" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="You can close this window at any time; nothing is lost." />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" IsVisible="{Binding ResultText, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap"
+                         Classes.problem="{Binding ResultIsProblem}" />
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Panel>
+  </DockPanel>
+</Window>

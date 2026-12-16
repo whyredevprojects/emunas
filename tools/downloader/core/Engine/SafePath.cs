@@ -1,6 +1,6 @@
 using System.Buffers;
 
-namespace Emunas.Downloader;
+namespace Downloads.Engine;
 
 /// <summary>
 /// Joins a manifest path to the download folder, and refuses anything that could land outside it

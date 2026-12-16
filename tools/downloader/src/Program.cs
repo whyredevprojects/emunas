@@ -1,5 +1,5 @@
-using System.Net;
 using System.Text;
+using Downloads.Engine;
 using Spectre.Console;
 
 namespace Emunas.Downloader;
@@ -92,7 +92,7 @@ internal sealed class App(Options options, bool ask, FileLog log)
         if (ask) Ui.Welcome();
         else AnsiConsole.MarkupLine("[bold]Shiurim of Harav Moshe Wolfson zt\"l[/]: downloader");
 
-        using var http = CreateHttpClient(options.Parallel);
+        using var http = HttpClients.Create(options.Parallel, $"EmunasDownloader/{typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1"}");
 
         Manifest manifest;
         try
@@ -130,12 +130,12 @@ internal sealed class App(Options options, bool ask, FileLog log)
         var typed = options.Dest;
         while (true)
         {
-            var folder = typed is not null ? Ui.CleanFolder(typed) : ask ? AskFolder() : Ui.DefaultFolder();
+            var folder = typed is not null ? Folders.CleanFolder(typed) : ask ? AskFolder() : Texts.DefaultFolder();
             typed = null;
-            var problem = Ui.PrepareFolder(folder, log);
+            var problem = Folders.Prepare(folder, log);
             if (problem is not null)
             {
-                Ui.Problem(Errors.Message(problem.Value) + $"\n\nFolder: {folder}");
+                Ui.Problem(Texts.ErrorMessage(problem.Value) + $"\n\nFolder: {folder}");
                 if (ask && AskRetryFolder()) continue;
                 return 1;
             }
@@ -145,7 +145,7 @@ internal sealed class App(Options options, bool ask, FileLog log)
             IReadOnlyList<PlannedFile> plan;
             try
             {
-                plan = Selection.Plan(folder, selected);
+                plan = LocalFiles.Plan(folder, selected);
             }
             catch (ArgumentException e)
             {
@@ -153,14 +153,14 @@ internal sealed class App(Options options, bool ask, FileLog log)
                 Ui.Problem("The list of shiurim could not be read. Please try again later.");
                 return 1;
             }
-            var check = Selection.Check(plan);
-            var free = Ui.FreeSpace(folder);
+            var check = LocalFiles.Check(plan, VerifiedStore.Load(folder));
+            var free = Folders.FreeSpace(folder);
             ShowSummary(manifest, collections, versions, folder, check, free);
             log.Write($"total {check.Total.Bytes}, complete {check.Complete.Bytes}, partial {check.PartialBytes}, free {free}");
 
             if (free is { } f && f < check.BytesToDownload + SpaceMargin)
             {
-                Ui.Problem($"There is not enough free space on this drive. It needs about {Ui.Size(check.BytesToDownload + SpaceMargin - f)} more.\n" +
+                Ui.Problem($"There is not enough free space on this drive. It needs about {Texts.Size(check.BytesToDownload + SpaceMargin - f)} more.\n" +
                     "Free some space, choose fewer collections, or choose another folder (for example on a USB drive).");
                 if (ask && AskRetryFolder()) continue;
                 return 1;
@@ -212,23 +212,23 @@ internal sealed class App(Options options, bool ask, FileLog log)
         if (r.AllDone)
         {
             AnsiConsole.Write(new Panel(new Markup(
-                    $"[bold green]All done![/] {Ui.Count(have, "recording is", "recordings are")} in:\n{Markup.Escape(folder)}\n\n" +
+                    $"[bold green]All done![/] {Texts.Count(have, "recording is", "recordings are")} in:\n{Markup.Escape(folder)}\n\n" +
                     "To get new shiurim later, just run this program again."))
                 .BorderColor(Color.Green));
             return 0;
         }
         if (r.Cancelled)
         {
-            AnsiConsole.MarkupLine($"[yellow]Stopped.[/] {Ui.Count(have, "recording is", "recordings are")} complete; nothing was lost.");
+            AnsiConsole.MarkupLine($"[yellow]Stopped.[/] {Texts.Count(have, "recording is", "recordings are")} complete; nothing was lost.");
             AnsiConsole.MarkupLine("Run the program again to continue where it stopped.");
             return 130;
         }
-        var lines = new List<string> { $"{Ui.Count(have, "recording is", "recordings are")} complete in:\n{Markup.Escape(folder)}" };
-        if (r.Fatal is not null) lines.Add($"[bold]The download stopped.[/] {Markup.Escape(Errors.Message(r.Fatal.Kind))}");
+        var lines = new List<string> { $"{Texts.Count(have, "recording is", "recordings are")} complete in:\n{Markup.Escape(folder)}" };
+        if (r.Fatal is not null) lines.Add($"[bold]The download stopped.[/] {Markup.Escape(Texts.ErrorMessage(r.Fatal.Kind))}");
         if (r.Failed.Count > 0)
         {
-            lines.Add($"{Ui.Count(r.Failed.Count, "file", "files")} could not be downloaded this time.");
-            foreach (var kind in r.Failed.Select(x => x.Kind).Distinct()) lines.Add(Markup.Escape(Errors.Message(kind)));
+            lines.Add($"{Texts.Count(r.Failed.Count, "file", "files")} could not be downloaded this time.");
+            foreach (var kind in r.Failed.Select(x => x.Kind).Distinct()) lines.Add(Markup.Escape(Texts.ErrorMessage(kind)));
         }
         lines.Add("Everything already downloaded is kept. Run the program again to finish.");
         if (log.Path is not null) lines.Add($"[grey]Details are in {Markup.Escape(log.Path)}[/]");
@@ -243,12 +243,12 @@ internal sealed class App(Options options, bool ask, FileLog log)
         var grid = new Grid().AddColumn(new GridColumn().NoWrap().PadRight(3)).AddColumn();
         grid.AddRow("[bold]Shiurim[/]", Markup.Escape($"{names} ({vnames})"));
         grid.AddRow("[bold]Folder[/]", Markup.Escape(folder));
-        grid.AddRow("[bold]Total[/]", $"{Ui.Count(check.Total.Files, "file", "files")}, {Ui.Size(check.Total.Bytes)}");
+        grid.AddRow("[bold]Total[/]", $"{Texts.Count(check.Total.Files, "file", "files")}, {Texts.Size(check.Total.Bytes)}");
         grid.AddRow("[bold]Already there[/]", check.Complete.Files == 0 && check.PartialBytes == 0
             ? "nothing yet"
-            : $"{Ui.Count(check.Complete.Files, "file", "files")}, {Ui.Size(check.Complete.Bytes + check.PartialBytes)}");
-        grid.AddRow("[bold]Left to download[/]", Ui.Size(check.BytesToDownload));
-        grid.AddRow("[bold]Free space[/]", free is { } f ? $"{Ui.Size(f)} on this drive" : "unknown");
+            : $"{Texts.Count(check.Complete.Files, "file", "files")}, {Texts.Size(check.Complete.Bytes + check.PartialBytes)}");
+        grid.AddRow("[bold]Left to download[/]", Texts.Size(check.BytesToDownload));
+        grid.AddRow("[bold]Free space[/]", free is { } f ? $"{Texts.Size(f)} on this drive" : "unknown");
         AnsiConsole.WriteLine();
         AnsiConsole.Write(new Panel(grid).Header("Ready").BorderColor(Color.Grey));
     }
@@ -262,7 +262,7 @@ internal sealed class App(Options options, bool ask, FileLog log)
             .UseConverter(c =>
             {
                 var a = Selection.SumOf(m, c.Id, first.Id);
-                return $"{Markup.Escape(c.Name)}  [grey]{Ui.Count(a.Files, "recording", "recordings")}, {Ui.Size(a.Bytes)}[/]";
+                return $"{Markup.Escape(c.Name)}  [grey]{Texts.Count(a.Files, "recording", "recordings")}, {Texts.Size(a.Bytes)}[/]";
             });
         foreach (var c in m.Collections) prompt.AddChoice(c).Select();
         if (m.Versions.Count > 1) AnsiConsole.MarkupLine($"[grey]Sizes are for the {Markup.Escape(first.Name.ToLowerInvariant())} recordings.[/]");
@@ -278,9 +278,9 @@ internal sealed class App(Options options, bool ask, FileLog log)
         AnsiConsole.MarkupLine("[bold]Step 2 of 3.[/] Which version?");
         foreach (var v in m.Versions) AnsiConsole.MarkupLine($"  [bold]{Markup.Escape(v.Name)}[/]: {Markup.Escape(v.Description)}");
         var size = (IEnumerable<string> vs) => Selection.Sum(m.Files.Where(f => collections.Contains(f.Collection) && vs.Contains(f.Version))).Bytes;
-        var options = m.Versions.Select(v => (Label: $"{v.Name}  [grey]{Ui.Size(size([v.Id]))}[/]", Ids: (IReadOnlyList<string>)[v.Id])).ToList();
+        var options = m.Versions.Select(v => (Label: $"{v.Name}  [grey]{Texts.Size(size([v.Id]))}[/]", Ids: (IReadOnlyList<string>)[v.Id])).ToList();
         var all = m.Versions.Select(v => v.Id).ToList();
-        options.Add(($"Both  [grey]{Ui.Size(size(all))}, in separate folders[/]", all));
+        options.Add(($"Both  [grey]{Texts.Size(size(all))}, in separate folders[/]", all));
         var chosen = AnsiConsole.Prompt(new SelectionPrompt<(string Label, IReadOnlyList<string> Ids)>()
             .AddChoices(options)
             .UseConverter(o => o.Label));
@@ -292,7 +292,7 @@ internal sealed class App(Options options, bool ask, FileLog log)
 
     private static string AskFolder()
     {
-        var def = Ui.DefaultFolder();
+        var def = Texts.DefaultFolder();
         AnsiConsole.MarkupLine("[bold]Step 3 of 3.[/] Where should the shiurim be saved?");
         AnsiConsole.MarkupLine($"Press Enter to use [bold]{Markup.Escape(def)}[/]");
         AnsiConsole.MarkupLine("[grey]or type another folder and press Enter.[/]");
@@ -301,7 +301,7 @@ internal sealed class App(Options options, bool ask, FileLog log)
         string folder;
         try
         {
-            folder = string.IsNullOrWhiteSpace(typed) ? def : Ui.CleanFolder(typed);
+            folder = string.IsNullOrWhiteSpace(typed) ? def : Folders.CleanFolder(typed);
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -314,18 +314,4 @@ internal sealed class App(Options options, bool ask, FileLog log)
 
     private static bool AskRetryFolder() =>
         AnsiConsole.Prompt(new SelectionPrompt<string>().AddChoices("Choose another folder", "Close")) == "Choose another folder";
-
-    private static HttpClient CreateHttpClient(int parallel)
-    {
-        var handler = new SocketsHttpHandler
-        {
-            ConnectTimeout = TimeSpan.FromSeconds(20),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-            MaxConnectionsPerServer = parallel + 2,
-            AutomaticDecompression = DecompressionMethods.None,
-        };
-        var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"EmunasDownloader/{typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1"}");
-        return http;
-    }
 }

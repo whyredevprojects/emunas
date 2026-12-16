@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace Emunas.Downloader;
+namespace Downloads.Engine;
 
 public enum ErrorKind
 {
@@ -15,7 +15,7 @@ public enum ErrorKind
     Corrupt,
     DiskFull,
     NotWritable,
-    /// <summary>Stopped by the person (Ctrl+C) or because another file hit a fatal error.</summary>
+    /// <summary>Stopped by the person or because another file hit a fatal error.</summary>
     Stopped,
     Other,
 }
@@ -88,19 +88,4 @@ public static class Errors
         }
         return ErrorKind.Other;
     }
-
-    /// <summary>What to tell people, in plain words.</summary>
-    public static string Message(ErrorKind kind) => kind switch
-    {
-        ErrorKind.NoInternet => "The program could not reach the internet. Please check that this computer is online, then run the program again.",
-        ErrorKind.Network => "The internet connection was interrupted. Run the program again to continue.",
-        ErrorKind.Timeout => "The connection is very slow or stopped responding. Run the program again to continue.",
-        ErrorKind.ServerBusy => "The server is busy right now. Please wait a few minutes and run the program again.",
-        ErrorKind.NotFound => "Some files are not on the server right now. Please try again another day.",
-        ErrorKind.Changed => "Some files were updated on the server. Please try again later.",
-        ErrorKind.Corrupt => "Some files arrived damaged. Run the program again to fetch them again.",
-        ErrorKind.DiskFull => "The disk is full. Free some space (or choose another folder, for example on a USB drive), then run the program again.",
-        ErrorKind.NotWritable => "The program is not allowed to save files in that folder. Please choose another folder, for example in Documents.",
-        _ => "Something went wrong. Run the program again to continue.",
-    };
 }
