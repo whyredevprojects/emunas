@@ -1,0 +1,165 @@
+---
+/**
+ * Download: the Shiurim Downloader (tools/downloader), a free program that saves the shiurim on
+ * the visitor's computer. Two big buttons (Windows, and Mac with an Apple chip), the Intel Mac
+ * line under them, how it works, the first-run warnings, every file, the console program, the
+ * checksums, and help.
+ *
+ * Complete as static HTML: every link works and both buttons are filled. lib/download.client.ts
+ * only highlights the visitor's platform and fills in the version, date and sizes from the release
+ * manifest; everything it shows is rendered `hidden`. The files are served same-origin by the
+ * Worker from R2 (lib/downloader.ts).
+ */
+import type { UiLang } from "@emunas/i18n";
+import { homePath } from "@emunas/links";
+import Base from "../../layouts/Base.astro";
+import PageHead from "../../components/PageHead.astro";
+import Rich from "../../components/Rich.astro";
+import { useT } from "../../i18n/index.ts";
+import { CONTACT, EXTERNAL } from "../../lib/content.ts";
+import { CONSOLE_EXAMPLE, DATE_LOCALE, DOWNLOADER_FILES, DOWNLOADER_SUMS, OS_WORDS, ROW_KEY, guiFile } from "../../lib/downloader.ts";
+import { langStaticPaths } from "../../lib/lang-path.ts";
+import { bareHost, currentSiteEnv } from "../../lib/site-env.ts";
+
+export const getStaticPaths = langStaticPaths;
+
+interface Props {
+  lang: UiLang;
+}
+
+const { lang } = Astro.props;
+const t = useT(lang);
+const env = currentSiteEnv();
+const win = guiFile("windows");
+const macApple = guiFile("mac-apple");
+const macIntel = guiFile("mac-intel");
+const linux = guiFile("linux");
+const gui = DOWNLOADER_FILES.filter((f) => !f.console);
+const consoleFiles = DOWNLOADER_FILES.filter((f) => f.console);
+const lists = [
+  { id: "gui", files: gui },
+  { id: "console", files: consoleFiles },
+] as const;
+---
+<Base lang={lang} page="/download/" title={t("download.title")} description={t("download.description")}>
+  <div class="wrap download-page">
+    <PageHead lang={lang} title={t("download.title")} label={t("download.label")} intro={t("download.intro")} />
+
+    <section class="get" aria-labelledby="get-h" data-download-page>
+      <h2 id="get-h" class="vh">{t("download.primaryHeading")}</h2>
+      <p class="get-note" data-note="phone" hidden>{t("download.phoneNote")}</p>
+      <div class="get-grid">
+        <div class="get-cell" data-platform="windows">
+          <a class="get-btn" href={win.path} data-file={win.path}>
+            <span class="get-yours" hidden>{t("download.yours")}</span>
+            <span class="get-main">{t("download.windows")} <span aria-hidden="true">&#8595;</span></span>
+            <span class="meta get-sub"><span data-for data-arm-for={t("download.windowsArmFor")}>{t("download.windowsFor")}</span><span><bdi dir="ltr">{win.ext}</bdi></span><span data-size hidden><bdi dir="ltr"></bdi></span></span>
+          </a>
+          <p class="get-alt" data-arm-other hidden><Rich text={t("download.windowsOther")}><a slot="link" href={win.path}><bdi dir="ltr">{win.name}</bdi></a></Rich></p>
+        </div>
+        <div class="get-cell" data-platform="mac">
+          <a class="get-btn" href={macApple.path} data-file={macApple.path}>
+            <span class="get-yours" hidden>{t("download.yours")}</span>
+            <span class="get-main">{t("download.mac")} <span aria-hidden="true">&#8595;</span></span>
+            <span class="meta get-sub"><span>{t("download.macFor")}</span><span><bdi dir="ltr">{macApple.ext}</bdi></span><span data-size hidden><bdi dir="ltr"></bdi></span></span>
+          </a>
+          <p class="get-alt"><Rich text={t("download.macIntel")}><a slot="link" href={macIntel.path}>{t("download.macIntelLink")}</a></Rich></p>
+          <p class="get-hint"><Rich text={t("download.whichMac")}>
+            <strong slot="menu" lang="en" dir="ltr">{OS_WORDS.aboutMac}</strong>
+            <bdi slot="chip" lang="en" dir="ltr">{OS_WORDS.chip}</bdi>
+            <bdi slot="intel" lang="en" dir="ltr">{OS_WORDS.intel}</bdi>
+          </Rich></p>
+        </div>
+      </div>
+      <p class="get-note" data-note="linux" hidden><Rich text={t("download.linuxNote")}><a slot="link" href={linux.path}>{t("download.linuxLink")}</a></Rich></p>
+      {lang !== "en" && <p class="get-lang"><Rich text={t("download.englishNote")}><bdi slot="name" lang="en" dir="ltr">Shiurim Downloader</bdi></Rich></p>}
+      <p class="get-version" data-version data-locale={DATE_LOCALE[lang]} hidden><Rich text={t("download.version")}><bdi slot="version" dir="ltr" data-v></bdi><span slot="date" data-d></span></Rich></p>
+    </section>
+
+    <div class="page-body page-grid">
+      <div class="prose">
+        <h2 id="how">{t("download.howHeading")}</h2>
+        <ol class="steps">
+          <li><strong>{t("download.step1Title")}</strong> {t("download.step1")}</li>
+          <li><strong>{t("download.step2Title")}</strong> {t("download.step2")}</li>
+          <li><strong>{t("download.step3Title")}</strong> {t("download.step3")}</li>
+        </ol>
+
+        <h2 id="first">{t("download.firstHeading")}</h2>
+        <p>{t("download.firstIntro")}</p>
+        <details class="howto" data-platform="windows">
+          <summary><Rich text={t("download.winSummary")}><strong slot="msg" lang="en" dir="ltr">{OS_WORDS.smartscreen}</strong></Rich></summary>
+          <ol>
+            <li><Rich text={t("download.win1")}><strong slot="more" lang="en" dir="ltr">{OS_WORDS.more}</strong></Rich></li>
+            <li><Rich text={t("download.win2")}><strong slot="run" lang="en" dir="ltr">{OS_WORDS.run}</strong></Rich></li>
+          </ol>
+        </details>
+        <details class="howto" data-platform="mac">
+          <summary>{t("download.macSummary")}</summary>
+          <ol>
+            <li><Rich text={t("download.mac1")}><strong slot="done" lang="en" dir="ltr">{OS_WORDS.done}</strong></Rich></li>
+            <li><Rich text={t("download.mac2")}><strong slot="settings" lang="en" dir="ltr">{OS_WORDS.settings}</strong></Rich></li>
+            <li><Rich text={t("download.mac3")}><strong slot="anyway" lang="en" dir="ltr">{OS_WORDS.anyway}</strong></Rich></li>
+          </ol>
+          <p class="howto-older"><Rich text={t("download.macOlder")}><strong slot="open" lang="en" dir="ltr">{OS_WORDS.open}</strong></Rich></p>
+        </details>
+
+        {lists.map((list) => (
+          <>
+            {list.id === "gui" ? (
+              <>
+                <h2 id="all">{t("download.allHeading")}</h2>
+                <p>{t("download.allIntro")}</p>
+              </>
+            ) : (
+              <>
+                <h2 id="console">{t("download.consoleHeading")}</h2>
+                <p><Rich text={t("download.consoleBody")}><code slot="help" dir="ltr">--help</code></Rich></p>
+                <p>{t("download.consoleExample")}</p>
+                <pre class="cmd" dir="ltr"><code>{CONSOLE_EXAMPLE}</code></pre>
+              </>
+            )}
+            <ul class="rows files" data-files={list.id}>
+              {list.files.map((f) => (
+                <li class="file-row" data-platform={f.platform}>
+                  <div>
+                    <div class="t">{t(ROW_KEY[f.platform])}</div>
+                    <div class="meta"><span><bdi dir="ltr">{f.name}</bdi></span><span data-size-of={f.path} hidden><bdi dir="ltr"></bdi></span></div>
+                  </div>
+                  <a class="dlbtn" href={f.path}>{t("download.get")}<span class="vh">: {t(ROW_KEY[f.platform])}, <bdi dir="ltr">{f.name}</bdi></span></a>
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
+
+        <h2 id="check">{t("download.checkHeading")}</h2>
+        <p><Rich text={t("download.checkBody")}>
+          <a slot="sums" href={DOWNLOADER_SUMS.path}><bdi dir="ltr">{DOWNLOADER_SUMS.name}</bdi></a>
+          <a slot="releases" href={EXTERNAL.downloaderReleases}>{t("download.releasesLink")}</a>
+        </Rich></p>
+      </div>
+      <aside>
+        <div class="card">
+          <h2>{t("download.helpHeading")}</h2>
+          <p><Rich text={t("download.helpBody")}>
+            <a slot="email" href={`mailto:${CONTACT.email}`} dir="ltr">{CONTACT.email}</a>
+            <code slot="log" dir="ltr">download-log.txt</code>
+          </Rich></p>
+        </div>
+        <div class="card">
+          <h2>{t("download.filterHeading")}</h2>
+          <p><Rich text={t("download.filterBody")}><bdi slot="host" dir="ltr">{bareHost(env.hosts.home)}</bdi></Rich></p>
+        </div>
+        <div class="card">
+          <h2>{t("download.noComputerHeading")}</h2>
+          <p><Rich text={t("door.note")}><strong slot="phone"><a href={CONTACT.phoneHref} dir="ltr">{CONTACT.phone}</a></strong><a slot="mail" href={homePath(lang, "/contact/")}>{t("door.noteMail")}</a></Rich></p>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <script>
+    import { startDownloadPage } from "../../lib/download.client.ts";
+    startDownloadPage(document, window);
+  </script>
+</Base>

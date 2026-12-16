@@ -2,11 +2,14 @@ name: downloader-release
 
 # Builds the audio downloaders (tools/downloader: the window and the console program) and publishes them
 # as a GitHub Release, for people to download and double-click. Runs only on a pushed tag `downloader-v<x.y.z>` or by hand; nothing on
-# pushes to main, and it does not touch the sites. See tools/downloader/README.md.
+# pushes to main. It deploys no site; its last job puts the files on emunas.com. See tools/downloader/README.md.
 # - build: the xunit tests, then the Windows (x64, ARM) and Linux files, cross-published on Ubuntu.
 # - mac: the two Mac files on a macOS runner, because Apple Silicon only runs signed binaries and only
 #   macOS's codesign makes the ad-hoc signature (publish.sh does it there). No certificate is used.
 # - release: SHA256SUMS.txt over all assets, then `gh release create` with an end-user note.
+# - site: downloader-site.yml copies the release's files and a latest.json manifest into R2 for the
+#   download page (emunas.com/download/, served same-origin because github.com is often filtered).
+#   A release made with GITHUB_TOKEN triggers no other workflow, so it is called here.
 
 on:
   push:
@@ -98,6 +101,8 @@ jobs:
       - name: Release notes
         run: |
           cat > notes.md <<'EOF'
+          Easiest: download from https://emunas.com/download/
+
           Download the shiurim of Harav Moshe Wolfson zt"l to your computer. Download one file below and double-click it. A window opens: tick what you want (everything is ticked to start with), choose the folder, and press Download. You can close it at any time and open it again later: it continues where it stopped and fetches anything new.
 
           **Which file?**
@@ -128,3 +133,12 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Shiurim Downloader ${TAG#downloader-v}" \
             --notes-file notes.md
+
+  site:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/downloader-site.yml
+    with:
+      tag: ${{ github.event.inputs.tag || github.ref_name }}
+    secrets: inherit

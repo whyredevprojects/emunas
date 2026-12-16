@@ -291,7 +291,7 @@ export const EVENTS = /* @__PURE__ */ (() => ({
       since: en(SINCE_BUCKETS, "k1"),
     },
   },
-  /** A PDF served by the home Worker (D5). Written there, never POSTed. */
+  /** A PDF or a Shiurim Downloader program served by the home Worker (D5). Written there, never POSTed. */
   file_download: { sites: ["home"], client: false, props: { id: { t: "filekey", col: "id" }, ref: opt({ t: "host", col: "k1" }) } },
 }) as const satisfies Readonly<Record<string, EventDef>>)();
 

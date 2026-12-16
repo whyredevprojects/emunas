@@ -1,0 +1,101 @@
+name: downloader-site
+
+# Puts a Shiurim Downloader release on the home site, so the download page (emunas.com/download/) can
+# serve it same-origin: github.com is blocked on many filtered connections, emunas.com is not.
+# Called by downloader-release.yml after each release (a release created with GITHUB_TOKEN starts no
+# other workflow, so it is called, not triggered), or run by hand with an existing tag to backfill it.
+# - Downloads the release assets of the tag with `gh release download` and checks them against the
+#   release's SHA256SUMS.txt (sha256sum -c, then apps/home/scripts/downloader-manifest.ts, which also
+#   requires exactly the ten files the page links and writes latest.json and the upload plan).
+# - Puts each file into R2 bucket `emunas` at site/files/downloader/latest/<name lowercased> with its
+#   Content-Type and `Content-Disposition: attachment; filename="<release name>"`, SHA256SUMS.txt too,
+#   then site/files/downloader/latest.json last, so the manifest never names a file not yet replaced.
+#   The home Worker serves site/files/<rest> at /files/<rest> (apps/home/worker/index.ts).
+# Uses the production environment's CLOUDFLARE_API_TOKEN, which needs R2 write on `emunas`
+# (docs/sites/ops-runbook.md §4). Touches nothing else in the bucket and deploys nothing.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag, e.g. downloader-v1.2.3"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to put on the site, e.g. downloader-v1.1.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22.23.4
+  WRANGLER_VERSION: 4.156.0
+  WRANGLER_SEND_METRICS: "false"
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    # One upload at a time: the objects are replaced in place.
+    concurrency:
+      group: downloader-site
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check the tag and configuration
+        run: |
+          if [[ ! "$TAG" =~ ^downloader-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like downloader-v1.2.3, got: $TAG"
+            exit 1
+          fi
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::${v} is not set for environment production"; exit 1; fi
+          done
+      # The checkout is only for the manifest script; the files come from the release.
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/assets" "$RUNNER_TEMP/out"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/assets"
+          echo "RELEASED=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/assets"
+      - name: Check the checksums
+        working-directory: ${{ runner.temp }}/assets
+        run: sha256sum --check --strict SHA256SUMS.txt
+      - name: Write latest.json
+        run: |
+          node apps/home/scripts/downloader-manifest.ts \
+            --dir "$RUNNER_TEMP/assets" --tag "$TAG" --released "$RELEASED" --out "$RUNNER_TEMP/out"
+          cat "$RUNNER_TEMP/out/latest.json"
+      - name: Upload to R2 (files first, latest.json last)
+        run: |
+          while IFS=$'\t' read -r file key type disposition; do
+            args=(--remote --file "$file" --content-type "$type")
+            if [ -n "$disposition" ]; then args+=(--content-disposition "$disposition"); fi
+            echo "put emunas/${key}"
+            npx --yes "wrangler@${WRANGLER_VERSION}" r2 object put "emunas/${key}" "${args[@]}"
+          done < "$RUNNER_TEMP/out/uploads.tsv"
+      - name: Summary
+        run: |
+          {
+            echo "### Shiurim Downloader ${TAG#downloader-v} on the site"
+            echo
+            echo "Manifest: \`/files/downloader/latest.json\`; files under \`/files/downloader/latest/\`."
+            echo
+            echo '```'
+            cut -f2 "$RUNNER_TEMP/out/uploads.tsv"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

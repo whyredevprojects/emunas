@@ -23,6 +23,7 @@ import { THEME_INIT_SCRIPT } from "@emunas/tokens";
 import { DEDICATION } from "../src/components/dedication.ts";
 import { useT } from "../src/i18n/index.ts";
 import { checkFiles } from "../src/lib/check-files.ts";
+import { DOWNLOADER_FILES, DOWNLOADER_SUMS, guiFile } from "../src/lib/downloader.ts";
 import { HOME_DEFAULT_LANG, HOME_PRIVACY_PAGE, homePath } from "@emunas/links";
 import { shiurLangsFor } from "../src/lib/this-week.ts";
 import { OG_LOCALE, PAGES, SITEMAP_PATHS } from "../src/lib/seo.ts";
@@ -462,6 +463,36 @@ describe("the Privacy page", () => {
   });
 });
 
+describe("the Download page", () => {
+  const page = (lang: (typeof UI_LANGS)[number]) => read(fileOf(homePath(lang, "/download/")));
+
+  it("is complete without script: both big buttons, every file and the checksums, nothing filled in", () => {
+    for (const lang of UI_LANGS) {
+      const html = page(lang);
+      const get = /<section class="get"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+      expect(get, lang).toContain(`<a class="get-btn" href="${guiFile("windows").path}" data-file="${guiFile("windows").path}">`);
+      expect(get, lang).toContain(`<a class="get-btn" href="${guiFile("mac-apple").path}" data-file="${guiFile("mac-apple").path}">`);
+      expect(get, lang).toContain(`href="${guiFile("mac-intel").path}"`);
+      expect(get, lang).not.toContain("data-match");
+      // what the script shows is hidden until then
+      for (const m of get.matchAll(/<[^>]*(?:data-size|data-version|data-note|data-arm-other|class="get-yours")[^>]*>/g)) expect(m[0], lang).toMatch(/\shidden[\s>]/);
+      for (const f of DOWNLOADER_FILES) expect(html, `${lang} ${f.name}`).toContain(`<a class="dlbtn" href="${f.path}">`);
+      expect(html, lang).toContain(`href="${DOWNLOADER_SUMS.path}"`);
+      expect(html, lang).not.toMatch(/<details class="howto"[^>]*\sopen/);
+    }
+  });
+
+  it("is linked from the header, the footer and the home page", () => {
+    for (const lang of UI_LANGS) {
+      const t = useT(lang);
+      const href = `href="${homePath(lang, "/download/")}"`;
+      expect(page(lang), lang).toContain(`<a ${href} aria-current="page">${t("nav.download")}</a>`);
+      expect(page(lang), lang).toContain(`<a ${href}>${t("footer.downloader")}</a>`);
+      expect(read(fileOf(homePath(lang, "/"))), lang).toContain(`<a ${href}>${t("home.downloaderLink")}</a>`);
+    }
+  });
+});
+
 describe("analytics in the build", () => {
   const scripts = (dir: string) =>
     walk(join(dir, "_astro"))
@@ -493,8 +524,11 @@ describe("checkFiles", () => {
   it("reports a /files/ link that is not in the manifest", () => {
     const d = join(work, "fake");
     mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, "index.html"), '<a href="/files/essays/noach.pdf">ok</a><a href="/files/essays/nope.pdf">bad</a>');
-    expect(checkFiles(d, manifest).missing).toEqual(["/files/essays/nope.pdf (in index.html)"]);
+    writeFileSync(
+      join(d, "index.html"),
+      '<a href="/files/essays/noach.pdf">ok</a><a href="/files/downloader/latest/shiurim-downloader-windows.exe">ok</a><a href="/files/essays/nope.pdf">bad</a><a href="/files/downloader/latest/other.exe">bad</a>',
+    );
+    expect(checkFiles(d, manifest).missing).toEqual(["/files/downloader/latest/other.exe (in index.html)", "/files/essays/nope.pdf (in index.html)"]);
   });
 
   it("fails when the manifest is missing", () => {
