@@ -276,6 +276,7 @@ describe("the home page: masthead and search", () => {
       expect(mast, lang).not.toContain("loading=");
       expect(mast.indexOf("mast-portrait"), lang).toBeLessThan(mast.indexOf("<h1"));
       expect(mast, lang).toContain(esc(t("home.lede")));
+      expect(mast, lang).toMatch(/<p class="mast-phone">[^<]*<a href="tel:\+16469929900" dir="ltr">646\.992\.9900<\/a>/);
       // the quote is a band further down, not in the masthead
       expect(mast, lang).not.toContain(esc(t("home.quote")));
       expect(html, lang).toContain(`<figure class="quote-band">`);

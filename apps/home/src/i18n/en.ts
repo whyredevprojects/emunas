@@ -56,6 +56,7 @@ export const en = {
   "home.quoteBy": "Harav Moshe Wolfson zt\"l",
   "home.lede":
     "The Mashgiach connected us to a deeper level of Torah, giving us new perceptions of a pulsating Judaism. Here are his shiurim, to read and to hear, with essays and sefarim drawn from his teaching.",
+  "home.phone": "To hear the shiurim on the phone, call {phone}",
   "week.heading": "This week",
   "week.parsha": "Parshas {name}",
   "week.zmanNow": "Now: {name}",

@@ -1,6 +1,6 @@
 ---
 /**
- * Home: a short masthead (a small portrait, the name, the lede, and one row of actions: the Library,
+ * Home: a short masthead (a small portrait, the name, the lede, the phone line, the Shiurim Downloader line, and one row of actions: the Library,
  * Analyze and a search field for the Library), "This week" (shiurim of the parsha and the zman, to
  * play right here), the Library and Analyze doorways, a few covers from the archive, a quote, and
  * a teaser of the sefarim. The introduction to the Mashgiach is on /about/. Built once per
@@ -50,6 +50,8 @@ const bars = Array.from({ length: 19 });
         <h1 id="h1">{t("home.h1")}</h1>
         <p class="mast-name">{t("home.name")}</p>
         <p class="mast-lede">{t("home.lede")}</p>
+        <p class="mast-phone"><Rich text={t("home.phone")}><a slot="phone" href={CONTACT.phoneHref} dir="ltr">{CONTACT.phone}</a></Rich></p>
+        <p class="mast-download"><Rich text={t("home.downloader")}><a slot="link" href={homePath(lang, "/download/")}>{t("home.downloaderLink")}</a></Rich></p>
       </div>
       <div class="mast-actions">
         <a class="btn btn--ink" href={links.library}>{t("site.library")} <span aria-hidden="true">{arrow}</span></a>
@@ -92,7 +94,6 @@ const bars = Array.from({ length: 19 });
         </article>
       </div>
       <p class="door-note"><Rich text={t("door.note")}><strong slot="phone"><a href={CONTACT.phoneHref} dir="ltr">{CONTACT.phone}</a></strong><a slot="mail" href={homePath(lang, "/contact/")}>{t("door.noteMail")}</a></Rich></p>
-      <p class="door-note"><Rich text={t("home.downloader")}><strong slot="link"><a href={homePath(lang, "/download/")}>{t("home.downloaderLink")}</a></strong></Rich></p>
     </div>
   </section>
 

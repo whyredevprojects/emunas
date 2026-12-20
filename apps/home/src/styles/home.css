@@ -757,6 +757,43 @@ a:hover {
   line-height: 1.6;
 }
 
+/* The phone line, under the lede: many listeners hear the shiurim by phone, so the number is large. */
+.mast-phone {
+  grid-column: 2;
+  margin: 14px 0 0;
+  font-family: var(--sans);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.mast-phone a {
+  font-size: 1.4em;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.mast-phone a:hover {
+  text-decoration: underline;
+}
+
+/* The Shiurim Downloader, under the phone line: smaller, but still in the masthead. */
+.mast-download {
+  grid-column: 2;
+  margin: 6px 0 0;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  color: var(--ink-muted);
+}
+
+.mast-download a {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
 .mast-actions {
   display: flex;
   flex-wrap: wrap;
@@ -874,6 +911,15 @@ a:hover {
     grid-column: 1 / -1;
     margin-block-start: 12px;
     line-height: 1.5;
+  }
+
+  .mast-phone,
+  .mast-download {
+    grid-column: 1 / -1;
+  }
+
+  .mast-phone {
+    margin-block-start: 10px;
   }
 
   .mast-actions {
