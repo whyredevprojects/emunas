@@ -1,0 +1,23 @@
+name: emunas_data
+description: >-
+  Dart models and parser for the shiurim of Harav Moshe Wolfson zt"l: the
+  catalog, and the AI-generated notes of each class in English, Yiddish and
+  Hebrew.
+version: 1.0.0
+repository: https://github.com/whyredevprojects/emunas/tree/main/dart/emunas_data
+topics:
+  - judaism
+  - torah
+  - audio
+
+environment:
+  sdk: ^3.8.0
+
+resolution: workspace
+
+dependencies:
+  archive: ^4.0.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

@@ -1,0 +1,110 @@
+name: app-data
+
+# The Dart packages of the Emunas app (dart/): emunas_data (models) and emunas_snapshot (the data,
+# exported from the site build). Pull requests build, guard and test both. A tag publishes one:
+#   emunas_data-v<version in its pubspec>
+#   emunas_snapshot-v1.<YYYYMMDD>.<n>
+# pub.dev must allow this repository to publish the package first (dart/README.md).
+
+on:
+  pull_request:
+    paths:
+      - "dart/**"
+      - "data/**"
+      - "site-policy/**"
+      - "packages/app-data/**"
+      - "packages/corpus/**"
+      - "packages/corpus-guard/**"
+      - "packages/i18n/**"
+      - "packages/normalize/**"
+      - ".github/workflows/app-data.yml"
+  push:
+    tags: ["emunas_data-v*", "emunas_snapshot-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-data-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: 22.23.4
+  DART_VERSION: 3.14.4
+  EMUNAS_MEDIA_ORIGIN: ${{ vars.EMUNAS_MEDIA_ORIGIN || 'https://media.emunas.com' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART_VERSION }}
+
+      - name: Corpus build
+        run: npm run corpus:build
+      - name: Guard pre-pass (verbatim suppress list, ids only)
+        run: >-
+          npm run guard --workspace=@emunas/corpus-guard --
+          pre --corpus .corpus --out .corpus/suppress.json
+      - name: Corpus rebuild with suppress list
+        run: npm run corpus:build -- --suppress .corpus/suppress.json
+      - name: Export the app data (.corpus/app, dart/emunas_snapshot/data)
+        run: npm run app-data:build
+      - name: Guard post-pass (the exported files)
+        run: >-
+          npm run guard --workspace=@emunas/corpus-guard --
+          post --scan .corpus/app --corpus .corpus --corpus-data data/derived/corpus
+
+      - name: Dart format, analyze and test
+        working-directory: dart
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed .
+          dart analyze --fatal-infos
+          (cd emunas_data && dart test --platform vm,node)
+          (cd emunas_snapshot && dart test)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emunas-snapshot-data
+          path: dart/emunas_snapshot/data
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # setup-dart signs in to pub.dev with it.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: emunas-snapshot-data
+          path: dart/emunas_snapshot/data
+      - name: Publish the tagged package
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          package="${TAG%-v*}"
+          version="${TAG##*-v}"
+          cd "dart/$package"
+          if [ "$package" = emunas_snapshot ]; then
+            sed -i "s/^version: .*/version: $version/" pubspec.yaml
+          fi
+          grep -qx "version: $version" pubspec.yaml || { echo "::error::$TAG does not match the version in pubspec.yaml"; exit 1; }
+          dart pub publish --force
