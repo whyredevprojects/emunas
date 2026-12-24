@@ -4,6 +4,7 @@ The catalog and class notes of the shiurim of Harav Moshe Wolfson zt"l, as publi
 
 - `catalog.json.gzip`: every class, with its audio links
 - `notes/<class id>.json.gzip`: the notes of one class in English, Yiddish and Hebrew
+- `tanya-timings.json.gzip`: when the Tanya classes read each line, by the line ids of [`seforim_offline`](https://pub.dev/packages/seforim_offline)
 
 The notes are written by AI from the recordings and are not reviewed.
 

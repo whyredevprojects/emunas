@@ -158,3 +158,27 @@ export interface AppNotes {
   takeaways: AppMoment[];
   sources: AppSource[];
 }
+
+// ---------------------------------------------------------------- tanya-timings.json
+
+/**
+ * When the Tanya classes read each line of the text. Only classes that read enough of it to follow
+ * along are here. The line ids are those of the Dart package `seforim_offline`.
+ */
+export interface AppTanyaTimings {
+  version: typeof APP_DATA_VERSION;
+  /** By class id. */
+  classes: { id: string; readings: AppReading[] }[];
+}
+
+/** One reading of a line, or of part of it. In order of `t`; a line can be read more than once. */
+export interface AppReading {
+  line: string;
+  /** Chapter of Likkutei Amarim; 0 for the foreword. */
+  chapter: number;
+  /** Seconds from the start of the class's recording. */
+  t: number;
+  end: number;
+  /** 1 when the reading opens with the line's beginning, else lower: where to play the line from. */
+  confidence: number;
+}

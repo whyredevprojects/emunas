@@ -7,6 +7,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { REPO_ROOT } from "@emunas/corpus/build";
+import tanyaTimings from "../tanya-timings.json" with { type: "json" };
 import titles from "../titles.json" with { type: "json" };
 import { emitAppData } from "./emit.ts";
 
@@ -33,6 +34,7 @@ function main(argv: string[]): number {
       corpusDir: values.corpus ? resolve(base, values.corpus) : resolve(REPO_ROOT, ".corpus"),
       packageDir: values["package-dir"] ? resolve(base, values["package-dir"]) : resolve(REPO_ROOT, "dart/emunas_snapshot/data/v1"),
       titles,
+      tanyaTimings,
     });
     const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
     console.log(`app-data:build ${r.classes} classes, ${r.notes} with notes; ${mb(r.bytes)}, ${mb(r.packedBytes)} packed`);

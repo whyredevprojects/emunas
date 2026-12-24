@@ -23,6 +23,18 @@ void main() {
     }
   });
 
+  test('the Tanya timings fit their classes', () {
+    final timings = parseTanyaTimings(
+      _file(tanyaTimingsAsset).readAsBytesSync(),
+    );
+    final classes = {for (final c in catalog.classes) c.id: c};
+    expect(timings.classes, isNotEmpty);
+    for (final MapEntry(key: id, value: readings) in timings.classes.entries) {
+      expect(readings, isNotEmpty, reason: id);
+      expect(readings.last.end, lessThanOrEqualTo(classes[id]!.duration));
+    }
+  });
+
   test('every class with notes has a file that parses, and no other file', () {
     final withNotes = catalog.classes.where((c) => c.hasNotes).toList();
     for (final c in withNotes) {

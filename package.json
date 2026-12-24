@@ -49,6 +49,7 @@
     "corpus:assemble": "tsx scripts/corpus/assemble.ts",
     "corpus:remap": "tsx scripts/corpus/remap.ts",
     "translate": "tsx scripts/translate.ts",
+    "tanya:timings": "tsx scripts/tanya-timings.ts",
     "sofer:plan": "tsx scripts/sofer.ts plan",
     "sofer:submit": "tsx scripts/sofer.ts submit",
     "sofer:fetch": "tsx scripts/sofer.ts fetch",

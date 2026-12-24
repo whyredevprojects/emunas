@@ -164,4 +164,34 @@ void main() {
       expect(() => parseClassNotes(_bytes(json)), throwsFormatException);
     }
   });
+
+  test('parses the Tanya timings', () {
+    final timings = parseTanyaTimings(
+      utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'classes': [
+            {
+              'id': 'yi-tanya-1-07',
+              'readings': [
+                {
+                  'line': 'hmrgw4b5',
+                  'chapter': 2,
+                  't': 1287.5,
+                  'end': 1304,
+                  'confidence': 1,
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    final reading = timings.classes['yi-tanya-1-07']!.single;
+    expect(reading.lineId, 'hmrgw4b5');
+    expect(reading.chapter, 2);
+    expect(reading.start, const Duration(milliseconds: 1287500));
+    expect(reading.end, const Duration(seconds: 1304));
+    expect(reading.confidence, 1.0);
+  });
 }
