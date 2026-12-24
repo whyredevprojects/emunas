@@ -1,0 +1,23 @@
+{
+  "name": "@emunas/app-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Exports the site build (.corpus/) as the files of the Dart package emunas_snapshot: the catalog tree and one notes file per class.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "app-data:build": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@emunas/corpus": "0.0.0",
+    "@emunas/i18n": "0.0.0",
+    "@emunas/normalize": "0.0.0"
+  },
+  "devDependencies": {
+    "@emunas/config": "0.0.0",
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5"
+  }
+}

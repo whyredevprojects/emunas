@@ -1,6 +1,6 @@
 # emunas: standing rules
 
-Shiurim of Harav Moshe Wolfson zt"l: a data pipeline (`data/`, `scripts/`, `src/`, `config/`, `prompts/`) and two sites (`apps/quiet`, `apps/live`) with shared `packages/` and `workers/api`.
+Shiurim of Harav Moshe Wolfson zt"l: a data pipeline (`data/`, `scripts/`, `src/`, `config/`, `prompts/`) and two sites (`apps/quiet`, `apps/live`) with shared `packages/` and `workers/api`. `dart/` holds the Dart packages of the Emunas app, exported from the site build (`dart/README.md`).
 
 ## How to refer to him
 
@@ -38,6 +38,7 @@ Shiurim of Harav Moshe Wolfson zt"l: a data pipeline (`data/`, `scripts/`, `src/
   - "kept for compatibility" fields
   - version shims or migrations of old client state
 - Change things directly and delete the old version.
+- Exception: the Dart packages in `dart/`. A version published on pub.dev stays there forever, so within a major version their format only gains optional fields (`packages/app-data/README.md`). Never publish one without the owner's go-ahead.
 
 ## Ownership and branches
 

@@ -54,7 +54,8 @@
     "sofer:fetch": "tsx scripts/sofer.ts fetch",
     "sofer:status": "tsx scripts/sofer.ts status",
     "sofer:align": "tsx scripts/align-sofer.ts",
-    "sofer:repeats": "tsx scripts/sofer-repeats.ts"
+    "sofer:repeats": "tsx scripts/sofer-repeats.ts",
+    "app-data:build": "npm run app-data:build --workspace=@emunas/app-data --"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
