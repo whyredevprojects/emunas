@@ -5,7 +5,7 @@ What the Emunas app (in the lessons2 repository) reads:
 | Package | Holds |
 |---|---|
 | `emunas_data` | The models and the parser. Pure Dart. |
-| `emunas_snapshot` | The files: the catalog and one notes file per class, as Flutter assets. |
+| `emunas_snapshot` | The files: the catalog, one notes file per class and the Tanya timings, as Flutter assets. |
 
 There is no download of newer data. New data reaches the app as a new `emunas_snapshot` version and an app release.
 
@@ -22,7 +22,7 @@ cd dart && dart pub get
 (cd emunas_snapshot && dart test)
 ```
 
-`packages/app-data` does the export and describes the format. It reads the site build (`.corpus/`) only, so the sites' rules on what may be published hold here too. The workflow `app-data.yml` also runs the guard over the exported files.
+`packages/app-data` does the export and describes the format. It reads the site build (`.corpus/`), never `data/`, so the sites' rules on what may be published hold here too. The workflow `app-data.yml` also runs the guard over the exported files.
 
 To use a checkout in an app before publishing, build the data and add a git-ignored `pubspec_overrides.yaml` at the app's workspace root:
 

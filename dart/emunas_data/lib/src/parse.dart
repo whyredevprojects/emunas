@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'catalog.dart';
 import 'json.dart';
 import 'notes.dart';
+import 'tanya_timings.dart';
 
 /// The data version these models read (`data/v1`).
 const _version = 1;
@@ -18,6 +19,11 @@ EmunasCatalog parseCatalog(List<int> bytes) =>
 /// are not version 1 notes.
 ClassNotes parseClassNotes(List<int> bytes) =>
     _parse(bytes, ClassNotes.fromJson);
+
+/// Parses the Tanya timings file. Throws a [FormatException] when [bytes] are
+/// not version 1 timings.
+TanyaTimings parseTanyaTimings(List<int> bytes) =>
+    _parse(bytes, TanyaTimings.fromJson);
 
 T _parse<T>(List<int> bytes, T Function(Json) fromJson) {
   // The files are gzipped, but a web server may already have unpacked them.

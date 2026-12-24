@@ -25,7 +25,7 @@ describe("on the mini corpus", () => {
   let index: CorpusIndex;
   beforeAll(() => {
     buildCorpusWithAggregates({ dataDir: join(MINI, "data"), policyDir: join(MINI, "site-policy"), outDir: corpusDir, dataSha: null });
-    emitAppData({ corpusDir, packageDir, titles: {} });
+    emitAppData({ corpusDir, packageDir, titles: {}, tanyaTimings: { classes: [] } });
     catalog = read(corpusDir, "app/v1/catalog.json");
     index = read(corpusDir, "index.json");
   });

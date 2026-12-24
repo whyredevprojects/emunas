@@ -8,6 +8,7 @@ import { gzipSync } from "node:zlib";
 import type { OccasionsFile } from "@emunas/corpus/aggregate";
 import { SCHEMA_VERSION, type BuildInfo, type CorpusIndex, type LayerSeries, type LayerShiurRefs, type LayerWork, type LayerWorksFile, type PublicShiur } from "@emunas/corpus/public";
 import { notesOf } from "./notes.ts";
+import { tanyaTimingsOf, type TanyaTimingsFile } from "./tanya-timings.ts";
 import { buildCatalog, classesOf } from "./tree.ts";
 
 /**
@@ -21,6 +22,7 @@ export interface EmitOptions {
   /** The Dart package's data folder (`…/data/v1`). Replaced as a whole. */
   packageDir: string;
   titles: Readonly<Record<string, string>>;
+  tanyaTimings: TanyaTimingsFile;
 }
 
 export interface EmitResult {
@@ -81,6 +83,9 @@ export function emitAppData(opts: EmitOptions): EmitResult {
     }
   }
 
+  const notes = files.size - 1;
+  files.set("tanya-timings", tanyaTimingsOf(opts.tanyaTimings, classes));
+
   const plainDir = at("app");
   for (const dir of [plainDir, opts.packageDir]) rmSync(dir, { recursive: true, force: true });
   let bytes = 0;
@@ -93,7 +98,7 @@ export function emitAppData(opts: EmitOptions): EmitResult {
     write(join(plainDir, "v1", `${name}.json`), json);
     write(join(opts.packageDir, `${name}.json${PACKED_EXTENSION}`), packed);
   }
-  return { classes: classes.length, notes: files.size - 1, unplayable, bytes, packedBytes };
+  return { classes: classes.length, notes, unplayable, bytes, packedBytes };
 }
 
 function write(path: string, data: Buffer): void {

@@ -6,4 +6,5 @@ library;
 export 'src/catalog.dart';
 export 'src/localized.dart';
 export 'src/notes.dart';
-export 'src/parse.dart' show parseCatalog, parseClassNotes;
+export 'src/parse.dart' show parseCatalog, parseClassNotes, parseTanyaTimings;
+export 'src/tanya_timings.dart';
