@@ -15,7 +15,8 @@ import { createT, type MessageTable, type MessageTables, type Params, type TFunc
  * stored); the last-visit date kept in the browser's storage and never sent; no cookies for counting
  * (the opt-out cookie is the only one); detailed rows for three months, then daily totals; Do Not
  * Track and Global Privacy Control honoured. A change there changes this text. The `app` section is
- * about the Emunas phone app (lessons2, `apps/emunas`), whose Google Play listing links to the page.
+ * about the Emunas phone app (lessons2, `apps/emunas`), whose Google Play listing links to the page;
+ * Google Play wants "privacy policy" in the title.
  *
  * Copy rules: plain words; brand names Library / Analyze (Hebrew and Yiddish ספריה / עיון); the home
  * site as emunas.com. No "transcript" anywhere (the home build test forbids the word). The Mashgiach
@@ -27,7 +28,7 @@ import { createT, type MessageTable, type MessageTables, type Params, type TFunc
 export const SITE_STATS_COPY_STATUS = "proposed" as const;
 
 const en = {
-  title: "Privacy",
+  title: "Privacy policy",
   description: "What emunas.com, the Library and Analyze count about visits, and how to turn counting off.",
   intro:
     "The three sites, emunas.com, the Library and Analyze, count visits so we can see what helps readers and listeners. The counting is our own: it runs on our sites, the counts are kept in our own account with Cloudflare, which hosts the sites, and nothing is passed to advertisers or anyone else.",
@@ -73,7 +74,7 @@ export type SiteStatsKey = keyof typeof en;
 // Yiddish: needs native review (written by AI). Chassidish spelling; the Hebrew word where Yiddish
 // has no natural one (פרטיות, בחירה, מכשיר, מדינה, חשבון).
 const yi: MessageTable<SiteStatsKey> = {
-  title: "פרטיות",
+  title: "מדיניות פרטיות",
   description: "וואס מען ציילט ביי באזוכן אויף emunas.com, די ספריה און עיון, און ווי אזוי מען שטעלט אפ דאס ציילן.",
   intro:
     "די דריי זייטלעך, emunas.com, די ספריה און עיון, ציילן די באזוכן, כדי מיר זאלן זען וואס העלפט די וואס לייענען און הערן. דאס ציילן איז אונזער אייגנס: עס לויפט אויף אונזערע זייטלעך, די צאלן ווערן געהאלטן אין אונזער אייגענעם חשבון ביי Cloudflare, וואס האלט די זייטלעך, און גארנישט ווערט איבערגעגעבן צו מודעות־פירמעס אדער ווער עס איז.",
@@ -116,7 +117,7 @@ const yi: MessageTable<SiteStatsKey> = {
 };
 
 const he: MessageTable<SiteStatsKey> = {
-  title: "פרטיות",
+  title: "מדיניות פרטיות",
   description: "מה נספר על ביקורים ב־emunas.com, בספריה ובעיון, ואיך מכבים את הספירה.",
   intro:
     "שלושת האתרים, emunas.com, הספריה ועיון, סופרים ביקורים כדי שנוכל לראות מה מועיל לקוראים ולשומעים. הספירה שלנו בלבד: היא פועלת באתרים שלנו, הנתונים נשמרים בחשבון שלנו ב־Cloudflare, המארחת את האתרים, ושום דבר אינו מועבר למפרסמים או לכל גורם אחר.",
