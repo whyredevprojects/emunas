@@ -14,7 +14,8 @@ import { createT, type MessageTable, type MessageTables, type Params, type TFunc
  * buckets (result count, query length), never the words typed; the daily visitor hash (IP and full user agent with a daily salt, salt deleted, IP never
  * stored); the last-visit date kept in the browser's storage and never sent; no cookies for counting
  * (the opt-out cookie is the only one); detailed rows for three months, then daily totals; Do Not
- * Track and Global Privacy Control honoured. A change there changes this text.
+ * Track and Global Privacy Control honoured. A change there changes this text. The `app` section is
+ * about the Emunas phone app (lessons2, `apps/emunas`), whose Google Play listing links to the page.
  *
  * Copy rules: plain words; brand names Library / Analyze (Hebrew and Yiddish ספריה / עיון); the home
  * site as emunas.com. No "transcript" anywhere (the home build test forbids the word). The Mashgiach
@@ -49,6 +50,12 @@ const en = {
     "The detailed records are kept for three months. After that only daily totals remain, such as the number of visits to a page.",
   "signals.heading": "Do Not Track and Global Privacy Control",
   "signals.body": "If your browser sends Do Not Track or Global Privacy Control, nothing is counted.",
+  "app.heading": "The Emunas app",
+  "app.device":
+    "The Emunas app for phones has no accounts, no ads and no tracking, and it does not count visits as the sites do. Your favorites, the recordings you heard, your place in each one, your settings and your downloads are kept on your device and are never sent to us. If your device backs up its apps, for example to your Google account, they may be part of that backup. Deleting the app deletes them from the device; files you saved to a folder of your own stay there until you delete them.",
+  "app.audio":
+    "When you play or download a recording, the app asks our server, media.emunas.com, for the audio file. As with any download, Cloudflare, which hosts it for us, sees your IP address and which file was asked for, in order to send it.",
+  "app.contact": "Questions about privacy in the app: admin@torahlearningtools.com.",
   "optOut.heading": "Turn counting off",
   "optOut.body":
     "You can turn counting off for all three sites in this browser. The choice is kept in a cookie; if you clear your cookies, turn it off here again.",
@@ -90,6 +97,12 @@ const yi: MessageTable<SiteStatsKey> = {
     "די פולע פרטים ווערן געהאלטן דריי חדשים. דערנאך בלייבן נאר די סך־הכל פון יעדן טאג, ווי וויפיל מאל מען האט געעפנט א בלאט.",
   "signals.heading": "Do Not Track און Global Privacy Control",
   "signals.body": "אויב אייער בלעטערער שיקט Do Not Track אדער Global Privacy Control, ווערט גארנישט געציילט.",
+  "app.heading": "די Emunas עפ",
+  "app.device":
+    "די Emunas עפ פאר טעלעפאנען האט נישט קיין אקאונטס, קיין רעקלאמעס און קיין נאכגיין, און זי ציילט נישט קיין באזוכן ווי די זייטלעך. וואס איר האט אויסגעקליבן, די רעקארדירונגען וואס איר האט געהערט, וואו איר האלט אין יעדע איינע, אייערע הגדרות און וואס איר האט אראפגעלאדנט ווערן געהאלטן אויף אייער מכשיר און ווערן קיינמאל נישט געשיקט צו אונז. אויב אייער מכשיר מאכט א גיבוי פון די עפס, למשל צו אייער Google חשבון, קענען זיי זיין א טייל דערפון. אויב מען מעקט אויס די עפ, ווערן זיי אויסגעמעקט פונעם מכשיר; פיילס וואס איר האט אפגעהיטן אין אן אייגענער טעקע בלייבן דארט ביז איר מעקט זיי אויס.",
+  "app.audio":
+    "ווען איר שפילט אדער לאדנט אראפ א רעקארדירונג, בעט די עפ דעם פייל פון אונזער סערווער, media.emunas.com. ווי ביי יעדן אראפלאדן, זעט Cloudflare, וואס האלט עס פאר אונז, אייער IP אדרעס און וועלכן פייל מען האט געבעטן, כדי עס צו שיקן.",
+  "app.contact": "שאלות וועגן פרטיות אין די עפ: admin@torahlearningtools.com.",
   "optOut.heading": "אפשטעלן דאס ציילן",
   "optOut.body":
     "איר קענט אפשטעלן דאס ציילן אויף אלע דריי זייטלעך אין דעם בלעטערער. די בחירה ווערט געהאלטן אין א cookie; אויב איר מעקט אויס די cookies, שטעלט עס דא ווידער אפ.",
@@ -122,6 +135,12 @@ const he: MessageTable<SiteStatsKey> = {
   "kept.body": "הרישומים המפורטים נשמרים שלושה חודשים. אחר כך נשארים רק סיכומים יומיים, כגון מספר הביקורים בדף.",
   "signals.heading": "Do Not Track ו־Global Privacy Control",
   "signals.body": "אם הדפדפן שלכם שולח Do Not Track או Global Privacy Control, דבר אינו נספר.",
+  "app.heading": "אפליקציית Emunas",
+  "app.device":
+    "באפליקציית Emunas לטלפון אין חשבונות, אין פרסומות ואין מעקב, והיא אינה סופרת ביקורים כמו האתרים. המועדפים, ההקלטות ששמעתם, המקום שבו עצרתם בכל אחת, ההגדרות וההורדות נשמרים במכשיר שלכם ולעולם אינם נשלחים אלינו. אם המכשיר מגבה את האפליקציות שלו, למשל לחשבון Google שלכם, הם עשויים להיכלל בגיבוי. מחיקת האפליקציה מוחקת אותם מהמכשיר; קבצים ששמרתם בתיקייה משלכם נשארים שם עד שתמחקו אותם.",
+  "app.audio":
+    "כשאתם משמיעים או מורידים הקלטה, האפליקציה מבקשת את קובץ השמע מהשרת שלנו, media.emunas.com. כמו בכל הורדה, Cloudflare, המארחת אותו עבורנו, רואה את כתובת ה־IP שלכם ואיזה קובץ התבקש, כדי לשלוח אותו.",
+  "app.contact": "שאלות על פרטיות באפליקציה: admin@torahlearningtools.com.",
   "optOut.heading": "כיבוי הספירה",
   "optOut.body": "אפשר לכבות את הספירה בכל שלושת האתרים בדפדפן הזה. הבחירה נשמרת בעוגייה; אם תמחקו את העוגיות, כבו אותה כאן שוב.",
   "optOut.turnOff": "אל תספרו את הביקורים שלי",
@@ -150,6 +169,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   { id: "not", heading: "not.heading", paragraphs: ["not.body"] },
   { id: "kept", heading: "kept.heading", paragraphs: ["kept.body"] },
   { id: "signals", heading: "signals.heading", paragraphs: ["signals.body"] },
+  { id: "app", heading: "app.heading", paragraphs: ["app.device", "app.audio", "app.contact"] },
   { id: "opt-out", heading: "optOut.heading", paragraphs: ["optOut.body"] },
 ];
 

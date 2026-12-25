@@ -512,7 +512,7 @@ he), `PRIVACY_SECTIONS` (the page's order) and `siteStatsLabel()`. `SITE_STATS_C
 `"proposed"` until signed. It is shown in these places:
 
 - **The Privacy page on home** (`/privacy/`, `/yi/privacy/`, `/he/privacy/`): `title`,
-  `description`, `intro`, then the sections `counted`, `how`, `not`, `kept`, `signals`, `opt-out`,
+  `description`, `intro`, then the sections `counted`, `how`, `not`, `kept`, `signals`, `app`, `opt-out`,
   and the opt-out control (`optOut.turnOff` as a fixed button label with `aria-pressed`, the status
   lines `optOut.statusCounted` / `statusOff` / `statusSignal`, `optOut.blocked`, `optOut.noScript`).
 - **The footer links row of each site:** `footerLink` ("Privacy", yi/he פרטיות), never next to the
@@ -529,7 +529,8 @@ change the text with it. The rules it keeps:
   stored;
 - the last-visit date stays in the browser and is never sent;
 - three months of detail, then daily totals;
-- DNT and GPC are honoured.
+- DNT and GPC are honoured;
+- the Emunas app sends nothing but requests for audio files, and keeps the rest on the device.
 
 The text never mentions the Mashgiach, and never says "transcript" (home's build test forbids the
 word on home).
