@@ -50,7 +50,7 @@ import { catalogGaps } from "./gaps.ts";
 import { gate } from "./gate.ts";
 import { identitySlugKeyer, type Keyer } from "./keyer.ts";
 import { loadCatalogs, loadIngest, loadManifest, loadShiurFiles, type Catalogs, type ShiurFiles } from "./load.ts";
-import { loadAudioCleaned, loadAudioTranscoded, loadPublishPolicy, loadSuppressFile, type PublishPolicy } from "./policy.ts";
+import { correctPerek, loadAudioCleaned, loadAudioTranscoded, loadPerekCorrections, loadPublishPolicy, loadSkippedShiurim, loadSuppressFile, skipShiurim, type PublishPolicy } from "./policy.ts";
 import { PROJECTOR_VERSION, projectShiur, type ProjectContext } from "./project.ts";
 import { createDataReader, defaultDataDir, defaultPolicyDir, REPO_ROOT } from "./read.ts";
 import { emitEligibleTranscripts } from "../transcript-gate.ts";
@@ -296,7 +296,9 @@ export function projectCorpus(
     suppressByShiur.set(sid, list);
   }
 
-  const ingest = loadIngest(reader);
+  const policyDir = opts.policyDir ?? defaultPolicyDir();
+  const printed = loadIngest(reader);
+  const ingest = { ...printed, shiurim: skipShiurim(correctPerek(printed.shiurim, loadPerekCorrections(policyDir)), loadSkippedShiurim(policyDir)) };
   const manifest = loadManifest(reader);
   const catalogs = loadCatalogs(reader);
   const report = new ReportCollector();
@@ -326,7 +328,6 @@ export function projectCorpus(
   if (media.placeholder) {
     report.warnings.push(`audio: ${MEDIA_ORIGIN_ENV} not set; audio URLs use the placeholder ${DEFAULT_MEDIA_ORIGIN}`);
   }
-  const policyDir = opts.policyDir ?? defaultPolicyDir();
   const mp3Siblings = loadAudioTranscoded(policyDir);
   const rejected = loadAudioCleaned(policyDir).rejected.map((e) => e.key);
   if (rejected.length > 0) {

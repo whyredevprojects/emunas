@@ -9,12 +9,13 @@ import type { IngestOutput } from "../../../../src/types.ts";
 import { AGGREGATE_FILES } from "../../src/aggregate/aggregate.ts";
 import { buildCorpusWithAggregates, projectAndAggregate } from "../../src/aggregate/build.ts";
 import type { Aggregates } from "../../src/aggregate/types.ts";
+import { loadSkippedShiurim, skipShiurim } from "../../src/build/policy.ts";
 import type { BuildReport } from "../../src/build/report.ts";
 import { REAL_DATA, REAL_POLICY, allKeys, readJson, tmp } from "../helpers.ts";
 import { AGGREGATE_FORBIDDEN_KEYS, aggregateViolations } from "./helpers.ts";
 
 const ingest = readJson<IngestOutput>(join(REAL_DATA, "derived/ingest.json"));
-const inScope = ingest.shiurim.filter((s) => s.inScope);
+const inScope = skipShiurim(ingest.shiurim, loadSkippedShiurim(REAL_POLICY)).filter((s) => s.inScope);
 
 describe("aggregates on real data", () => {
   const p = projectAndAggregate({ dataDir: REAL_DATA, policyDir: REAL_POLICY });
