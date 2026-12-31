@@ -32,6 +32,10 @@
   Cache-Control: public, max-age=3600
   X-Robots-Tag: noindex
 
+# Which pages the Emunas app opens (iOS). Its name says no type, and Apple wants JSON.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+
 # Only the custom domain is indexable (§2.1). Covers <worker>.<account>.workers.dev
 # and preview hosts (<alias>-<worker>.<account>.workers.dev).
 https://:worker.:subdomain.workers.dev/*
