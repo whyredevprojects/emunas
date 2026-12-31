@@ -1,0 +1,14 @@
+// The data of the Emunas app (README.md): static files only, no script. `npm run app-data:build` writes dist/;
+// .github/workflows/app-data.yml deploys it from `main`. The app has the address in it, and people keep old versions of
+// the app: never change the host, and keep serving a `v<n>` folder for as long as an app reads it.
+{
+  "name": "emunas-app-data",
+  "compatibility_date": "2026-10-28",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "routes": [{ "pattern": "app-data.emunas.com", "custom_domain": true }],
+  "workers_dev": false
+}

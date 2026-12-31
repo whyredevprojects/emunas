@@ -1,7 +1,9 @@
 name: app-data
 
-# The Dart packages of the Emunas app (dart/): emunas_data (models) and emunas_snapshot (the data,
-# exported from the site build). Pull requests build, guard and test both. A tag publishes one:
+# The data of the Emunas app, exported from the site build, and its Dart packages (dart/):
+# emunas_data (models) and emunas_snapshot (the data as a package). Pull requests build, guard and
+# test them. A push to main deploys the data to app-data.emunas.com, where the app downloads it
+# (packages/app-data/README.md). A tag publishes a package:
 #   emunas_data-v<version in its pubspec>
 #   emunas_snapshot-v1.<YYYYMMDD>.<n>
 # pub.dev must allow this repository to publish the package first (dart/README.md).
@@ -19,7 +21,18 @@ on:
       - "packages/normalize/**"
       - ".github/workflows/app-data.yml"
   push:
+    branches: [main]
     tags: ["emunas_data-v*", "emunas_snapshot-v*"]
+    # Only for the branch: a tag always runs.
+    paths:
+      - "data/**"
+      - "site-policy/**"
+      - "packages/app-data/**"
+      - "packages/corpus/**"
+      - "packages/corpus-guard/**"
+      - "packages/i18n/**"
+      - "packages/normalize/**"
+      - ".github/workflows/app-data.yml"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +45,8 @@ concurrency:
 env:
   NODE_VERSION: 22.23.4
   DART_VERSION: 3.14.4
+  WRANGLER_VERSION: 4.156.0
+  WRANGLER_SEND_METRICS: "false"
   EMUNAS_MEDIA_ORIGIN: ${{ vars.EMUNAS_MEDIA_ORIGIN || 'https://media.emunas.com' }}
 
 jobs:
@@ -55,12 +70,14 @@ jobs:
           pre --corpus .corpus --out .corpus/suppress.json
       - name: Corpus rebuild with suppress list
         run: npm run corpus:build -- --suppress .corpus/suppress.json
-      - name: Export the app data (.corpus/app, dart/emunas_snapshot/data)
+      - name: Export the app data (.corpus/app, dart/emunas_snapshot/data, packages/app-data/dist)
         run: npm run app-data:build
       - name: Guard post-pass (the exported files)
         run: >-
           npm run guard --workspace=@emunas/corpus-guard --
           post --scan .corpus/app --corpus .corpus --corpus-data data/derived/corpus
+      - name: Validate the Worker's config (dry run)
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --dry-run --config packages/app-data/wrangler.jsonc
 
       - name: Dart format, analyze and test
         working-directory: dart
@@ -77,6 +94,36 @@ jobs:
           path: dart/emunas_snapshot/data
           retention-days: 14
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: app-data-server
+          path: packages/app-data/dist
+          retention-days: 14
+          if-no-files-found: error
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-data-server
+          path: packages/app-data/dist
+      - name: Deploy emunas-app-data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --config packages/app-data/wrangler.jsonc
+          --message "deploy ${GITHUB_SHA:0:12}"
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')

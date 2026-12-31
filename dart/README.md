@@ -1,13 +1,13 @@
 # Dart packages
 
-What the Emunas app (in the lessons2 repository) reads:
+What reads the data of the Emunas app from Dart:
 
 | Package | Holds |
 |---|---|
-| `emunas_data` | The models and the parser. Pure Dart. |
-| `emunas_snapshot` | The files: the catalog, one notes file per class and the Tanya timings, as Flutter assets. |
+| `emunas_data` | The models and the parser. Pure Dart. The Emunas app (in the lessons2 repository) uses it. |
+| `emunas_snapshot` | The files: the catalog, one notes file per class and the Tanya timings, as Flutter assets. The Chassidus archive reads it; the app did until it began to download the data. |
 
-There is no download of newer data. New data reaches the app as a new `emunas_snapshot` version and an app release.
+New data reaches the app from `app-data.emunas.com`, with each merge to `main` ([packages/app-data](../packages/app-data/README.md)). It reaches the archive as a new `emunas_snapshot` version.
 
 ## Building the data
 
@@ -24,7 +24,7 @@ cd dart && dart pub get
 
 `packages/app-data` does the export and describes the format. It reads the site build (`.corpus/`), never `data/`, so the sites' rules on what may be published hold here too. The workflow `app-data.yml` also runs the guard over the exported files.
 
-To use a checkout in an app before publishing, build the data and add a git-ignored `pubspec_overrides.yaml` at the app's workspace root:
+To use a checkout before publishing, build the data and add a git-ignored `pubspec_overrides.yaml` at the app's workspace root:
 
 ```yaml
 dependency_overrides:

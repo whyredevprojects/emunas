@@ -1,7 +1,8 @@
 /**
- * app-data:build [--corpus <dir>] [--package-dir <dir>]
+ * app-data:build [--corpus <dir>] [--package-dir <dir>] [--server-dir <dir>]
  *
- * Run after `corpus:build`. Defaults: `<repo>/.corpus` and `<repo>/dart/emunas_snapshot/data/v1`.
+ * Run after `corpus:build`. Defaults: `<repo>/.corpus`, `<repo>/dart/emunas_snapshot/data/v1` and
+ * `dist/` here.
  * Relative paths resolve against INIT_CWD. Exit codes: 0 ok, 1 error, 2 usage.
  */
 import { resolve } from "node:path";
@@ -11,14 +12,19 @@ import tanyaTimings from "../tanya-timings.json" with { type: "json" };
 import titles from "../titles.json" with { type: "json" };
 import { emitAppData } from "./emit.ts";
 
-const USAGE = "app-data:build [--corpus <dir>] [--package-dir <dir>]";
+const USAGE = "app-data:build [--corpus <dir>] [--package-dir <dir>] [--server-dir <dir>]";
 
 function main(argv: string[]): number {
   let values;
   try {
     ({ values } = parseArgs({
       args: argv,
-      options: { corpus: { type: "string" }, "package-dir": { type: "string" }, help: { type: "boolean", short: "h", default: false } },
+      options: {
+        corpus: { type: "string" },
+        "package-dir": { type: "string" },
+        "server-dir": { type: "string" },
+        help: { type: "boolean", short: "h", default: false },
+      },
     }));
   } catch (e) {
     console.error(`${(e as Error).message}\n${USAGE}`);
@@ -33,6 +39,7 @@ function main(argv: string[]): number {
     const r = emitAppData({
       corpusDir: values.corpus ? resolve(base, values.corpus) : resolve(REPO_ROOT, ".corpus"),
       packageDir: values["package-dir"] ? resolve(base, values["package-dir"]) : resolve(REPO_ROOT, "dart/emunas_snapshot/data/v1"),
+      serverDir: values["server-dir"] ? resolve(base, values["server-dir"]) : resolve(import.meta.dirname, "../dist"),
       titles,
       tanyaTimings,
     });

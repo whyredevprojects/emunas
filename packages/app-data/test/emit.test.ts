@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -9,13 +10,14 @@ import { UI_LANGS } from "@emunas/i18n";
 import titles from "../titles.json" with { type: "json" };
 import { emitAppData } from "../src/emit.ts";
 import { buildCatalog, classesOf, type TreeInput } from "../src/tree.ts";
-import type { AppCatalog, AppItem, AppNotes } from "../src/types.ts";
+import type { AppCatalog, AppItem, AppManifest, AppNotes } from "../src/types.ts";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 const MINI = join(REPO, "packages/corpus/test/fixtures/mini");
 const root = mkdtempSync(join(tmpdir(), "app-data-"));
 const corpusDir = join(root, ".corpus");
 const packageDir = join(root, "package");
+const serverDir = join(root, "server");
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 const read = <T>(...p: string[]): T => JSON.parse(readFileSync(join(...p), "utf8")) as T;
@@ -25,7 +27,7 @@ describe("on the mini corpus", () => {
   let index: CorpusIndex;
   beforeAll(() => {
     buildCorpusWithAggregates({ dataDir: join(MINI, "data"), policyDir: join(MINI, "site-policy"), outDir: corpusDir, dataSha: null });
-    emitAppData({ corpusDir, packageDir, titles: {}, tanyaTimings: { classes: [] } });
+    emitAppData({ corpusDir, packageDir, serverDir, titles: {}, tanyaTimings: { classes: [] } });
     catalog = read(corpusDir, "app/v1/catalog.json");
     index = read(corpusDir, "index.json");
   });
@@ -68,6 +70,36 @@ describe("on the mini corpus", () => {
     const plain = readFileSync(join(corpusDir, "app/v1/catalog.json"));
     expect(gunzipSync(readFileSync(join(packageDir, "catalog.json.gzip"))).equals(plain)).toBe(true);
     expect(readdirSync(join(packageDir, "notes"))).toHaveLength(readdirSync(join(corpusDir, "app/v1/notes")).length);
+  });
+
+  it("serves the package's files, named by their hash, and lists each in the manifest", () => {
+    const manifest = read<AppManifest>(serverDir, "v1/manifest.json");
+    const notes = readdirSync(join(packageDir, "notes")).map((f) => `notes/${f}`);
+    expect(manifest.files.map((f) => `${f.path.slice(0, -".json".length)}.json.gzip`).sort()).toEqual(
+      ["catalog.json.gzip", "tanya-timings.json.gzip", ...notes].sort(),
+    );
+    for (const f of manifest.files) {
+      const served = readFileSync(join(serverDir, "v1/files", `${f.sha256}.json.gz`));
+      expect(served.equals(readFileSync(join(packageDir, `${f.path}.gzip`))), f.path).toBe(true);
+      expect(createHash("sha256").update(served).digest("hex")).toBe(f.sha256);
+      expect(served).toHaveLength(f.bytes);
+    }
+    expect(readdirSync(join(serverDir, "v1/files"))).toHaveLength(new Set(manifest.files.map((f) => f.sha256)).size);
+  });
+
+  it("names a build by what is in it", () => {
+    const again = join(root, "again");
+    emitAppData({ corpusDir, packageDir: join(root, "package-again"), serverDir: again, titles: {}, tanyaTimings: { classes: [] } });
+    const first = read<AppManifest>(serverDir, "v1/manifest.json");
+    expect(read<AppManifest>(again, "v1/manifest.json")).toEqual(first);
+    const id = classes().find((c) => index.shiurim.some((r) => r.id === c.id))!.id;
+    emitAppData({ corpusDir, packageDir: join(root, "package-again"), serverDir: again, titles: { [id]: "New" }, tanyaTimings: { classes: [] } });
+    const other = read<AppManifest>(again, "v1/manifest.json");
+    expect(other.build).not.toBe(first.build);
+    const kept = new Set(first.files.map((f) => f.sha256));
+    expect(other.files.filter((f) => !kept.has(f.sha256)).map((f) => f.path)).toEqual(["catalog.json"]);
+    // The next tests read what the first build wrote.
+    emitAppData({ corpusDir, packageDir, serverDir, titles: {}, tanyaTimings: { classes: [] } });
   });
 
   const input = (over: Partial<TreeInput> = {}): TreeInput => ({

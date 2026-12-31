@@ -182,3 +182,13 @@ export interface AppReading {
   /** 1 when the reading opens with the line's beginning, else lower: where to play the line from. */
   confidence: number;
 }
+
+/** `manifest.json`: what the newest build is made of. */
+export interface AppManifest {
+  /** The format's version, the `v1` of the addresses. */
+  schema: "1";
+  /** The same for two builds that hold the same. */
+  build: string;
+  /** By path. The server has each at `/v1/files/<sha256>.json.gz`. */
+  files: { path: string; bytes: number; sha256: string }[];
+}
