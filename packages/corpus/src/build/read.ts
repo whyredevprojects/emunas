@@ -71,6 +71,7 @@ export const POLICY_ALLOW_LIST: readonly RegExp[] = [
   /^verbatim-allow\.json$/,
   /^audio-transcoded\.json$/,
   /^audio-cleaned\.json$/,
+  /^catalog-corrections\.json$/,
   /^corpus-policy\.json$/,
 ];
 

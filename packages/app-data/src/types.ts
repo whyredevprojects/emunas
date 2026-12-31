@@ -69,7 +69,7 @@ export interface AppClass {
   title: string;
   /** The title as printed in the catalog, when `title` replaces it. */
   catalogTitle?: string;
-  /** Catalog heading (`פרקי אבות`), second title line, number and Tanya chapter, as printed. */
+  /** Catalog heading (`פרקי אבות`), second title line, number and Tanya chapter, as printed (the chapter corrected by `site-policy/catalog-corrections.json`). */
   heading?: string;
   subtitle?: string;
   number?: string;
