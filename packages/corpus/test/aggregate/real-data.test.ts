@@ -71,7 +71,8 @@ describe("aggregates on real data", () => {
     const tanya = f.series.series.find((s) => s.id === "tanya-yi")!;
     expect(tanya).not.toHaveProperty("sibling");
     expect(tanya.groups!.length).toBeGreaterThan(10);
-    expect(tanya.groups!.slice(0, 2).map((g) => g.perek)).toEqual(["הקדמה", "א"]);
+    // The first class goes from the introduction to chapter 18 (site-policy/catalog-corrections.json).
+    expect(tanya.groups!.slice(0, 2).map((g) => g.perek)).toEqual(['הקדמה וי"ח', "א"]);
     // groups keep series order and never split one perek in two (quote-mark variants merged)
     expect(tanya.groups!.flatMap((g) => g.shiurIds)).toEqual(tanya.parts.map((x) => x.id));
     const named = tanya.groups!.map((g) => g.perek!.replace(/[”״]/g, '"'));
