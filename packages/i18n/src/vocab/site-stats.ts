@@ -53,7 +53,9 @@ const en = {
   "signals.body": "If your browser sends Do Not Track or Global Privacy Control, nothing is counted.",
   "app.heading": "The Emunas app",
   "app.device":
-    "The Emunas app for phones has no accounts, no ads and no tracking, and it does not count visits as the sites do. Your favorites, the recordings you heard, your place in each one, your settings and your downloads are kept on your device and are never sent to us. If your device backs up its apps, for example to your Google account, they may be part of that backup. Deleting the app deletes them from the device; files you saved to a folder of your own stay there until you delete them.",
+    "The Emunas app for phones has no ads and no tracking, and it does not count visits as the sites do. Unless you sign in, your goals and favorites, the recordings you heard, your place in each one, your settings and your downloads are kept on your device and are never sent to us. If your device backs up its apps, for example to your Google account, they may be part of that backup. Deleting the app deletes them from the device; files you saved to a folder of your own stay there until you delete them.",
+  "app.account":
+    "Signing in is optional. If you do, we keep your email address, and your goals, what you marked done, your favorites, what you played lately, your place in each recording and your listening settings, only to show them on your other devices. Downloads stay on the device. Signing out removes the account's data from the device. You can delete the account, and everything in it, in the app (Account, Delete account) or at accounts.torahlearningtools.com/delete. More about it: torahlearningtools.com/privacy.",
   "app.audio":
     "The app downloads its catalog and notes from our server, app-data.emunas.com, and looks there for newer ones when you open it. When you play or download a recording, it asks media.emunas.com, also ours, for the audio file. As with any download, Cloudflare, which hosts it for us, sees your IP address and which file was asked for, in order to send it.",
   "app.contact": "Questions about privacy in the app: admin@torahlearningtools.com.",
@@ -100,7 +102,9 @@ const yi: MessageTable<SiteStatsKey> = {
   "signals.body": "אויב אייער בלעטערער שיקט Do Not Track אדער Global Privacy Control, ווערט גארנישט געציילט.",
   "app.heading": "די Emunas עפ",
   "app.device":
-    "די Emunas עפ פאר טעלעפאנען האט נישט קיין אקאונטס, קיין רעקלאמעס און קיין נאכגיין, און זי ציילט נישט קיין באזוכן ווי די זייטלעך. וואס איר האט אויסגעקליבן, די רעקארדירונגען וואס איר האט געהערט, וואו איר האלט אין יעדע איינע, אייערע הגדרות און וואס איר האט אראפגעלאדנט ווערן געהאלטן אויף אייער מכשיר און ווערן קיינמאל נישט געשיקט צו אונז. אויב אייער מכשיר מאכט א גיבוי פון די עפס, למשל צו אייער Google חשבון, קענען זיי זיין א טייל דערפון. אויב מען מעקט אויס די עפ, ווערן זיי אויסגעמעקט פונעם מכשיר; פיילס וואס איר האט אפגעהיטן אין אן אייגענער טעקע בלייבן דארט ביז איר מעקט זיי אויס.",
+    "די Emunas עפ פאר טעלעפאנען האט נישט קיין רעקלאמעס און קיין נאכגיין, און זי ציילט נישט קיין באזוכן ווי די זייטלעך. אויב איר גייט נישט אריין אין א חשבון, אייערע צילן, וואס איר האט אויסגעקליבן, די רעקארדירונגען וואס איר האט געהערט, וואו איר האלט אין יעדע איינע, אייערע הגדרות און וואס איר האט אראפגעלאדנט ווערן געהאלטן אויף אייער מכשיר און ווערן קיינמאל נישט געשיקט צו אונז. אויב אייער מכשיר מאכט א גיבוי פון די עפס, למשל צו אייער Google חשבון, קענען זיי זיין א טייל דערפון. אויב מען מעקט אויס די עפ, ווערן זיי אויסגעמעקט פונעם מכשיר; פיילס וואס איר האט אפגעהיטן אין אן אייגענער טעקע בלייבן דארט ביז איר מעקט זיי אויס.",
+  "app.account":
+    "אריינגיין אין א חשבון איז נאר אויב איר ווילט. אויב יא, האלטן מיר אייער אימעיל אדרעס, און אייערע צילן, וואס איר האט אנגעצייכנט אלס געענדיגט, וואס איר האט אויסגעקליבן, וואס איר האט לעצטנס געהערט, וואו איר האלט אין יעדע רעקארדירונג און די הגדרות פונעם הערן, נאר כדי עס צו ווייזן אויף אייערע אנדערע מכשירים. וואס איר האט אראפגעלאדנט בלייבט אויפן מכשיר. ווען מען גייט ארויס פונעם חשבון ווערט עס אראפגענומען פונעם מכשיר. מען קען אויסמעקן דעם חשבון, מיט אלעס וואס איז דערין, אין די עפ (חשבון, מחיקת החשבון) אדער אויף accounts.torahlearningtools.com/delete. מער דערוועגן: torahlearningtools.com/privacy.",
   "app.audio":
     "די עפ לאדנט אראפ די רשימה פון די שיעורים און די סיכומים פון אונזער סערווער, app-data.emunas.com, און קוקט דארט אויב עס איז דא נייערע ווען איר עפנט איר. ווען איר שפילט אדער לאדנט אראפ א רעקארדירונג, בעט זי דעם פייל פון media.emunas.com, אויך אונזערער. ווי ביי יעדן אראפלאדן, זעט Cloudflare, וואס האלט עס פאר אונז, אייער IP אדרעס און וועלכן פייל מען האט געבעטן, כדי עס צו שיקן.",
   "app.contact": "שאלות וועגן פרטיות אין די עפ: admin@torahlearningtools.com.",
@@ -138,7 +142,9 @@ const he: MessageTable<SiteStatsKey> = {
   "signals.body": "אם הדפדפן שלכם שולח Do Not Track או Global Privacy Control, דבר אינו נספר.",
   "app.heading": "אפליקציית Emunas",
   "app.device":
-    "באפליקציית Emunas לטלפון אין חשבונות, אין פרסומות ואין מעקב, והיא אינה סופרת ביקורים כמו האתרים. המועדפים, ההקלטות ששמעתם, המקום שבו עצרתם בכל אחת, ההגדרות וההורדות נשמרים במכשיר שלכם ולעולם אינם נשלחים אלינו. אם המכשיר מגבה את האפליקציות שלו, למשל לחשבון Google שלכם, הם עשויים להיכלל בגיבוי. מחיקת האפליקציה מוחקת אותם מהמכשיר; קבצים ששמרתם בתיקייה משלכם נשארים שם עד שתמחקו אותם.",
+    "באפליקציית Emunas לטלפון אין פרסומות ואין מעקב, והיא אינה סופרת ביקורים כמו האתרים. אם לא נכנסתם לחשבון, היעדים, המועדפים, ההקלטות ששמעתם, המקום שבו עצרתם בכל אחת, ההגדרות וההורדות נשמרים במכשיר שלכם ולעולם אינם נשלחים אלינו. אם המכשיר מגבה את האפליקציות שלו, למשל לחשבון Google שלכם, הם עשויים להיכלל בגיבוי. מחיקת האפליקציה מוחקת אותם מהמכשיר; קבצים ששמרתם בתיקייה משלכם נשארים שם עד שתמחקו אותם.",
+  "app.account":
+    "הכניסה לחשבון היא רשות. אם נכנסתם, אנחנו שומרים את כתובת האימייל שלכם, ואת היעדים, מה שסימנתם כגמור, המועדפים, מה ששמעתם לאחרונה, המקום שבו עצרתם בכל הקלטה והגדרות ההאזנה, רק כדי להציג אותם במכשירים האחרים שלכם. ההורדות נשארות במכשיר. יציאה מהחשבון מסירה את נתוני החשבון מהמכשיר. אפשר למחוק את החשבון וכל מה שבו באפליקציה (חשבון, מחיקת החשבון) או בכתובת accounts.torahlearningtools.com/delete. פרטים נוספים: torahlearningtools.com/privacy.",
   "app.audio":
     "האפליקציה מורידה את רשימת השיעורים ואת הסיכומים מהשרת שלנו, app-data.emunas.com, ובודקת שם אם יש חדשים יותר כשאתם פותחים אותה. כשאתם משמיעים או מורידים הקלטה, היא מבקשת את קובץ השמע מ־media.emunas.com, שגם הוא שלנו. כמו בכל הורדה, Cloudflare, המארחת אותו עבורנו, רואה את כתובת ה־IP שלכם ואיזה קובץ התבקש, כדי לשלוח אותו.",
   "app.contact": "שאלות על פרטיות באפליקציה: admin@torahlearningtools.com.",
@@ -170,7 +176,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   { id: "not", heading: "not.heading", paragraphs: ["not.body"] },
   { id: "kept", heading: "kept.heading", paragraphs: ["kept.body"] },
   { id: "signals", heading: "signals.heading", paragraphs: ["signals.body"] },
-  { id: "app", heading: "app.heading", paragraphs: ["app.device", "app.audio", "app.contact"] },
+  { id: "app", heading: "app.heading", paragraphs: ["app.device", "app.account", "app.audio", "app.contact"] },
   { id: "opt-out", heading: "optOut.heading", paragraphs: ["optOut.body"] },
 ];
 
