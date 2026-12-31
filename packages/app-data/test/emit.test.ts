@@ -27,7 +27,7 @@ describe("on the mini corpus", () => {
   let index: CorpusIndex;
   beforeAll(() => {
     buildCorpusWithAggregates({ dataDir: join(MINI, "data"), policyDir: join(MINI, "site-policy"), outDir: corpusDir, dataSha: null });
-    emitAppData({ corpusDir, packageDir, serverDir, titles: {}, tanyaTimings: { classes: [] } });
+    emitAppData({ corpusDir, packageDir, serverDir, titles: {}, tanyaTimings: { classes: [] }, tanyaStarts: { classes: [] } });
     catalog = read(corpusDir, "app/v1/catalog.json");
     index = read(corpusDir, "index.json");
   });
@@ -89,17 +89,17 @@ describe("on the mini corpus", () => {
 
   it("names a build by what is in it", () => {
     const again = join(root, "again");
-    emitAppData({ corpusDir, packageDir: join(root, "package-again"), serverDir: again, titles: {}, tanyaTimings: { classes: [] } });
+    emitAppData({ corpusDir, packageDir: join(root, "package-again"), serverDir: again, titles: {}, tanyaTimings: { classes: [] }, tanyaStarts: { classes: [] } });
     const first = read<AppManifest>(serverDir, "v1/manifest.json");
     expect(read<AppManifest>(again, "v1/manifest.json")).toEqual(first);
     const id = classes().find((c) => index.shiurim.some((r) => r.id === c.id))!.id;
-    emitAppData({ corpusDir, packageDir: join(root, "package-again"), serverDir: again, titles: { [id]: "New" }, tanyaTimings: { classes: [] } });
+    emitAppData({ corpusDir, packageDir: join(root, "package-again"), serverDir: again, titles: { [id]: "New" }, tanyaTimings: { classes: [] }, tanyaStarts: { classes: [] } });
     const other = read<AppManifest>(again, "v1/manifest.json");
     expect(other.build).not.toBe(first.build);
     const kept = new Set(first.files.map((f) => f.sha256));
     expect(other.files.filter((f) => !kept.has(f.sha256)).map((f) => f.path)).toEqual(["catalog.json"]);
     // The next tests read what the first build wrote.
-    emitAppData({ corpusDir, packageDir, serverDir, titles: {}, tanyaTimings: { classes: [] } });
+    emitAppData({ corpusDir, packageDir, serverDir, titles: {}, tanyaTimings: { classes: [] }, tanyaStarts: { classes: [] } });
   });
 
   const input = (over: Partial<TreeInput> = {}): TreeInput => ({

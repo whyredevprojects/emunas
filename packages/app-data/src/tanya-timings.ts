@@ -1,4 +1,4 @@
-/** `tanya-timings.json` (written by `npm run tanya:timings`) as the app's file. */
+/** `tanya-timings.json` (written by `npm run tanya:timings`) and `tanya-starts.json` (by hand) as the app's file. */
 import { APP_DATA_VERSION, type AppClass, type AppTanyaTimings } from "./types.ts";
 
 export interface TanyaTimingsFile {
@@ -8,7 +8,11 @@ export interface TanyaTimingsFile {
   }[];
 }
 
-export function tanyaTimingsOf(file: TanyaTimingsFile, classes: readonly AppClass[]): AppTanyaTimings {
+export interface TanyaStartsFile {
+  classes: readonly { id: string; chapters: readonly { chapter: number; start: number; why: string }[] }[];
+}
+
+export function tanyaTimingsOf(file: TanyaTimingsFile, startsFile: TanyaStartsFile, classes: readonly AppClass[]): AppTanyaTimings {
   const durations = new Map(classes.map((c) => [c.id, c.duration]));
   return {
     version: APP_DATA_VERSION,
@@ -21,6 +25,15 @@ export function tanyaTimingsOf(file: TanyaTimingsFile, classes: readonly AppClas
       }));
       if (readings.some((r) => r.t > r.end)) throw new Error(`tanya-timings.json: ${id} has a reading outside its recording`);
       return [{ id, readings }];
+    }),
+    starts: startsFile.classes.flatMap(({ id, chapters }) => {
+      const duration = durations.get(id);
+      if (duration === undefined) return [];
+      if (file.classes.some((c) => c.id === id)) throw new Error(`tanya-starts.json: ${id} has timings, which say it better`);
+      if (chapters.some((c, i) => c.start >= duration || (i > 0 && c.start <= chapters[i - 1]!.start))) {
+        throw new Error(`tanya-starts.json: ${id} has a start outside its recording or out of order`);
+      }
+      return [{ id, chapters: chapters.map(({ chapter, start }) => ({ chapter, t: start })) }];
     }),
   };
 }

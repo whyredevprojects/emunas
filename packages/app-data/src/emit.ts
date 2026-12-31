@@ -10,7 +10,7 @@ import { gzipSync } from "node:zlib";
 import type { OccasionsFile } from "@emunas/corpus/aggregate";
 import { SCHEMA_VERSION, type BuildInfo, type CorpusIndex, type LayerSeries, type LayerShiurRefs, type LayerWork, type LayerWorksFile, type PublicShiur } from "@emunas/corpus/public";
 import { notesOf } from "./notes.ts";
-import { tanyaTimingsOf, type TanyaTimingsFile } from "./tanya-timings.ts";
+import { tanyaTimingsOf, type TanyaStartsFile, type TanyaTimingsFile } from "./tanya-timings.ts";
 import { buildCatalog, classesOf } from "./tree.ts";
 import type { AppManifest } from "./types.ts";
 
@@ -41,6 +41,7 @@ export interface EmitOptions {
   serverDir: string;
   titles: Readonly<Record<string, string>>;
   tanyaTimings: TanyaTimingsFile;
+  tanyaStarts: TanyaStartsFile;
 }
 
 export interface EmitResult {
@@ -102,7 +103,7 @@ export function emitAppData(opts: EmitOptions): EmitResult {
   }
 
   const notes = files.size - 1;
-  files.set("tanya-timings", tanyaTimingsOf(opts.tanyaTimings, classes));
+  files.set("tanya-timings", tanyaTimingsOf(opts.tanyaTimings, opts.tanyaStarts, classes));
 
   const plainDir = at("app");
   for (const dir of [plainDir, opts.packageDir, opts.serverDir]) rmSync(dir, { recursive: true, force: true });

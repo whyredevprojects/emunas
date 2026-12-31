@@ -130,6 +130,7 @@ describe("parsePerek", () => {
     ["כ\"ג וכ\"ד", [23, 24]],
     ["ל”ד", [34]],
     ["הקדמה", [0]],
+    ["הקדמה וי\"ח", [0, 18]],
   ] as const)("%s → %j", (raw, expected) => {
     expect(parsePerek(raw)).toEqual(expected);
   });

@@ -50,20 +50,23 @@ export function orderParts<T extends Pick<SeriesPart, "order">>(parts: readonly 
 export const INTRO_PEREK = 0;
 
 const QUOTES = /["'״׳”“‘’`]/g;
-const INTRO = /^הקדמה$/;
+const INTRO = "הקדמה";
 const NUMERAL = /^[א-ת]{1,3}$/;
 
 /**
  * The perakim a catalog `perek` string covers: `"א"` → [1], `"ו-ז"` → [6, 7], `"י\"א וי\"ב"` → [11, 12],
- * `"הקדמה"` → [0]. Null when the string is not a perek reference this understands (shown as written).
+ * `"הקדמה"` → [0], `"הקדמה וי\"ח"` → [0, 18]. Null when the string is not a perek reference this understands (shown as written).
  */
 export function parsePerek(raw: string | null): number[] | null {
   if (raw === null) return null;
   const text = raw.replace(QUOTES, "").trim();
   if (text === "") return null;
-  if (INTRO.test(text)) return [INTRO_PEREK];
   const out = new Set<number>();
   for (const piece of text.split(/\s+/)) {
+    if (piece === INTRO) {
+      out.add(INTRO_PEREK);
+      continue;
+    }
     // "וי"ב" → "יב": a joining vav before a numeral
     const token = piece.length > 1 && piece.startsWith("ו") && !piece.includes("-") ? piece.slice(1) : piece;
     const range = token.split(/[-–]/);

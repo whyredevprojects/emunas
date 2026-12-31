@@ -193,5 +193,31 @@ void main() {
     expect(reading.start, const Duration(milliseconds: 1287500));
     expect(reading.end, const Duration(seconds: 1304));
     expect(reading.confidence, 1.0);
+    expect(timings.starts, isEmpty);
+  });
+
+  test('parses where the chapters of a class begin', () {
+    final timings = parseTanyaTimings(
+      utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'classes': <Object>[],
+          'starts': [
+            {
+              'id': 'yi-tanya-2-01',
+              'chapters': [
+                {'chapter': 0, 't': 306.16},
+                {'chapter': 18, 't': 632.24},
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    final [intro, second] = timings.starts['yi-tanya-2-01']!;
+    expect(intro.chapter, 0);
+    expect(intro.start, const Duration(milliseconds: 306160));
+    expect(second.chapter, 18);
+    expect(second.start, const Duration(milliseconds: 632240));
   });
 }
