@@ -72,6 +72,7 @@ export const POLICY_ALLOW_LIST: readonly RegExp[] = [
   /^audio-transcoded\.json$/,
   /^audio-cleaned\.json$/,
   /^catalog-corrections\.json$/,
+  /^skipped-shiurim\.json$/,
   /^corpus-policy\.json$/,
 ];
 

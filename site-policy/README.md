@@ -112,3 +112,11 @@ rebuild.
 
 All counts above are recomputed from the visible set (shiurim that are `full` in `.corpus` and in
 the corpus `index.json`), never read from `shiurCount` or `shiurIds.length`.
+
+## skipped-shiurim.json
+
+`{ "<shiur id>": { "reason": "…", "skippedBy": "…", "skippedAt": "YYYY-MM-DD" } }`.
+Shiurim that aren't worth listing, such as a recording nobody can make out. The corpus build treats them as out of
+scope: no page, no row, not counted, and not in the app's data (nor in what reads that, such as the Chassidus
+archive). `data/` and the audio stay as they are, so deleting the entry brings the shiur back. An id that isn't
+a shiur in scope, a missing field or an unknown one is fatal.
