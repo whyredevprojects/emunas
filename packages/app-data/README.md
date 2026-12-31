@@ -1,12 +1,23 @@
 # @emunas/app-data
 
-Exports the site build as the data of the Dart package `emunas_snapshot` (`dart/README.md`).
+Exports the site build as the data of the Emunas app: served at `app-data.emunas.com`, where the app downloads it, and as the Dart package `emunas_snapshot` (`dart/README.md`), which the Chassidus archive reads.
 
 ```
-npm run app-data:build -- [--corpus .corpus] [--package-dir dart/emunas_snapshot/data/v1]
+npm run app-data:build -- [--corpus .corpus] [--package-dir dart/emunas_snapshot/data/v1] [--server-dir packages/app-data/dist]
 ```
 
-Run it after `corpus:build`. It writes the same files twice: plain under `.corpus/app/v1/`, where the guard's post-pass can scan them, and gzipped in the package.
+Run it after `corpus:build`. It writes the same files three times: plain under `.corpus/app/v1/`, where the guard's post-pass can scan them, gzipped in the package, and gzipped for the server.
+
+## The server
+
+`wrangler.jsonc`: a Worker of static files, deployed from `main` by `.github/workflows/app-data.yml` after the guard passed.
+
+- `/v1/manifest.json` lists every file with its size and hash. The app asks for it each time it starts, and downloads what it doesn't have.
+- `/v1/files/<sha256>.json.gz` never changes, so whoever has it keeps it. A class whose notes changed is one small file; a title is the catalog (0.4 MB).
+- The data goes live with a merge to `main`, for apps that people already have. **Within v1, only add optional fields.** A change that an old app can't read is a `v2` folder beside `v1`, and `v1` goes on being built.
+
+## The files
+
 
 - **Input:** `.corpus/`, plus `titles.json` and `tanya-timings.json` here. Never `data/`. The transcript is not exported, and neither are the topic, people and story pages.
 - **Format:** `src/types.ts`. `dart/emunas_data` has the same shapes in Dart, so change both together. Published versions last forever: within v1, only add optional fields.
