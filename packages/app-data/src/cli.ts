@@ -8,6 +8,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { REPO_ROOT } from "@emunas/corpus/build";
+import tanyaStarts from "../tanya-starts.json" with { type: "json" };
 import tanyaTimings from "../tanya-timings.json" with { type: "json" };
 import titles from "../titles.json" with { type: "json" };
 import { emitAppData } from "./emit.ts";
@@ -42,6 +43,7 @@ function main(argv: string[]): number {
       serverDir: values["server-dir"] ? resolve(base, values["server-dir"]) : resolve(import.meta.dirname, "../dist"),
       titles,
       tanyaTimings,
+      tanyaStarts,
     });
     const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
     console.log(`app-data:build ${r.classes} classes, ${r.notes} with notes; ${mb(r.bytes)}, ${mb(r.packedBytes)} packed`);

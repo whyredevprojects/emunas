@@ -5,7 +5,7 @@ import 'json.dart';
 /// Only the classes that read enough of the text are here. The line ids are
 /// those of `package:seforim_offline`.
 final class TanyaTimings {
-  const TanyaTimings(this.classes);
+  const TanyaTimings(this.classes, {this.starts = const {}});
 
   factory TanyaTimings.fromJson(Json json) => TanyaTimings(
     Map.unmodifiable({
@@ -15,10 +15,36 @@ final class TanyaTimings {
           TanyaReading.fromJson,
         ),
     }),
+    starts: Map.unmodifiable({
+      for (final c in json['starts'] as List<Object?>? ?? const [])
+        (c as Json)['id'] as String: listOf(
+          c['chapters'],
+          TanyaChapterStart.fromJson,
+        ),
+    }),
   );
 
   /// The readings of each class in the order they are heard, by class id.
   final Map<String, List<TanyaReading>> classes;
+
+  /// Where each chapter begins in a class that learns more than one and isn't
+  /// in [classes], in the order heard, by class id.
+  final Map<String, List<TanyaChapterStart>> starts;
+}
+
+/// Where a class begins to learn a chapter.
+final class TanyaChapterStart {
+  const TanyaChapterStart({required this.chapter, required this.start});
+
+  factory TanyaChapterStart.fromJson(Json json) => TanyaChapterStart(
+    chapter: json['chapter'] as int,
+    start: seconds(json['t']),
+  );
+
+  /// The chapter of Likkutei Amarim; 0 for the introduction.
+  final int chapter;
+
+  final Duration start;
 }
 
 /// One reading of a line, or of part of it. A class can read a line more

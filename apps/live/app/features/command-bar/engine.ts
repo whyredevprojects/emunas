@@ -274,7 +274,10 @@ export function seriesPartSuggestions(file: SeriesFile, target: SeriesTarget): S
   );
   const out: Suggestion[] = [];
   const base = { type: "series-part" as const, seriesKey: target.seriesKey, label: target.label, n: target.n };
-  const byPerek = parts.find((p) => perekNumbers(p.perek).includes(target.n));
+  // A part that opens on the perek comes before one that only reaches it ("הקדמה וי"ח").
+  const byPerek =
+    parts.find((p) => perekNumbers(p.perek?.trim().split(/[\s\-–־]+/u)[0] ?? null).includes(target.n)) ??
+    parts.find((p) => perekNumbers(p.perek).includes(target.n));
   if (byPerek) out.push({ ...base, how: "perek", shiurId: byPerek.shiurId });
   const byOrder = parts.find((p) => p.order === target.n);
   if (byOrder) out.push({ ...base, how: "part", shiurId: byOrder.shiurId });

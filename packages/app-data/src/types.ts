@@ -169,6 +169,11 @@ export interface AppTanyaTimings {
   version: typeof APP_DATA_VERSION;
   /** By class id. */
   classes: { id: string; readings: AppReading[] }[];
+  /**
+   * Classes without timings that learn more than one chapter: where each begins, in the order heard.
+   * Seconds from the start of the recording; chapter 0 is the introduction.
+   */
+  starts: { id: string; chapters: { chapter: number; t: number }[] }[];
 }
 
 /** One reading of a line, or of part of it. In order of `t`; a line can be read more than once. */
