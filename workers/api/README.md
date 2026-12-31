@@ -6,6 +6,7 @@ through the Live site Worker's service binding `API`: `workers_dev: false`, no p
 | Route | What |
 |---|---|
 | `GET /api/search` | Hybrid moment search: D1 FTS5 (`fts_words` unicode61 + `fts_tri` trigram) and Vectorize (query embedded with Workers AI), fused with reciprocal-rank fusion (k = 60), catalogued boost and confidence factor, grouped by shiur, cursor-paged. Cached in `caches.default` for 10 min, keyed by the canonical query + filters + `meta.corpus_rev`. |
+| | The Emunas app asks it too, through `analyze.emunas.com`; every origin may read it (CORS). Changes must keep old versions of the app working. |
 | `GET /api/similar?moment=&limit=` | Vectorize neighbours of one moment, other shiurim only. |
 | `GET /api/health` | `{ rev, d1, vectorize }`; 503 if D1 is down. |
 | `POST /api/feedback` | Report → D1 `emunas-feedback`. Turnstile (403 on failure), length caps, 8 KiB body cap, rate limit. |

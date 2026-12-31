@@ -58,6 +58,8 @@ const en = {
     "Signing in is optional. If you do, we keep your email address, and your goals, what you marked done, your favorites, what you played lately, your place in each recording and your listening settings, only to show them on your other devices. Downloads stay on the device. Signing out removes the account's data from the device. You can delete the account, and everything in it, in the app (Account, Delete account) or at accounts.torahlearningtools.com/delete. More about it: torahlearningtools.com/privacy.",
   "app.audio":
     "The app downloads its catalog and notes from our server, app-data.emunas.com, and looks there for newer ones when you open it. When you play or download a recording, it asks media.emunas.com, also ours, for the audio file. As with any download, Cloudflare, which hosts it for us, sees your IP address and which file was asked for, in order to send it.",
+  "app.search":
+    "What you type in the app's search is looked up in the names on your device, and also sent to our server, analyze.emunas.com, together with the languages of the recordings you chose to see, to find where in the recordings it is spoken about. A language model that Cloudflare runs for us compares it by meaning. Nothing about you is sent with it. The server keeps the results for ten minutes, for anyone who searches for the same words, and does not record what you typed.",
   "app.contact": "Questions about privacy in the app: admin@torahlearningtools.com.",
   "optOut.heading": "Turn counting off",
   "optOut.body":
@@ -107,6 +109,8 @@ const yi: MessageTable<SiteStatsKey> = {
     "אריינגיין אין א חשבון איז נאר אויב איר ווילט. אויב יא, האלטן מיר אייער אימעיל אדרעס, און אייערע צילן, וואס איר האט אנגעצייכנט אלס געענדיגט, וואס איר האט אויסגעקליבן, וואס איר האט לעצטנס געהערט, וואו איר האלט אין יעדע רעקארדירונג און די הגדרות פונעם הערן, נאר כדי עס צו ווייזן אויף אייערע אנדערע מכשירים. וואס איר האט אראפגעלאדנט בלייבט אויפן מכשיר. ווען מען גייט ארויס פונעם חשבון ווערט עס אראפגענומען פונעם מכשיר. מען קען אויסמעקן דעם חשבון, מיט אלעס וואס איז דערין, אין די עפ (חשבון, מחיקת החשבון) אדער אויף accounts.torahlearningtools.com/delete. מער דערוועגן: torahlearningtools.com/privacy.",
   "app.audio":
     "די עפ לאדנט אראפ די רשימה פון די שיעורים און די סיכומים פון אונזער סערווער, app-data.emunas.com, און קוקט דארט אויב עס איז דא נייערע ווען איר עפנט איר. ווען איר שפילט אדער לאדנט אראפ א רעקארדירונג, בעט זי דעם פייל פון media.emunas.com, אויך אונזערער. ווי ביי יעדן אראפלאדן, זעט Cloudflare, וואס האלט עס פאר אונז, אייער IP אדרעס און וועלכן פייל מען האט געבעטן, כדי עס צו שיקן.",
+  "app.search":
+    "וואס איר שרייבט אין די זוך פון די עפ ווערט געזוכט אין די נעמען אויף אייער מכשיר, און ווערט אויך געשיקט צו אונזער סערווער, analyze.emunas.com, צוזאמען מיט די שפראכן פון די רעקארדירונגען וואס איר האט אויסגעקליבן צו זען, כדי צו געפינען וואו אין די רעקארדירונגען מען רעדט דערפון. א שפראך־מאדעל וואס Cloudflare לאזט לויפן פאר אונז פארגלייכט עס לויט'ן מיין. גארנישט וועגן אייך ווערט מיטגעשיקט. דער סערווער האלט די רעזולטאטן צען מינוט, פאר יעדן וואס זוכט די זעלבע ווערטער, און פארשרייבט נישט וואס איר האט געשריבן.",
   "app.contact": "שאלות וועגן פרטיות אין די עפ: admin@torahlearningtools.com.",
   "optOut.heading": "אפשטעלן דאס ציילן",
   "optOut.body":
@@ -147,6 +151,8 @@ const he: MessageTable<SiteStatsKey> = {
     "הכניסה לחשבון היא רשות. אם נכנסתם, אנחנו שומרים את כתובת האימייל שלכם, ואת היעדים, מה שסימנתם כגמור, המועדפים, מה ששמעתם לאחרונה, המקום שבו עצרתם בכל הקלטה והגדרות ההאזנה, רק כדי להציג אותם במכשירים האחרים שלכם. ההורדות נשארות במכשיר. יציאה מהחשבון מסירה את נתוני החשבון מהמכשיר. אפשר למחוק את החשבון וכל מה שבו באפליקציה (חשבון, מחיקת החשבון) או בכתובת accounts.torahlearningtools.com/delete. פרטים נוספים: torahlearningtools.com/privacy.",
   "app.audio":
     "האפליקציה מורידה את רשימת השיעורים ואת הסיכומים מהשרת שלנו, app-data.emunas.com, ובודקת שם אם יש חדשים יותר כשאתם פותחים אותה. כשאתם משמיעים או מורידים הקלטה, היא מבקשת את קובץ השמע מ־media.emunas.com, שגם הוא שלנו. כמו בכל הורדה, Cloudflare, המארחת אותו עבורנו, רואה את כתובת ה־IP שלכם ואיזה קובץ התבקש, כדי לשלוח אותו.",
+  "app.search":
+    "מה שמקלידים בחיפוש שבאפליקציה מחופש בשמות שבמכשיר, וגם נשלח לשרת שלנו, analyze.emunas.com, יחד עם שפות ההקלטות שבחרתם לראות, כדי למצוא היכן בהקלטות מדברים על כך. מודל שפה ש־Cloudflare מפעילה עבורנו משווה אותו לפי המשמעות. שום דבר עליכם אינו נשלח איתו. השרת שומר את התוצאות עשר דקות, לכל מי שמחפש אותן מילים, ואינו רושם מה הקלדתם.",
   "app.contact": "שאלות על פרטיות באפליקציה: admin@torahlearningtools.com.",
   "optOut.heading": "כיבוי הספירה",
   "optOut.body": "אפשר לכבות את הספירה בכל שלושת האתרים בדפדפן הזה. הבחירה נשמרת בעוגייה; אם תמחקו את העוגיות, כבו אותה כאן שוב.",
@@ -176,7 +182,7 @@ export const PRIVACY_SECTIONS: readonly PrivacySection[] = [
   { id: "not", heading: "not.heading", paragraphs: ["not.body"] },
   { id: "kept", heading: "kept.heading", paragraphs: ["kept.body"] },
   { id: "signals", heading: "signals.heading", paragraphs: ["signals.body"] },
-  { id: "app", heading: "app.heading", paragraphs: ["app.device", "app.account", "app.audio", "app.contact"] },
+  { id: "app", heading: "app.heading", paragraphs: ["app.device", "app.account", "app.audio", "app.search", "app.contact"] },
   { id: "opt-out", heading: "optOut.heading", paragraphs: ["optOut.body"] },
 ];
 
