@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCalendar, calendar } from "@emunas/calendar";
 import { WEEK_DAYS_AFTER, WEEK_DAYS_BEFORE } from "@emunas/calendar/week";
+import { loadSkippedShiurim, skipShiurim } from "@emunas/corpus/build";
 import { buildCorpusWithAggregates } from "@emunas/corpus/build/aggregate";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -484,11 +485,11 @@ describe("this week", () => {
 interface IngestShiur {
   id: string;
   inScope: boolean;
+  outOfScopeReason: string | null;
   category: string;
   catalog: { source: string; sectionId: string };
 }
 interface Ingest {
-  stats: Record<string, number>;
   shiurim: IngestShiur[];
 }
 interface GuideFile {
@@ -499,7 +500,7 @@ describe("catalog models on today's data", () => {
   let corpus: CatalogCorpus;
   const ingest = JSON.parse(readFileSync(join(REAL_DATA, "derived/ingest.json"), "utf8")) as Ingest;
   const guide = JSON.parse(readFileSync(join(REAL_DATA, "catalog/pocket-guide-2012.json"), "utf8")) as GuideFile;
-  const inScope = ingest.shiurim.filter((s) => s.inScope);
+  const inScope = skipShiurim(ingest.shiurim, loadSkippedShiurim(REAL_POLICY)).filter((s) => s.inScope);
   beforeAll(() => {
     corpus = buildInto(REAL_DATA, REAL_POLICY);
   });
@@ -524,7 +525,7 @@ describe("catalog models on today's data", () => {
     const got = new Map(sectionSummaries(corpus, "en").map((s) => [s.key, s.count]));
     expect(got).toEqual(want);
     for (const g of corpus.index.gaps!) if (!want.has(g.sectionKey)) expect(got.has(g.sectionKey), g.sectionKey).toBe(false);
-    // and the per-category totals of the ingest stats
+    // and the per-category totals of the ingest
     const byCategory = new Map<string, number>();
     for (const s of sectionSummaries(corpus, "en")) {
       for (const id of s.shiurIds) {
@@ -532,9 +533,9 @@ describe("catalog models on today's data", () => {
         byCategory.set(cat, (byCategory.get(cat) ?? 0) + 1);
       }
     }
-    for (const [cat, n] of byCategory) expect(n, cat).toBe(ingest.stats[`shiurim.inScope.category.${cat}`]);
+    for (const [cat, n] of byCategory) expect(n, cat).toBe(inScope.filter((s) => s.category === cat).length);
     const total = [...got.values()].reduce((a, b) => a + b, 0);
-    expect(total).toBe(ingest.stats["shiurim.inScope"]);
+    expect(total).toBe(inScope.length);
     expect(corpusTotals(corpus).total).toBe(total);
   });
 

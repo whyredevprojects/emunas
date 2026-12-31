@@ -189,7 +189,7 @@ manifest and iOS need, through headless Chrome (`playwright-core`; system Chrome
 `PW_CHANNEL=chromium` for Playwright's): `icon-192.png` and `icon-512.png` (`any`, transparent
 corners), `icon-maskable-192.png` and `icon-maskable-512.png` (full-bleed square, the mark inside the
 safe zone) and `apple-touch-icon.png` (180 × 180, opaque). The outputs are committed; rerun after
-changing the SVG.
+changing the SVG. Home's and Library's `public/favicon.svg` are copies of it: change all three together.
 
 ## Contract fixtures
 

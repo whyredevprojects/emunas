@@ -70,6 +70,14 @@ an unknown field or an empty `reason`/`reviewedBy` is fatal. Rejections are whol
 Check that the copies exist with `npm run cleaned:verify --workspace=@emunas/audio`
 (`docs/sites/ops-runbook.md` §11; design in `docs/sites/cleaned-audio-ux.md`).
 
+## catalog-corrections.json
+
+`{ "policyVersion": 1, "perek": [{ "id": "<shiur id>", "printed": "…", "perek": "…", "reason": "…" }, …] }`.
+Tanya chapters the printed guide has wrong or leaves out. `data/` keeps what is printed; the corpus build puts
+`perek` in its place, so the sites and the app's data (and whoever reads that, such as the
+Chassidus archive) all have the corrected one. `printed` is the guide's own value (`null` where it
+gives none). An id that isn't in the catalog, one listed twice, or a `printed` that no longer matches is fatal.
+
 ## corpus-policy.json
 
 The owner's decisions for the corpus-wide layer (`docs/sites/corpus-wave-plan.md` §2),
@@ -104,3 +112,11 @@ rebuild.
 
 All counts above are recomputed from the visible set (shiurim that are `full` in `.corpus` and in
 the corpus `index.json`), never read from `shiurCount` or `shiurIds.length`.
+
+## skipped-shiurim.json
+
+`{ "<shiur id>": { "reason": "…", "skippedBy": "…", "skippedAt": "YYYY-MM-DD" } }`.
+Shiurim that aren't worth listing, such as a recording nobody can make out. The corpus build treats them as out of
+scope: no page, no row, not counted, and not in the app's data (nor in what reads that, such as the Chassidus
+archive). `data/` and the audio stay as they are, so deleting the entry brings the shiur back. An id that isn't
+a shiur in scope, a missing field or an unknown one is fatal.

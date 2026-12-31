@@ -106,6 +106,88 @@ export function loadAudioCleaned(policyDir: string): AudioCleanedPolicy {
   return { rejected: r.output.rejected.map((e) => ({ ...e })) };
 }
 
+const PerekCorrectionSchema = v.strictObject({
+  id: v.pipe(v.string(), v.minLength(1)),
+  printed: v.nullable(v.string()),
+  perek: v.pipe(v.string(), v.minLength(1)),
+  reason: v.pipe(v.string(), v.minLength(1)),
+});
+
+const CatalogCorrectionsSchema = v.strictObject({
+  policyVersion: v.literal(1),
+  perek: v.array(PerekCorrectionSchema),
+});
+
+export type PerekCorrection = v.InferOutput<typeof PerekCorrectionSchema>;
+
+/**
+ * `site-policy/catalog-corrections.json`: Tanya chapters the printed guide has wrong or leaves out. `data/` keeps
+ * what is printed. Missing → none; invalid or a shiur listed twice → fatal (reviewed file).
+ */
+export function loadPerekCorrections(policyDir: string): PerekCorrection[] {
+  const text = readPolicyText(policyDir, "catalog-corrections.json");
+  if (text === null) return [];
+  const r = v.safeParse(CatalogCorrectionsSchema, JSON.parse(text));
+  if (!r.success) throw new Error(`site-policy/catalog-corrections.json invalid: ${issueSummary(r.issues).join("; ")}`);
+  const list = r.output.perek;
+  const twice = list.find((e, i) => list.findIndex((x) => x.id === e.id) !== i);
+  if (twice) throw new Error(`site-policy/catalog-corrections.json: ${twice.id} is listed twice`);
+  return list;
+}
+
+/**
+ * `shiurim` with the corrected chapters. A correction of a shiur that isn't there, or whose printed
+ * chapter is no longer the one that was corrected, is fatal: it has to be looked at again.
+ */
+export function correctPerek<T extends { id: string; perek: string | null }>(shiurim: readonly T[], corrections: readonly PerekCorrection[]): T[] {
+  const byId = new Map(corrections.map((c) => [c.id, c]));
+  const out = shiurim.map((s) => {
+    const c = byId.get(s.id);
+    if (!c) return s;
+    byId.delete(s.id);
+    if (s.perek !== c.printed) {
+      throw new Error(`site-policy/catalog-corrections.json: ${s.id} has perek ${s.perek ?? "none"} in the catalog, not ${c.printed ?? "none"}`);
+    }
+    return { ...s, perek: c.perek };
+  });
+  const [unknown] = byId.keys();
+  if (unknown !== undefined) throw new Error(`site-policy/catalog-corrections.json: unknown shiur ${unknown}`);
+  return out;
+}
+
+const SkippedSchema = v.record(NonEmpty, v.strictObject({ reason: NonEmpty, skippedBy: NonEmpty, skippedAt: Day }));
+
+export type SkippedShiurim = v.InferOutput<typeof SkippedSchema>;
+
+/**
+ * `site-policy/skipped-shiurim.json`: shiurim a person decided not to list anywhere, by id. Missing →
+ * none; invalid → fatal (reviewed file).
+ */
+export function loadSkippedShiurim(policyDir: string): SkippedShiurim {
+  const text = readPolicyText(policyDir, "skipped-shiurim.json");
+  if (text === null) return {};
+  const json: unknown = JSON.parse(text);
+  const r = v.safeParse(SkippedSchema, json);
+  if (Array.isArray(json) || !r.success) {
+    throw new Error(`site-policy/skipped-shiurim.json invalid: ${r.success ? "expected an object" : issueSummary(r.issues).join("; ")}`);
+  }
+  return r.output;
+}
+
+/** `shiurim` with the skipped ones out of scope, so nothing built from the corpus has them. An id that isn't in scope is fatal. */
+export function skipShiurim<T extends { id: string; inScope: boolean; outOfScopeReason: string | null }>(shiurim: readonly T[], skipped: SkippedShiurim): T[] {
+  const left = new Map(Object.entries(skipped));
+  const out = shiurim.map((s) => {
+    const e = left.get(s.id);
+    if (!e || !s.inScope) return s;
+    left.delete(s.id);
+    return { ...s, inScope: false, outOfScopeReason: e.reason };
+  });
+  const [unknown] = left.keys();
+  if (unknown !== undefined) throw new Error(`site-policy/skipped-shiurim.json: ${unknown} is not a shiur in scope`);
+  return out;
+}
+
 const SuppressFileSchema = v.union([
   IdList,
   v.object({ ids: IdList }),

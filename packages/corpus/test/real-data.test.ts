@@ -9,13 +9,13 @@ import { describe, expect, it } from "vitest";
 import type { IngestOutput } from "../../../src/types.ts";
 import { mp3SiblingKey } from "@emunas/audio";
 import { buildCorpus, projectCorpus } from "../src/build/build.ts";
-import { loadAudioTranscoded } from "../src/build/policy.ts";
+import { loadAudioTranscoded, loadSkippedShiurim, skipShiurim } from "../src/build/policy.ts";
 import type { PublicShiur } from "../src/public/types.ts";
 import { FORBIDDEN_KEYS, REAL_DATA, REAL_POLICY, allKeys, invariantViolations, readJson, tmp } from "./helpers.ts";
 
 const ingest = readJson<IngestOutput>(join(REAL_DATA, "derived/ingest.json"));
 const manifest = readJson<{ entries: { shiurId: string; status: string }[] }>(join(REAL_DATA, "derived/manifest.json"));
-const inScope = ingest.shiurim.filter((s) => s.inScope);
+const inScope = skipShiurim(ingest.shiurim, loadSkippedShiurim(REAL_POLICY)).filter((s) => s.inScope);
 const done = new Set(manifest.entries.filter((e) => e.status === "done").map((e) => e.shiurId));
 
 describe("real data", () => {

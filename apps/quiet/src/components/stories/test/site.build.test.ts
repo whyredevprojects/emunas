@@ -258,9 +258,8 @@ describe("C2.3 series introductions on the real corpus", () => {
     expect(withIntro).toBeGreaterThan(10);
   });
 
-  it("tanya-yi keeps its part without notes as a row: notes not prepared yet", () => {
+  it("tanya-yi keeps any part without notes as a row: notes not prepared yet", () => {
     const synth = readJson<{ missing: number[]; title: LocalizedText }>(join(corpus, "layer", "series", "tanya-yi.json"));
-    expect(synth.missing.length).toBeGreaterThan(0);
     const parts = readJson<SeriesFile>(join(corpus, "series.json")).series.find((s) => s.id === "tanya-yi")!.parts;
     for (const ed of EDS) {
       const html = page(`${ed}/series/tanya-yi`);

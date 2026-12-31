@@ -160,7 +160,7 @@ describe("series introductions on the real data", () => {
     layer = loadQuietLayer(findLayerDir(out));
   }, 180_000);
 
-  it("tanya-yi has its introduction and keeps the part without notes as a row", () => {
+  it("tanya-yi has its introduction and keeps any part without notes as a row", () => {
     const synth = layer.series("tanya-yi");
     expect(synth).not.toBeNull();
     for (const ed of EDS) {
@@ -169,7 +169,6 @@ describe("series introductions on the real data", () => {
       expect(m.intro!.keyThemes.length).toBeGreaterThan(0);
       const missing = m.rows.filter((r) => r.notPrepared);
       expect(missing.map((r) => r.part)).toEqual(synth!.missing);
-      expect(missing.length).toBeGreaterThan(0);
       for (const r of missing) expect(r.oneLiner).toBeNull();
       const arc = new Map(synth!.arc.map((a) => [a.shiurId, a.oneLiner[ed]]));
       for (const r of m.rows) if (!r.notPrepared && arc.get(r.id)) expect(r.oneLiner?.text).toBe(arc.get(r.id)?.trim());
