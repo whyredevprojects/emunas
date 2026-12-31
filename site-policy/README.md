@@ -73,7 +73,7 @@ Check that the copies exist with `npm run cleaned:verify --workspace=@emunas/aud
 ## catalog-corrections.json
 
 `{ "policyVersion": 1, "perek": [{ "id": "<shiur id>", "printed": "…", "perek": "…", "reason": "…" }, …] }`.
-Tanya chapters the printed guide has wrong. `data/` keeps what is printed; the corpus build puts
+Tanya chapters the printed guide has wrong or leaves out. `data/` keeps what is printed; the corpus build puts
 `perek` in its place, so the sites and the app's data (and whoever reads that, such as the
 Chassidus archive) all have the corrected one. `printed` is the guide's own value (`null` where it
 gives none). An id that isn't in the catalog, one listed twice, or a `printed` that no longer matches is fatal.

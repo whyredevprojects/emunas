@@ -121,7 +121,7 @@ const CatalogCorrectionsSchema = v.strictObject({
 export type PerekCorrection = v.InferOutput<typeof PerekCorrectionSchema>;
 
 /**
- * `site-policy/catalog-corrections.json`: Tanya chapters the printed guide has wrong. `data/` keeps
+ * `site-policy/catalog-corrections.json`: Tanya chapters the printed guide has wrong or leaves out. `data/` keeps
  * what is printed. Missing → none; invalid or a shiur listed twice → fatal (reviewed file).
  */
 export function loadPerekCorrections(policyDir: string): PerekCorrection[] {

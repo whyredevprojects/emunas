@@ -29,8 +29,9 @@ describe("perek corrections", () => {
     expect(() => build([{ ...fix, reason: "" }])).toThrow(/invalid/);
   });
 
-  it("put English class 39 on chapter 19", () => {
+  it("fit today's catalog, and put class 39 on chapter 19", () => {
     const p = projectCorpus({ dataDir: REAL_DATA, policyDir: REAL_POLICY });
-    expect(p.shiurim.find((s) => s.id === "en-tanya-en-39")!.perek).toBe('י"ט');
+    const perek = Object.fromEntries(p.shiurim.map((s) => [s.id, s.perek]));
+    expect([30, 38, 39, 40].map((n) => perek[`en-tanya-en-${n}`])).toEqual(['י"ג', 'י"ח', 'י"ט', 'כ"ה']);
   });
 });
