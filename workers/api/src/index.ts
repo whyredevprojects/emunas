@@ -55,10 +55,20 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   return r.handler(request, env, ctx);
 }
 
+/**
+ * The search is public and takes no credentials, so a page of any origin may read it: the Emunas app
+ * asks it too, and its web build runs on hosts of its own. Nothing else here is opened.
+ */
+async function answer(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const response = await route(request, env, ctx);
+  if (new URL(request.url).pathname === "/api/search") response.headers.set("access-control-allow-origin", "*");
+  return response;
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await route(request, env, ctx);
+      return await answer(request, env, ctx);
     } catch {
       // Never echo internals (SQL, bindings, stored text) to the client.
       return error("unavailable");

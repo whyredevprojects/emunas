@@ -27,6 +27,14 @@ describe("routing", () => {
     expect((await call(e, "/admin/feedback", { method: "DELETE" })).status).toBe(405);
   });
 
+  it("a page of any origin may read the search, its errors too, and nothing else", async () => {
+    const open = async (path: string) => (await call(e, path)).headers.get("access-control-allow-origin");
+    expect(await open("/api/search?q=a")).toBe("*");
+    expect(await open("/api/search")).toBe("*");
+    expect(await open("/api/health")).toBeNull();
+    expect(await open("/admin/feedback")).toBeNull();
+  });
+
   it("internal errors are reported without detail", async () => {
     const broken = makeEnv({
       overrides: { DB_SEARCH: { prepare: () => { throw new Error("SQL secret detail"); } } as unknown as D1Database },

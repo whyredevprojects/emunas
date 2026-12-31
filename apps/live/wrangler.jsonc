@@ -26,7 +26,9 @@
   "routes": [{ "pattern": "analyze.emunas.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
-  "observability": { "enabled": true },
+  // No invocation logs: they hold the address asked for, and so what was typed in a search, which the
+  // privacy page says is never recorded.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "env": {
     // Manual staging deploys and per-PR previews (`wrangler versions upload --env staging
     // --preview-alias pr-<n>`) use the staging api, so a PR can never write production D1.

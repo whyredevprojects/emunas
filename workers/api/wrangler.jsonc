@@ -12,7 +12,9 @@
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "preview_urls": false,
-  "observability": { "enabled": true },
+  // No invocation logs: they hold the address asked for, and so what was typed in a search, which the
+  // privacy page says is never recorded.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "d1_databases": [
     {
       "binding": "DB_SEARCH",
