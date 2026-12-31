@@ -293,6 +293,8 @@ describe("follow", () => {
     const room = roomOf(shiur, { now: 0, playing: true });
     const utils = render(<TranscriptTab room={room} />);
     await screen.findByText("synthetic cue 0");
+    // The text can be found before the tab's effects ran: its listeners and its first follow.
+    await act(async () => {});
     const scroller = document.querySelector<HTMLElement>("[data-tx-scroller]")!;
     Object.defineProperty(scroller, "scrollTop", { value: 0, writable: true });
     const scrollTo = vi.fn((o: ScrollToOptions) => {
