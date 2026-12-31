@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { ICONS, ICONS_DIR, iconSvg } from "./icons.ts";
+import { FRAMES, ICONS, ICONS_DIR, MARK_CIRCLE, iconSvg } from "./icons.ts";
 
 interface Png {
   width: number;
@@ -72,7 +72,7 @@ describe("app icons", () => {
     for (const icon of ICONS) {
       const png = readPng(join(ICONS_DIR, icon.file));
       expect([png.width, png.height], icon.file).toEqual([icon.size, icon.size]);
-      if (icon.variant === "full-bleed") {
+      if (icon.variant !== "any") {
         expect(png.colorType, `${icon.file} has no alpha channel`).toBe(2);
       } else {
         expect(png.colorType).toBe(6);
@@ -96,21 +96,34 @@ describe("app icons", () => {
   });
 
   it("the mark lies inside the maskable safe zone (a circle of 40% of the size)", () => {
+    const { x: cx, y: cy, r } = MARK_CIRCLE;
+    // The mark's outermost points: the flame's tip, the ends of the sefer and the point of its spine.
     const svg = readFileSync(join(ICONS_DIR, "icon.svg"), "utf8");
-    const box = /viewBox="0 0 (\d+) (\d+)"/u.exec(svg);
-    const size = Number(box?.[1]);
-    const stroke = Number(/stroke-width="([\d.]+)"/u.exec(svg)?.[1]);
-    const lines = [...svg.matchAll(/d="M([\d.]+) ([\d.]+)v(-?[\d.]+)"/gu)];
-    expect(lines.length).toBeGreaterThan(0);
-    const c = size / 2;
-    for (const m of lines) {
-      const x = Number(m[1]);
-      const y0 = Number(m[2]);
-      const y1 = y0 + Number(m[3]);
-      // Round caps reach stroke/2 beyond each end, in every direction.
-      for (const y of [y0, y1]) expect(Math.hypot(x - c, y - c) + stroke / 2).toBeLessThanOrEqual(0.4 * size);
+    for (const [x, y] of [[867.5, 156], [164, 987], [1084, 987], [627, 1094]] as const) {
+      expect(svg).toContain(`${x},${y}`);
+      expect(Math.hypot(x - cx, y - cy)).toBeLessThanOrEqual(r + 1);
     }
-    expect(iconSvg(svg, "full-bleed")).not.toMatch(/rx=/u);
+    const f = FRAMES.maskable;
+    expect(Math.hypot(f.x + f.size / 2 - cx, f.y + f.size / 2 - cy) + r).toBeLessThanOrEqual(0.4 * f.size + 1e-6);
+  });
+
+  it("full-bleed icons have a square background that fills the frame", () => {
+    const svg = readFileSync(join(ICONS_DIR, "icon.svg"), "utf8");
     expect(iconSvg(svg, "any")).toBe(svg);
+    for (const variant of ["maskable", "apple"] as const) {
+      const { x, y, size } = FRAMES[variant];
+      const out = iconSvg(svg, variant);
+      expect(out).not.toMatch(/ rx=/u);
+      expect(out).toContain(`viewBox="${x} ${y} ${size} ${size}"`);
+      expect(out).toContain(`<rect x="${x}" y="${y}" width="${size}" height="${size}"`);
+    }
+    expect(() => iconSvg("<svg/>", "apple")).toThrow();
+  });
+
+  it("the three sites have the same mark", () => {
+    const svg = readFileSync(join(ICONS_DIR, "icon.svg"), "utf8");
+    for (const site of ["home", "quiet"]) {
+      expect(readFileSync(join(ICONS_DIR, "../../..", site, "public/favicon.svg"), "utf8"), site).toBe(svg);
+    }
   });
 });

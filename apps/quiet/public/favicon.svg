@@ -1,16 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <style>
-    .page { fill: #fbf8f1; stroke: #7a2e1f; }
-    .line { stroke: #1c1a17; }
-    @media (prefers-color-scheme: dark) {
-      .page { fill: #16140f; stroke: #e4a483; }
-      .line { stroke: #ede7da; }
-    }
-  </style>
-  <rect class="page" x="5" y="3" width="22" height="26" rx="1.5" stroke-width="2"/>
-  <g class="line" stroke-width="2" stroke-linecap="round">
-    <path d="M10 10h12"/>
-    <path d="M10 15h12"/>
-    <path d="M10 20h8"/>
-  </g>
+<!-- The Emunas mark, an alef with a flame over an open sefer. The master is
+     apps/emunas/store/logo.svg in the lessons2 repository. The three sites' copies are the same
+     (apps/live/data-build/icons.test.ts). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="112 113 1024 1024" role="img" aria-label="Emunas">
+  <rect x="112" y="113" width="1024" height="1024" rx="224" fill="#072138"/>
+  <defs>
+    <linearGradient id="bar-gold" gradientUnits="userSpaceOnUse" x1="340" y1="283" x2="936" y2="832">
+      <stop offset="0" stop-color="#fbcd6f"/>
+      <stop offset="0.12" stop-color="#fdd783"/>
+      <stop offset="0.38" stop-color="#fccf72"/>
+      <stop offset="0.55" stop-color="#fdd57e"/>
+      <stop offset="0.75" stop-color="#f9c45f"/>
+      <stop offset="1" stop-color="#edae44"/>
+    </linearGradient>
+    <linearGradient id="flame-gold" gradientUnits="userSpaceOnUse" x1="740" y1="300" x2="915" y2="420">
+      <stop offset="0" stop-color="#fbd076"/>
+      <stop offset="0.4" stop-color="#faca6b"/>
+      <stop offset="1" stop-color="#f0b850"/>
+    </linearGradient>
+    <linearGradient id="foot-gold" gradientUnits="userSpaceOnUse" x1="350" y1="640" x2="500" y2="850">
+      <stop offset="0" stop-color="#fccd6f"/>
+      <stop offset="0.2" stop-color="#fcd076"/>
+      <stop offset="1" stop-color="#f2b951"/>
+    </linearGradient>
+    <linearGradient id="sefer-gold" gradientUnits="userSpaceOnUse" x1="164" y1="0" x2="1084" y2="0">
+      <stop offset="0" stop-color="#f0b750"/>
+      <stop offset="0.31" stop-color="#fcd683"/>
+      <stop offset="0.5" stop-color="#f7c25e"/>
+      <stop offset="0.63" stop-color="#fcd682"/>
+      <stop offset="0.88" stop-color="#f0b750"/>
+      <stop offset="1" stop-color="#edb34c"/>
+    </linearGradient>
+  </defs>
+  <path id="foot" fill="url(#foot-gold)" d="M479,886.3 L529,769 C446.6,726.6 420.7,616.8 480,544 L500,515 L460.8,524 C404.7,575.8 338.6,639.7 331.1,720 C329.6,736.4 330.6,756.2 330.3,773 C329.6,823.9 309.1,854.9 276.5,892 C343.7,880.9 411.3,879.4 479,886.3 Z"/>
+  <path id="flame" fill="url(#flame-gold)" fill-rule="evenodd" d="M744.5,571 C751.6,556.6 763.4,545 776.5,536 C805.8,515.7 832.7,512.7 866.2,483.9 C888.4,464.8 903.7,441.9 911,413.4 C942.4,289.6 795.7,256.6 867.5,156 C804.5,197.8 696.6,281.6 731.2,369.2 C741.4,394.9 756.2,404.9 767.2,424.2 C772.4,433.3 775.5,444.4 774.6,454.9 C772.7,477.3 753.9,496.6 739.4,512.7 C731,522.1 722.6,531.5 714.8,541.3 L700,575 Z M778,481.5 C815.4,415 751,373.5 786,304 C783.9,340.3 798.5,350.1 812.1,375.8 C834.2,417.4 811.8,455.5 778,481.5 Z"/>
+  <path id="bar" fill="url(#bar-gold)" d="M480,544 C553.9,618.9 630.2,692.3 702.1,769 C726.3,794.8 756.3,826.8 777.8,854.3 C786.9,866.1 795.4,878.7 803,891.5 C836.5,885.2 869.9,882.4 904,883 L969,780.3 C955.7,779.9 944.3,776.3 933.1,769.5 C924.5,764.3 916.9,757.7 909.8,750.7 C889.8,730.6 865.6,701.1 845.9,679.1 C820.1,650.3 793.9,623 767.3,595.1 C759.6,587.2 752,579.1 744.5,571 L714.8,541.3 C666.6,487.6 439.1,283 414,240.5 C407.9,230.2 403.1,218.5 402.6,206.5 L276.3,359.5 C291.1,359.7 299.9,361.6 312.1,369.5 C335.1,384.4 430.2,498.9 460.8,524 Z"/>
+  <path id="sefer" fill="url(#sefer-gold)" d="M1084,987 C982.1,867.5 688.8,893.9 627,1045 C554.4,896.9 269.3,865 164,987 C261,937.6 584.6,976.8 627,1094 C670.3,976 985.6,937.7 1084,987 Z"/>
 </svg>
